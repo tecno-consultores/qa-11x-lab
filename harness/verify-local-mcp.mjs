@@ -14,6 +14,23 @@ const LAB_ROOT = process.env.QA11X_LAB_DIR
   ? path.resolve(process.env.QA11X_LAB_DIR)
   : path.resolve(__dirname, '..');
 
+class CliUsageError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CliUsageError';
+  }
+}
+
+const SAFE_SCENARIO_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function requireFlagValue(argv, index, flag) {
+  const val = argv[index + 1];
+  if (val === undefined || val === '' || val.startsWith('-')) {
+    throw new CliUsageError(`Option '${flag}' requires a non-empty value.`);
+  }
+  return val;
+}
+
 function parseCliArgs(argv) {
   const opts = {
     upstreamDir: process.env.QA11X_UPSTREAM_DIR
@@ -28,13 +45,22 @@ function parseCliArgs(argv) {
     if (arg === '--with-graphs') {
       opts.withGraphs = true;
     } else if (arg === '--scenario') {
-      opts.scenario = argv[i + 1] ?? null;
+      const scenario = requireFlagValue(argv, i, '--scenario');
+      if (
+        scenario === '.' ||
+        scenario === '..' ||
+        scenario.includes('..') ||
+        !SAFE_SCENARIO_RE.test(scenario)
+      ) {
+        throw new CliUsageError(`Invalid --scenario name: '${scenario}'`);
+      }
+      opts.scenario = scenario;
       i += 1;
     } else if (arg === '--upstream') {
-      opts.upstreamDir = argv[i + 1] ?? opts.upstreamDir;
+      opts.upstreamDir = requireFlagValue(argv, i, '--upstream');
       i += 1;
     } else if (arg === '--sandbox') {
-      opts.sandboxDir = argv[i + 1] ?? opts.sandboxDir;
+      opts.sandboxDir = requireFlagValue(argv, i, '--sandbox');
       i += 1;
     } else if (arg === '--help' || arg === '-h') {
       process.stdout.write(
@@ -42,7 +68,7 @@ function parseCliArgs(argv) {
       );
       process.exit(0);
     } else {
-      throw new Error(`Unknown CLI argument: ${arg}`);
+      throw new CliUsageError(`Unknown CLI argument: ${arg}`);
     }
   }
   return opts;
@@ -215,8 +241,17 @@ function assertEcosystemFindings(inventory, expected, withGraphs) {
     );
   }
 
-  for (const expBroken of eco.broken_consumer_calls ?? []) {
-    const matched = (findings.BROKEN_CONSUMER_CALL ?? []).find(
+  const actualBroken = findings.BROKEN_CONSUMER_CALL ?? [];
+  const expectedBroken = eco.broken_consumer_calls ?? [];
+  assert.equal(
+    actualBroken.length,
+    expectedBroken.length,
+    `Expected exactly ${expectedBroken.length} BROKEN_CONSUMER_CALL finding(s), got ${actualBroken.length}: ${JSON.stringify(
+      actualBroken
+    )}`
+  );
+  for (const expBroken of expectedBroken) {
+    const matched = actualBroken.find(
       (f) =>
         f.reason === expBroken.reason &&
         f.consumer_slug === expBroken.consumer_slug &&
@@ -226,13 +261,22 @@ function assertEcosystemFindings(inventory, expected, withGraphs) {
     assert.ok(
       matched,
       `Missing expected BROKEN_CONSUMER_CALL ${JSON.stringify(expBroken)}. Actual: ${JSON.stringify(
-        findings.BROKEN_CONSUMER_CALL
+        actualBroken
       )}`
     );
   }
 
-  for (const expOrphan of eco.orphan_provider_endpoints ?? []) {
-    const matched = (findings.ORPHAN_PROVIDER_ENDPOINT ?? []).find(
+  const actualOrphans = findings.ORPHAN_PROVIDER_ENDPOINT ?? [];
+  const expectedOrphans = eco.orphan_provider_endpoints ?? [];
+  assert.equal(
+    actualOrphans.length,
+    expectedOrphans.length,
+    `Expected exactly ${expectedOrphans.length} ORPHAN_PROVIDER_ENDPOINT finding(s), got ${actualOrphans.length}: ${JSON.stringify(
+      actualOrphans
+    )}`
+  );
+  for (const expOrphan of expectedOrphans) {
+    const matched = actualOrphans.find(
       (f) =>
         f.provider_slug === expOrphan.provider_slug &&
         f.method === expOrphan.method &&
@@ -241,35 +285,101 @@ function assertEcosystemFindings(inventory, expected, withGraphs) {
     assert.ok(
       matched,
       `Missing expected ORPHAN_PROVIDER_ENDPOINT ${JSON.stringify(expOrphan)}. Actual: ${JSON.stringify(
-        findings.ORPHAN_PROVIDER_ENDPOINT
+        actualOrphans
       )}`
     );
   }
 
-  for (const expAsym of eco.channel_asymmetry ?? []) {
-    const matched = (findings.CHANNEL_ASYMMETRY ?? []).find(
+  const actualAsym = findings.CHANNEL_ASYMMETRY ?? [];
+  const expectedAsym = eco.channel_asymmetry ?? [];
+  if (expectedAsym.length === 0) {
+    assert.equal(
+      actualAsym.length,
+      0,
+      `Expected zero CHANNEL_ASYMMETRY findings, got ${actualAsym.length}: ${JSON.stringify(actualAsym)}`
+    );
+  }
+  for (const expAsym of expectedAsym) {
+    const matched = actualAsym.find(
       (f) => f.kind === expAsym.kind && f.normalized_path === expAsym.normalized_path
     );
     assert.ok(
       matched,
       `Missing expected CHANNEL_ASYMMETRY ${JSON.stringify(expAsym)}. Actual: ${JSON.stringify(
-        findings.CHANNEL_ASYMMETRY
+        actualAsym
       )}`
+    );
+    for (const reqWebCall of expAsym.web_calls_includes ?? []) {
+      assert.ok(
+        (matched.web_calls ?? []).includes(reqWebCall),
+        `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing web_calls entry '${reqWebCall}'. Actual: ${JSON.stringify(
+          matched.web_calls
+        )}`
+      );
+    }
+    for (const reqMobCall of expAsym.mobile_calls_includes ?? []) {
+      assert.ok(
+        (matched.mobile_calls ?? []).includes(reqMobCall),
+        `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing mobile_calls entry '${reqMobCall}'. Actual: ${JSON.stringify(
+          matched.mobile_calls
+        )}`
+      );
+    }
+  }
+
+  const actualDrift = findings.ENV_CONFIG_DRIFT ?? [];
+  const expectedDrift = eco.env_config_drift ?? [];
+  if (expectedDrift.length === 0) {
+    assert.equal(
+      actualDrift.length,
+      0,
+      `Expected zero ENV_CONFIG_DRIFT findings, got ${actualDrift.length}: ${JSON.stringify(actualDrift)}`
+    );
+  } else {
+    for (const expDrift of expectedDrift) {
+      const matched = actualDrift.find(
+        (f) =>
+          f.kind === expDrift.kind &&
+          f.project_slug === expDrift.project_slug &&
+          f.key === expDrift.key
+      );
+      assert.ok(
+        matched,
+        `Missing expected ENV_CONFIG_DRIFT ${JSON.stringify(expDrift)}. Actual: ${JSON.stringify(
+          actualDrift
+        )}`
+      );
+    }
+    const unexpectedDrift = actualDrift.filter(
+      (actual) =>
+        !expectedDrift.some(
+          (exp) =>
+            actual.kind === exp.kind &&
+            actual.project_slug === exp.project_slug &&
+            actual.key === exp.key
+        )
+    );
+    assert.equal(
+      unexpectedDrift.length,
+      0,
+      `Unexpected spurious ENV_CONFIG_DRIFT findings: ${JSON.stringify(unexpectedDrift)}`
     );
   }
 
-  for (const expDrift of eco.env_config_drift ?? []) {
-    const matched = (findings.ENV_CONFIG_DRIFT ?? []).find(
-      (f) =>
-        f.kind === expDrift.kind &&
-        f.project_slug === expDrift.project_slug &&
-        f.key === expDrift.key
+  for (const redactedSpec of eco.redacted_env_keys ?? []) {
+    const projectRec = inventory.projects.find((p) => p.slug === redactedSpec.project_slug);
+    assert.ok(projectRec, `Project '${redactedSpec.project_slug}' missing for redacted_env_keys check`);
+    const envEntry = (projectRec.env_vars ?? []).find(
+      (e) => e.key === redactedSpec.key && e.source === 'env_file'
     );
     assert.ok(
-      matched,
-      `Missing expected ENV_CONFIG_DRIFT ${JSON.stringify(expDrift)}. Actual: ${JSON.stringify(
-        findings.ENV_CONFIG_DRIFT
-      )}`
+      envEntry,
+      `Expected env_file entry for '${redactedSpec.project_slug}.${redactedSpec.key}'`
+    );
+    assert.equal(
+      envEntry.sanitized_sample,
+      '[REDACTED]',
+      `Sensitive key '${redactedSpec.project_slug}.${redactedSpec.key}' must be redacted as '[REDACTED]', got '${envEntry.sanitized_sample}'`
     );
   }
 
@@ -298,7 +408,13 @@ function assertEcosystemFindings(inventory, expected, withGraphs) {
 }
 
 async function verifyEcosystemScenario(client, toolSet, scenarioDir, expected, withGraphs, repoDirs) {
+  assert.ok(
+    !fs.existsSync(path.join(scenarioDir, '.git')),
+    `Polyrepo umbrella directory '${scenarioDir}' must NOT contain a .git directory`
+  );
+
   if (!toolSet.has('analyze_ecosystem_specs')) {
+    assertGitZeroFootprint(repoDirs);
     return {
       status: 'SKIPPED',
       detail: 'inspect_project_config PASS; analyze_ecosystem_specs not registered in local build',
@@ -329,9 +445,20 @@ async function verifyEcosystemScenario(client, toolSet, scenarioDir, expected, w
 }
 
 async function verifyAiEvalsScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  const traceEntries = Object.entries(expected.trajectory_expectations ?? {});
+  const totalTraces = traceEntries.length;
   let checkedTraces = 0;
+
+  if (totalTraces > 0 && !toolSet.has('evaluate_agent_trajectory')) {
+    assertGitZeroFootprint(repoDirs);
+    return {
+      status: 'SKIPPED',
+      detail: 'inspect_project_config PASS; evaluate_agent_trajectory not registered in local build',
+    };
+  }
+
   if (toolSet.has('evaluate_agent_trajectory')) {
-    for (const [relTrace, traceExp] of Object.entries(expected.trajectory_expectations ?? {})) {
+    for (const [relTrace, traceExp] of traceEntries) {
       const tracePayload = readJsonFile(path.join(scenarioDir, relTrace));
       const { payload } = await callToolRaw(client, 'evaluate_agent_trajectory', {
         ...tracePayload,
@@ -374,7 +501,7 @@ async function verifyAiEvalsScenario(client, toolSet, scenarioDir, expected, rep
   assertGitZeroFootprint(repoDirs);
   return {
     status: 'PASS',
-    detail: `stacks=OK, traces=${checkedTraces}/2, ${redTeamSummary}, zeroFootprint=OK`,
+    detail: `stacks=OK, traces=${checkedTraces}/${totalTraces}, ${redTeamSummary}, zeroFootprint=OK`,
   };
 }
 
@@ -454,6 +581,10 @@ async function runScenarioCheck(client, toolSet, scenarioName, sandboxDir, withG
   const expectedPath = path.join(LAB_ROOT, 'scenarios', scenarioName, 'expected-findings.json');
   assert.ok(fs.existsSync(scenarioDir), `Sandbox scenario missing: ${scenarioDir}. Run 'make sandbox' first.`);
   assert.ok(fs.existsSync(expectedPath), `Expected findings manifest missing: ${expectedPath}`);
+  assert.ok(
+    !fs.existsSync(path.join(scenarioDir, 'expected-findings.json')),
+    `Sandbox '${scenarioDir}' must not expose expected-findings.json inside client workspace`
+  );
 
   const expected = readJsonFile(expectedPath);
   const repoDirs = await verifySubprojectsInspect(client, scenarioDir, expected);
@@ -591,6 +722,10 @@ async function main() {
 }
 
 main().catch((err) => {
+  if (err instanceof CliUsageError) {
+    process.stderr.write(`ERROR: ${err.message}\n`);
+    process.exit(2);
+  }
   process.stderr.write(`FATAL: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
   process.exit(1);
 });

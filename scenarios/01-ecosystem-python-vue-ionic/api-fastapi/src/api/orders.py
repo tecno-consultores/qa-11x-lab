@@ -19,6 +19,7 @@ _ORDERS_STORE: dict[str, OrderResponse] = {
         status="confirmed",
     )
 }
+_NEXT_ORDER_SEQ = 1002
 
 
 @router.get("/orders", response_model=list[OrderResponse])
@@ -30,7 +31,9 @@ def list_orders() -> list[OrderResponse]:
 @router.post("/orders", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
 def create_order(payload: OrderCreate) -> OrderResponse:
     """Create and persist a new customer order."""
-    order_id = f"ord-{1001 + len(_ORDERS_STORE)}"
+    global _NEXT_ORDER_SEQ
+    order_id = f"ord-{_NEXT_ORDER_SEQ}"
+    _NEXT_ORDER_SEQ += 1
     total_cents = calculate_order_total(payload.sku, payload.quantity)
     record = OrderResponse(
         id=order_id,

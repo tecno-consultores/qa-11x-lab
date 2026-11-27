@@ -34,4 +34,13 @@ final class CatalogServiceTest extends TestCase
         $this->expectException(RuntimeException::class);
         $service->findProduct('prod-999');
     }
+
+    public function testLegacyPurgeDoesNotCauseIdCollision(): void
+    {
+        $service = new CatalogService();
+        $empty = $service->createProduct('INV-004', 'Depleted Sensor', 0);
+        self::assertSame(1, $service->legacyPurge());
+        $next = $service->createProduct('INV-005', 'Fresh Sensor', 10);
+        self::assertNotSame($empty['id'], $next['id']);
+    }
 }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.api.orders import create_order, get_order, list_orders
+from src.api.orders import create_order, delete_order, get_order, list_orders
 from src.schemas.order import OrderCreate
 from src.services.pricing_a import calculate_order_total
 
@@ -27,3 +27,10 @@ def test_create_and_fetch_order() -> None:
     assert fetched.id == created.id
     assert fetched.total_cents == 34500
     assert any(item.id == created.id for item in list_orders())
+
+
+def test_delete_then_create_does_not_collide_ids() -> None:
+    first = create_order(OrderCreate(customer_name="Initech", sku="SKU-STD", quantity=1))
+    delete_order(first.id)
+    second = create_order(OrderCreate(customer_name="Umbrella", sku="SKU-STD", quantity=1))
+    assert second.id != first.id

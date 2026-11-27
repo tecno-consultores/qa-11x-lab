@@ -11,6 +11,7 @@
     "@ionic/vue": "^8.4.0"
   },
   "devDependencies": {
+    "@types/node": "^22.10.0",
     "@wdio/cli": "^9.4.0",
     "appium": "^2.12.1",
     "typescript": "^5.7.2",

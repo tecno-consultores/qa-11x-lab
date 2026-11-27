@@ -47,19 +47,43 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-validate_dest() {
+normalize_and_validate_dest() {
   local raw="$1"
-  if [ -z "${raw}" ] || [ "${raw}" = "/" ] || [ "${raw}" = "/tmp" ] || [ "${raw}" = "${HOME:-}" ]; then
+  if [ -z "${raw}" ] || [[ "${raw}" == *".."* ]] || [[ "${raw}" == *"/./"* ]] || [[ "${raw}" == *"/." ]]; then
     echo "ERROR: Refusing unsafe sandbox destination: '${raw}'" >&2
     exit 1
   fi
-  if [[ "${raw}" == *".."* ]]; then
-    echo "ERROR: Refusing path traversal in destination: '${raw}'" >&2
+  local norm="${raw}"
+  while [[ "${norm}" == *"//"* ]]; do
+    norm="${norm//\/\//\/}"
+  done
+  while [[ "${norm}" == */ && "${norm}" != "/" ]]; do
+    norm="${norm%/}"
+  done
+  if [ -z "${norm}" ] || [ "${norm}" = "/" ] || [ "${norm}" = "/tmp" ] || [ "${norm}" = "${HOME:-}" ] || [ "${norm}" = "${LAB_ROOT}" ]; then
+    echo "ERROR: Refusing unsafe sandbox destination: '${raw}'" >&2
     exit 1
   fi
-  if [[ "${raw}" != /tmp/* ]] && [[ "${raw}" != "${LAB_ROOT}/.sandbox"* ]]; then
-    echo "ERROR: Sandbox destination must live under /tmp/ or ${LAB_ROOT}/.sandbox: '${raw}'" >&2
+  if [ -L "${norm}" ]; then
+    echo "ERROR: Refusing symlink sandbox destination: '${norm}'" >&2
     exit 1
+  fi
+  if [[ "${norm}" != /tmp/* ]] && [ "${norm}" != "${LAB_ROOT}/.sandbox" ] && [[ "${norm}" != "${LAB_ROOT}/.sandbox/"* ]]; then
+    echo "ERROR: Sandbox destination must live under /tmp/ or ${LAB_ROOT}/.sandbox: '${norm}'" >&2
+    exit 1
+  fi
+  DEST="${norm}"
+}
+
+validate_scenario_name() {
+  local name="$1"
+  if [ -z "${name}" ] || [ "${name}" = "." ] || [ "${name}" = ".." ] || [[ "${name}" == *"/"* ]] || [[ "${name}" == *".."* ]]; then
+    echo "ERROR: Invalid scenario name: '${name}'" >&2
+    exit 2
+  fi
+  if ! [[ "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+    echo "ERROR: Invalid scenario name: '${name}'" >&2
+    exit 2
   fi
 }
 
@@ -75,6 +99,7 @@ init_git_repo() {
 
 spawn_single_scenario() {
   local scenario_name="$1"
+  validate_scenario_name "${scenario_name}"
   local src_dir="${SCENARIOS_ROOT}/${scenario_name}"
   local dst_dir="${DEST}/${scenario_name}"
 
@@ -86,6 +111,9 @@ spawn_single_scenario() {
   rm -rf "${dst_dir}"
   mkdir -p "${dst_dir}"
   cp -a "${src_dir}/." "${dst_dir}/"
+
+  # Exclude Ground-Truth manifest from disposable client sandboxes (verifier reads it from scenarios/)
+  rm -f "${dst_dir}/expected-findings.json"
 
   # Ensure umbrella scenario root never carries a .git directory for multi-project setups
   rm -rf "${dst_dir}/.git"
@@ -120,10 +148,11 @@ spawn_single_scenario() {
   echo "  [SANDBOX] Spawned ${scenario_name} -> ${dst_dir}"
 }
 
-validate_dest "${DEST}"
+normalize_and_validate_dest "${DEST}"
 mkdir -p "${DEST}"
 
 if [ -n "${SELECTED_SCENARIO}" ]; then
+  validate_scenario_name "${SELECTED_SCENARIO}"
   spawn_single_scenario "${SELECTED_SCENARIO}"
 else
   for entry in "${SCENARIOS_ROOT}"/*; do

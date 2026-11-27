@@ -55,7 +55,9 @@
     "channel_asymmetry": [
       {
         "kind": "METHOD_OR_VERSION_DIVERGENCE",
-        "normalized_path": "/orders/{param}"
+        "normalized_path": "/orders/{param}",
+        "web_calls_includes": ["DELETE /api/v1/orders/{param}", "GET /api/v1/orders/{param}"],
+        "mobile_calls_includes": ["GET /api/v1/orders/{param}", "PATCH /api/v1/orders/{param}"]
       }
     ],
     "env_config_drift": [
@@ -63,6 +65,12 @@
         "kind": "BASE_URL_DRIFT",
         "project_slug": "mobile-ionic",
         "key": "IONIC_API_URL"
+      }
+    ],
+    "redacted_env_keys": [
+      {
+        "project_slug": "api-fastapi",
+        "key": "DATABASE_URL"
       }
     ],
     "ast_structural_findings_when_graphs_enabled": [

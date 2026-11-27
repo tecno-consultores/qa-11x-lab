@@ -35,24 +35,37 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if [ -z "${DEST}" ] || [ "${DEST}" = "/" ] || [ "${DEST}" = "/tmp" ] || [ "${DEST}" = "${HOME:-}" ]; then
+if [ -z "${DEST}" ] || [[ "${DEST}" == *".."* ]] || [[ "${DEST}" == *"/./"* ]] || [[ "${DEST}" == *"/." ]]; then
   echo "ERROR: Refusing unsafe clean destination: '${DEST}'" >&2
   exit 1
 fi
 
-if [[ "${DEST}" == *".."* ]]; then
-  echo "ERROR: Refusing path traversal in destination: '${DEST}'" >&2
+NORM_DEST="${DEST}"
+while [[ "${NORM_DEST}" == *"//"* ]]; do
+  NORM_DEST="${NORM_DEST//\/\//\/}"
+done
+while [[ "${NORM_DEST}" == */ && "${NORM_DEST}" != "/" ]]; do
+  NORM_DEST="${NORM_DEST%/}"
+done
+
+if [ -z "${NORM_DEST}" ] || [ "${NORM_DEST}" = "/" ] || [ "${NORM_DEST}" = "/tmp" ] || [ "${NORM_DEST}" = "${HOME:-}" ] || [ "${NORM_DEST}" = "${LAB_ROOT}" ]; then
+  echo "ERROR: Refusing unsafe clean destination: '${DEST}'" >&2
   exit 1
 fi
 
-if [[ "${DEST}" != /tmp/* ]] && [[ "${DEST}" != "${LAB_ROOT}/.sandbox"* ]]; then
-  echo "ERROR: Clean destination must live under /tmp/ or ${LAB_ROOT}/.sandbox: '${DEST}'" >&2
+if [ -L "${NORM_DEST}" ]; then
+  echo "ERROR: Refusing to delete symlink destination: '${NORM_DEST}'" >&2
   exit 1
 fi
 
-if [ -e "${DEST}" ]; then
-  rm -rf -- "${DEST}"
-  echo "Cleaned sandbox: ${DEST}"
+if [[ "${NORM_DEST}" != /tmp/* ]] && [ "${NORM_DEST}" != "${LAB_ROOT}/.sandbox" ] && [[ "${NORM_DEST}" != "${LAB_ROOT}/.sandbox/"* ]]; then
+  echo "ERROR: Clean destination must live under /tmp/ or ${LAB_ROOT}/.sandbox: '${NORM_DEST}'" >&2
+  exit 1
+fi
+
+if [ -e "${NORM_DEST}" ]; then
+  rm -rf -- "${NORM_DEST}"
+  echo "Cleaned sandbox: ${NORM_DEST}"
 else
-  echo "Sandbox already clean: ${DEST}"
+  echo "Sandbox already clean: ${NORM_DEST}"
 fi

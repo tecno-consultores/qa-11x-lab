@@ -16,6 +16,7 @@ final class CatalogService
 {
     /** @var array<string, ProductRecord> */
     private array $products;
+    private int $nextId = 2;
 
     public function __construct()
     {
@@ -50,7 +51,8 @@ final class CatalogService
             throw new InvalidArgumentException('Invalid product attributes.');
         }
 
-        $id = 'prod-' . (count($this->products) + 1);
+        $id = 'prod-' . $this->nextId;
+        $this->nextId++;
         $record = [
             'id' => $id,
             'sku' => $cleanSku,
