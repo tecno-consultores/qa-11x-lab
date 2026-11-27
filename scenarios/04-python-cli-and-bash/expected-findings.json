@@ -1,0 +1,17 @@
+{
+  "scenario": "04-python-cli-and-bash",
+  "kind": "non-http-tools",
+  "description": "Non-HTTP projects validating pure Python strict library and Bash + BATS operations scripts.",
+  "subprojects": {
+    "py-core-lib": {
+      "expected_stacks": ["python"],
+      "strict_flags": {
+        "mypy_strict": true
+      }
+    },
+    "ops-scripts": {
+      "expected_stacks": ["bash-scripts"],
+      "strict_flags": {}
+    }
+  }
+}

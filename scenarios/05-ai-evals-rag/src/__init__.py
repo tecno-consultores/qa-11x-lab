@@ -1,0 +1,1 @@
+"""Offline deterministic RAG package."""

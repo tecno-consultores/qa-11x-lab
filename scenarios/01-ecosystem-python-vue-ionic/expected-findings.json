@@ -1,0 +1,76 @@
+{
+  "scenario": "01-ecosystem-python-vue-ionic",
+  "kind": "ecosystem",
+  "description": "Order Management polyrepo: FastAPI + Vue 3 + Ionic/Appium with seeded 404, 405, orphan endpoint, channel asymmetry, port drift, and Python AST cycle.",
+  "subprojects": {
+    "api-fastapi": {
+      "expected_stacks": ["fastapi"],
+      "expected_role": "api",
+      "strict_flags": {
+        "mypy_strict": true
+      }
+    },
+    "web-vue3": {
+      "expected_stacks": ["vue3"],
+      "expected_role": "web",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "mobile-ionic": {
+      "expected_stacks": ["mobile-appium"],
+      "expected_role": "mobile",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 3,
+    "zero_footprint_required": true,
+    "exempt_non_orphan_paths": ["/health"],
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "web-vue3",
+        "method": "GET",
+        "normalized_path": "/api/v1/invoices/monthly-summary"
+      },
+      {
+        "reason": "METHOD_NOT_ALLOWED_405",
+        "consumer_slug": "mobile-ionic",
+        "method": "PATCH",
+        "normalized_path": "/api/v1/orders/{param}"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-fastapi",
+        "method": "GET",
+        "normalized_path": "/api/v1/legacy/orders-csv"
+      }
+    ],
+    "channel_asymmetry": [
+      {
+        "kind": "METHOD_OR_VERSION_DIVERGENCE",
+        "normalized_path": "/orders/{param}"
+      }
+    ],
+    "env_config_drift": [
+      {
+        "kind": "BASE_URL_DRIFT",
+        "project_slug": "mobile-ionic",
+        "key": "IONIC_API_URL"
+      }
+    ],
+    "ast_structural_findings_when_graphs_enabled": [
+      {
+        "kind": "DEPENDENCY_CYCLE",
+        "project_slug": "api-fastapi",
+        "target_includes": ["pricing_a", "pricing_b"]
+      }
+    ]
+  }
+}

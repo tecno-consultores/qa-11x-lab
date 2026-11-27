@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-evals-rag-lab"
+version = "0.1.0"
+description = "Deterministic offline RAG pipeline and agent trajectory evaluation fixture for qa-11x-lab Scenario 05"
+requires-python = ">=3.11"
+dependencies = [
+  "deepeval>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+  "mypy>=1.13.0",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

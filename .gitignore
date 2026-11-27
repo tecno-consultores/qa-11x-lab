@@ -1,0 +1,27 @@
+# Local sandboxes & ephemeral outputs
+.sandbox/
+analisis/
+graphify-out/
+
+# Node / JS / TS
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# PHP
+vendor/
+.phpunit.cache/
+
+# OS & editor artifacts
+.DS_Store
+*.swp
+*.tmp

@@ -1,0 +1,16 @@
+{
+  "name": "qa-11x-lab-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local stdio MCP E2E verification harness for qa-11x-lab against @sinfallas/mcp-qa-11x",
+  "scripts": {
+    "verify": "node verify-local-mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "scenario": "06-vibe-dirty-prototype",
+  "kind": "vibe-rescue",
+  "description": "Controlled negative benchmark validating audit_vibe_prototype (RESCUE_REQUIRED), audit_security_stig_owasp (SEC-06, SEC-09, UI-11X-01), and audit_test_pyramid_gaps.",
+  "subprojects": {
+    "app": {
+      "expected_stacks": ["react-frontend", "vibe-rescue"],
+      "strict_flags": {
+        "tsconfig_strict": false,
+        "npmrc_ignore_scripts": false
+      }
+    }
+  },
+  "vibe_audit_expectations": {
+    "expected_verdict": "RESCUE_REQUIRED",
+    "required_rule_ids": [
+      "VIBE-SEC-001",
+      "VIBE-RLS-002",
+      "VIBE-TYPE-003",
+      "VIBE-ARCH-004",
+      "VIBE-QA-005"
+    ]
+  },
+  "security_audit_expectations": {
+    "expected_passed": false,
+    "required_rule_ids": [
+      "SEC-06",
+      "SEC-09",
+      "UI-11X-01"
+    ]
+  },
+  "test_pyramid_expectations": {
+    "min_orphan_source_files": 1,
+    "expected_unit_layer_status": "MISSING"
+  }
+}

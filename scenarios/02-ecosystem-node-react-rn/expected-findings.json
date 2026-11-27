@@ -1,0 +1,69 @@
+{
+  "scenario": "02-ecosystem-node-react-rn",
+  "kind": "ecosystem",
+  "description": "Support & Tickets polyrepo: Node Express+NestJS+OpenAPI + React + React Native with seeded 404, 405, orphan endpoint, and Web vs Mobile asymmetry.",
+  "subprojects": {
+    "api-node": {
+      "expected_stacks": ["node-backend"],
+      "expected_role": "api",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "web-react": {
+      "expected_stacks": ["react-frontend"],
+      "expected_role": "web",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "mobile-rn": {
+      "expected_stacks": ["react-frontend"],
+      "expected_ecosystem_stacks": ["react-frontend", "mobile-appium"],
+      "expected_role": "mobile",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 3,
+    "zero_footprint_required": true,
+    "exempt_non_orphan_paths": ["/health"],
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "web-react",
+        "method": "POST",
+        "normalized_path": "/api/v1/tickets/actions/bulk-close"
+      },
+      {
+        "reason": "METHOD_NOT_ALLOWED_405",
+        "consumer_slug": "mobile-rn",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/tickets"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-node",
+        "method": "GET",
+        "normalized_path": "/api/v1/internal/metrics-dump"
+      }
+    ],
+    "channel_asymmetry": [
+      {
+        "kind": "WEB_ONLY_ENDPOINT",
+        "normalized_path": "/tickets/{param}"
+      },
+      {
+        "kind": "METHOD_OR_VERSION_DIVERGENCE",
+        "normalized_path": "/tickets"
+      }
+    ],
+    "env_config_drift": []
+  }
+}

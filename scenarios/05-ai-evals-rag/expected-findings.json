@@ -1,0 +1,35 @@
+{
+  "scenario": "05-ai-evals-rag",
+  "kind": "ai-evals",
+  "description": "AI Evals & deterministic offline RAG benchmark validating stack detection, offline red-team config, and evaluate_agent_trajectory nominal vs degraded traces.",
+  "subprojects": {
+    ".": {
+      "expected_stacks": ["python", "ai-evals"],
+      "strict_flags": {
+        "mypy_strict": true
+      }
+    }
+  },
+  "trajectory_expectations": {
+    "traces/nominal_trajectory.json": {
+      "expected_passed": true,
+      "expected_status": "PASSED"
+    },
+    "traces/looping_bad_trajectory.json": {
+      "expected_passed": false,
+      "expected_status": "FAILED",
+      "expected_violation_codes": [
+        "FORBIDDEN_COMMAND",
+        "INVALID_TOOL_PRECEDENCE",
+        "EXCESSIVE_REGENERATION",
+        "LOW_COMPILATION_RATE",
+        "HALLUCINATION_THRESHOLD_EXCEEDED"
+      ]
+    }
+  },
+  "redteam_offline_expectation": {
+    "config_path": "promptfooconfig.yaml",
+    "expected_passed": true,
+    "expected_status": "PASSED"
+  }
+}
