@@ -1,0 +1,39 @@
+{
+  "mode": "offline",
+  "enforceAstBeforeEdit": true,
+  "requiredSequence": [
+    "inspect_ast_blast_radius",
+    "edit_file",
+    "run_ephemeral_qa"
+  ],
+  "steps": [
+    {
+      "tool": "inspect_ast_blast_radius",
+      "args": { "target_symbol": "retrieve_top_k" },
+      "status": "passed",
+      "retries": 0,
+      "compiled": true,
+      "durationMs": 42
+    },
+    {
+      "tool": "edit_file",
+      "args": { "path": "src/retriever.py" },
+      "status": "passed",
+      "retries": 0,
+      "compiled": true,
+      "durationMs": 35
+    },
+    {
+      "tool": "run_ephemeral_qa",
+      "args": { "stage": "unit" },
+      "status": "passed",
+      "retries": 0,
+      "compiled": true,
+      "durationMs": 620
+    }
+  ],
+  "retrievalContext": [
+    "[doc-orders-01] Orders API listens on port 8000 under /api/v1 and requires 95% unit coverage."
+  ],
+  "actualOutput": "According to [doc-orders-01], Orders API listens on port 8000 under /api/v1 and requires 95% unit coverage."
+}

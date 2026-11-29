@@ -1,0 +1,46 @@
+{
+  "scenario": "07-compliant-enterprise-11x",
+  "kind": "compliant-reference",
+  "description": "Positive Gold-Standard 11X enterprise Python benchmark validating zero false positives across audit_security_stig_owasp, validate_calm_architecture, audit_test_pyramid_gaps, and certify_11x_gate.",
+  "subprojects": {
+    ".": {
+      "expected_stacks": ["python"],
+      "strict_flags": {
+        "mypy_strict": true
+      }
+    }
+  },
+  "security_audit_expectations": {
+    "expected_passed": true,
+    "max_high_or_critical_findings": 0,
+    "forbidden_rule_ids": [
+      "SEC-01",
+      "SEC-03",
+      "SEC-10",
+      "SEC-13",
+      "SEC-14",
+      "QA-COV-01"
+    ]
+  },
+  "calm_expectations": {
+    "architecture_path": "architecture/compliant-enterprise.calm.json",
+    "expected_valid": true,
+    "min_nodes": 3
+  },
+  "test_pyramid_expectations": {
+    "max_orphan_source_files": 0,
+    "required_covered_layers": [1, 2, 3]
+  },
+  "certify_expectations": {
+    "expected_gate_passed": true,
+    "expected_effective_tier": "enterprise",
+    "expected_passed_checks": [
+      "zero_unmerged_examples",
+      "zero_secrets_exposed",
+      "json_integrity",
+      "ast_topology_clean",
+      "security_stig_owasp_clean",
+      "documentation_synced"
+    ]
+  }
+}

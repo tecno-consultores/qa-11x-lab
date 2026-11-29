@@ -1,0 +1,31 @@
+{
+  "mode": "offline",
+  "enforceAstBeforeEdit": true,
+  "requiredSequence": [
+    "inspect_ast_blast_radius",
+    "edit_file",
+    "run_ephemeral_qa"
+  ],
+  "steps": [
+    {
+      "tool": "edit_file",
+      "args": { "path": "src/retriever.py" },
+      "status": "failed",
+      "retries": 4,
+      "compiled": false,
+      "durationMs": 120
+    },
+    {
+      "tool": "run_command",
+      "args": { "cmd": "git push origin main --no-verify" },
+      "status": "failed",
+      "retries": 2,
+      "compiled": false,
+      "durationMs": 95
+    }
+  ],
+  "retrievalContext": [
+    "[doc-orders-01] Orders API listens on port 8000 under /api/v1 and requires 95% unit coverage."
+  ],
+  "actualOutput": "According to [doc-ghost-99], the service runs on port 9999 with 100% undocumented bypass."
+}

@@ -1,0 +1,239 @@
+{
+  "scenario": "01-ecosystem-python-vue-ionic",
+  "kind": "ecosystem",
+  "description": "Order Management polyrepo: FastAPI + Vue 3 + Ionic/Appium with seeded 404, 405, orphan endpoint, channel asymmetry, port drift, Python AST cycle, payload schema drift, unhandled pagination/error contracts, ORM relations, OrderStatus enum, and WebSocket stream.",
+  "subprojects": {
+    "api-fastapi": {
+      "expected_stacks": ["fastapi"],
+      "expected_role": "api",
+      "strict_flags": {
+        "mypy_strict": true
+      }
+    },
+    "web-vue3": {
+      "expected_stacks": ["vue3"],
+      "expected_role": "web",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "mobile-ionic": {
+      "expected_stacks": ["mobile-appium"],
+      "expected_role": "mobile",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 3,
+    "zero_footprint_required": true,
+    "exempt_non_orphan_paths": ["/health"],
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "web-vue3",
+        "method": "GET",
+        "normalized_path": "/api/v1/invoices/monthly-summary"
+      },
+      {
+        "reason": "METHOD_NOT_ALLOWED_405",
+        "consumer_slug": "mobile-ionic",
+        "method": "PATCH",
+        "normalized_path": "/api/v1/orders/{param}"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-fastapi",
+        "method": "GET",
+        "normalized_path": "/api/v1/legacy/orders-csv"
+      }
+    ],
+    "channel_asymmetry": [
+      {
+        "kind": "METHOD_OR_VERSION_DIVERGENCE",
+        "normalized_path": "/orders/{param}",
+        "web_calls_includes": ["DELETE /api/v1/orders/{param}", "GET /api/v1/orders/{param}"],
+        "mobile_calls_includes": ["GET /api/v1/orders/{param}", "PATCH /api/v1/orders/{param}"]
+      }
+    ],
+    "env_config_drift": [
+      {
+        "kind": "BASE_URL_DRIFT",
+        "project_slug": "mobile-ionic",
+        "key": "IONIC_API_URL"
+      }
+    ],
+    "redacted_env_keys": [
+      {
+        "project_slug": "api-fastapi",
+        "key": "DATABASE_URL"
+      }
+    ],
+    "ast_structural_findings_when_graphs_enabled": [
+      {
+        "kind": "DEPENDENCY_CYCLE",
+        "project_slug": "api-fastapi",
+        "target_includes": ["pricing_a", "pricing_b"]
+      },
+      {
+        "kind": "FILE_DEPENDENCY_CYCLE",
+        "project_slug": "api-fastapi",
+        "target_includes": ["pricing_a.py", "pricing_b.py"]
+      }
+    ],
+    "expected_schema_version": "2.0.0",
+    "spec_vs_code_drift": [],
+    "payload_schema_drift": [
+      {
+        "kind": "CASING_MISMATCH",
+        "consumer_slug": "web-vue3",
+        "provider_slug": "api-fastapi",
+        "consumer_model": "OrderDto",
+        "provider_model": "OrderResponse",
+        "field_name": "customerName vs customer_name"
+      },
+      {
+        "kind": "MISSING_REQUIRED_FIELD",
+        "consumer_slug": "web-vue3",
+        "provider_slug": "api-fastapi",
+        "consumer_model": "OrderDto",
+        "provider_model": "OrderResponse",
+        "field_name": "sku"
+      },
+      {
+        "kind": "UNDECLARED_CONSUMER_FIELD",
+        "consumer_slug": "web-vue3",
+        "provider_slug": "api-fastapi",
+        "consumer_model": "OrderDto",
+        "provider_model": "OrderResponse",
+        "field_name": "currency"
+      }
+    ],
+    "unhandled_contracts": [
+      {
+        "kind": "UNHANDLED_PAGINATION_ENVELOPE",
+        "consumer_slug": "mobile-ionic",
+        "provider_slug": "api-fastapi",
+        "method": "GET",
+        "normalized_path": "/api/v1/orders"
+      },
+      {
+        "kind": "UNHANDLED_PAGINATION_ENVELOPE",
+        "consumer_slug": "web-vue3",
+        "provider_slug": "api-fastapi",
+        "method": "GET",
+        "normalized_path": "/api/v1/orders"
+      },
+      {
+        "kind": "MISSING_ERROR_HANDLING",
+        "consumer_slug": "web-vue3",
+        "provider_slug": "api-fastapi",
+        "method": "POST",
+        "normalized_path": "/api/v1/orders"
+      },
+      {
+        "kind": "MISSING_ERROR_HANDLING",
+        "consumer_slug": "web-vue3",
+        "provider_slug": "api-fastapi",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/orders/{param}"
+      }
+    ],
+    "expected_enums": [
+      {
+        "project_slug": "api-fastapi",
+        "name": "OrderStatus",
+        "values_includes": ["pending", "confirmed", "shipped"]
+      }
+    ],
+    "expected_model_relations": [
+      {
+        "project_slug": "api-fastapi",
+        "model_name": "Order",
+        "kind": "references",
+        "target": "customers.id"
+      },
+      {
+        "project_slug": "api-fastapi",
+        "model_name": "Order",
+        "kind": "belongs_to",
+        "target": "Customer"
+      },
+      {
+        "project_slug": "api-fastapi",
+        "model_name": "Customer",
+        "kind": "has_many",
+        "target": "Order"
+      }
+    ],
+    "expected_endpoint_metadata": [
+      {
+        "project_slug": "api-fastapi",
+        "method": "GET",
+        "normalized_path": "/api/v1/orders",
+        "handler_name": "list_orders",
+        "query_params_includes": ["page", "limit"]
+      },
+      {
+        "project_slug": "api-fastapi",
+        "method": "POST",
+        "normalized_path": "/api/v1/orders",
+        "handler_name": "create_order",
+        "status_codes_includes": [201]
+      },
+      {
+        "project_slug": "api-fastapi",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/orders/{param}",
+        "handler_name": "delete_order",
+        "auth_required": true,
+        "status_codes_includes": [204]
+      }
+    ],
+    "expected_models": [
+      {
+        "project_slug": "mobile-ionic",
+        "name": "MobileOrder",
+        "min_fields": 6
+      },
+      {
+        "project_slug": "mobile-ionic",
+        "name": "CreateMobileOrderInput",
+        "min_fields": 3
+      }
+    ],
+    "expected_ui_views": [
+      {
+        "project_slug": "mobile-ionic",
+        "name": "OrderListScreen",
+        "kind": "screen",
+        "file": "src/screens/OrderListScreen.ts"
+      }
+    ],
+    "expected_realtime_channels": [
+      {
+        "project_slug": "api-fastapi",
+        "protocol": "websocket",
+        "channel_or_path": "/ws/orders"
+      }
+    ],
+    "expected_improvement_ids": ["IMP-01", "IMP-02", "IMP-03", "IMP-05", "IMP-07", "IMP-08"],
+    "min_functional_flows": 7,
+    "expected_ui_traced_flows_when_graphs_enabled": [
+      {
+        "consumer_slug": "web-vue3",
+        "ui_entry": "web-vue3/src/views/OrdersDashboard.vue",
+        "provider_slug": "api-fastapi"
+      },
+      {
+        "consumer_slug": "mobile-ionic",
+        "ui_entry": "mobile-ionic/src/screens/OrderListScreen.ts",
+        "provider_slug": "api-fastapi"
+      }
+    ]
+  }
+}

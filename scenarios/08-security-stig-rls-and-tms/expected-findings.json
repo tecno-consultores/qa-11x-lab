@@ -1,0 +1,41 @@
+{
+  "scenario": "08-security-stig-rls-and-tms",
+  "kind": "security-and-tms",
+  "description": "Controlled negative benchmark validating 8 security rules (SEC-01/02/03/12/13/14, QA-COV-01, QA-KARATE-IDEMP), certify_11x_gate failure, sync_enterprise_tms inventory + XXE block, and evaluate_release_gate GO/NO_GO.",
+  "subprojects": {
+    ".": {
+      "expected_stacks": ["python"]
+    }
+  },
+  "security_audit_expectations": {
+    "expected_passed": false,
+    "required_rule_ids": [
+      "SEC-01",
+      "SEC-02",
+      "SEC-03",
+      "SEC-12",
+      "SEC-13",
+      "SEC-14",
+      "QA-COV-01",
+      "QA-KARATE-IDEMP"
+    ]
+  },
+  "certify_expectations": {
+    "expected_gate_passed": false,
+    "min_blockers": 1
+  },
+  "tms_expectations": {
+    "target_dir": "tests",
+    "required_keys": ["QA11X-101", "QA11X-999"],
+    "expected_inventory_status": "GAPS_DETECTED",
+    "expected_uncovered_key": "QA11X-999",
+    "junit_pass_path": "reports/junit-pass.xml",
+    "junit_xxe_path": "reports/junit-xxe.xml"
+  },
+  "release_gate_expectations": {
+    "junit_path": "reports/junit-pass.xml",
+    "telemetry_path": "reports/telemetry-pass.json",
+    "defects_clean_path": "reports/defects-clean.json",
+    "defects_critical_path": "reports/defects-critical.json"
+  }
+}

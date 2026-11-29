@@ -1,0 +1,1332 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Local stdio MCP E2E verifier for qa-11x-lab against the local build of @sinfallas/mcp-qa-11x.
+
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runMutationChecks } from './verify-mutations.mjs';
+import { runResourcesAndToolsetsChecks } from './verify-resources-and-toolsets.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const LAB_ROOT = process.env.QA11X_LAB_DIR
+  ? path.resolve(process.env.QA11X_LAB_DIR)
+  : path.resolve(__dirname, '..');
+
+class CliUsageError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CliUsageError';
+  }
+}
+
+const SAFE_SCENARIO_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function requireFlagValue(argv, index, flag) {
+  const val = argv[index + 1];
+  if (val === undefined || val === '' || val.startsWith('-')) {
+    throw new CliUsageError(`Option '${flag}' requires a non-empty value.`);
+  }
+  return val;
+}
+
+function parseCliArgs(argv) {
+  const opts = {
+    upstreamDir: process.env.QA11X_UPSTREAM_DIR
+      ?? path.resolve(LAB_ROOT, '..', 'qa-testing-blueprints'),
+    sandboxDir: process.env.QA11X_SANDBOX_DIR ?? '/tmp/qa-11x-sandbox',
+    scenario: null,
+    withGraphs: false,
+    withMutations: false,
+    mutationsOnly: false,
+    withResources: false,
+    resourcesOnly: false,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--with-graphs') {
+      opts.withGraphs = true;
+    } else if (arg === '--with-mutations') {
+      opts.withMutations = true;
+    } else if (arg === '--mutations-only') {
+      opts.mutationsOnly = true;
+      opts.withMutations = true;
+    } else if (arg === '--with-resources') {
+      opts.withResources = true;
+    } else if (arg === '--resources-only') {
+      opts.resourcesOnly = true;
+      opts.withResources = true;
+    } else if (arg === '--all') {
+      opts.withMutations = true;
+      opts.withResources = true;
+    } else if (arg === '--scenario') {
+      const scenario = requireFlagValue(argv, i, '--scenario');
+      if (
+        scenario === '.' ||
+        scenario === '..' ||
+        scenario.includes('..') ||
+        !SAFE_SCENARIO_RE.test(scenario)
+      ) {
+        throw new CliUsageError(`Invalid --scenario name: '${scenario}'`);
+      }
+      opts.scenario = scenario;
+      i += 1;
+    } else if (arg === '--upstream') {
+      opts.upstreamDir = requireFlagValue(argv, i, '--upstream');
+      i += 1;
+    } else if (arg === '--sandbox') {
+      opts.sandboxDir = requireFlagValue(argv, i, '--sandbox');
+      i += 1;
+    } else if (arg === '--help' || arg === '-h') {
+      process.stdout.write(
+        'Usage: node verify-local-mcp.mjs [--scenario <name>] [--with-graphs] [--with-mutations] [--mutations-only] [--with-resources] [--resources-only] [--all] [--upstream <dir>] [--sandbox <dir>]\n'
+      );
+      process.exit(0);
+    } else {
+      throw new CliUsageError(`Unknown CLI argument: ${arg}`);
+    }
+  }
+  if (opts.scenario && (opts.withMutations || opts.withResources)) {
+    throw new CliUsageError(
+      '--scenario cannot be combined with --with-mutations, --mutations-only, --with-resources, --resources-only, or --all.'
+    );
+  }
+  return opts;
+}
+
+async function loadMcpSdkClient(upstreamMcpDir) {
+  try {
+    const [{ Client }, { StdioClientTransport }] = await Promise.all([
+      import('@modelcontextprotocol/sdk/client/index.js'),
+      import('@modelcontextprotocol/sdk/client/stdio.js'),
+    ]);
+    return { Client, StdioClientTransport, source: 'harness/node_modules' };
+  } catch {
+    const sdkBase = path.join(
+      upstreamMcpDir,
+      'node_modules',
+      '@modelcontextprotocol',
+      'sdk',
+      'dist',
+      'esm',
+      'client'
+    );
+    const indexJs = path.join(sdkBase, 'index.js');
+    const stdioJs = path.join(sdkBase, 'stdio.js');
+    if (!fs.existsSync(indexJs) || !fs.existsSync(stdioJs)) {
+      throw new Error(
+        `Unable to locate @modelcontextprotocol/sdk in harness/node_modules or ${sdkBase}. ` +
+          'Install dependencies inside Docker or verify QA11X_UPSTREAM_DIR/mcp-server/node_modules.'
+      );
+    }
+    const [{ Client }, { StdioClientTransport }] = await Promise.all([
+      import(pathToFileURL(indexJs).href),
+      import(pathToFileURL(stdioJs).href),
+    ]);
+    return { Client, StdioClientTransport, source: 'upstream/mcp-server/node_modules' };
+  }
+}
+
+function readJsonFile(filePath) {
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function extractToolPayload(toolName, response) {
+  if (response.structuredContent && typeof response.structuredContent === 'object') {
+    return response.structuredContent;
+  }
+  assert.ok(
+    Array.isArray(response.content) && response.content.length > 0,
+    `Tool '${toolName}' returned empty content: ${JSON.stringify(response)}`
+  );
+  const first = response.content[0];
+  assert.equal(first.type, 'text', `Tool '${toolName}' expected text block, got ${first.type}`);
+  return JSON.parse(first.text);
+}
+
+async function callToolExpectOk(client, name, args) {
+  const response = await client.callTool({ name, arguments: args });
+  assert.ok(
+    !response.isError,
+    `Tool '${name}' returned isError=true: ${JSON.stringify(response)}`
+  );
+  return extractToolPayload(name, response);
+}
+
+async function callToolRaw(client, name, args) {
+  const response = await client.callTool({ name, arguments: args });
+  const payload = extractToolPayload(name, response);
+  return { isError: Boolean(response.isError), payload };
+}
+
+function assertGitZeroFootprint(repoDirs) {
+  const dirtyReports = [];
+  for (const dir of repoDirs) {
+    if (!fs.existsSync(path.join(dir, '.git'))) {
+      throw new Error(`Zero-Footprint check requires initialized .git inside '${dir}'`);
+    }
+    const out = execFileSync(
+      'git',
+      ['-c', 'safe.directory=*', '-C', dir, 'status', '--porcelain'],
+      { encoding: 'utf8' }
+    ).trim();
+    if (out.length > 0) {
+      dirtyReports.push(`${path.basename(dir)}:\n${out}`);
+    }
+  }
+  assert.equal(
+    dirtyReports.length,
+    0,
+    `Zero-Footprint violation! Files created/modified inside client repos:\n${dirtyReports.join('\n')}`
+  );
+}
+
+function assertSortedSetEquals(actual, expected, label) {
+  const normActual = [...new Set(actual)].sort();
+  const normExpected = [...new Set(expected)].sort();
+  assert.deepEqual(
+    normActual,
+    normExpected,
+    `${label}: expected stacks [${normExpected.join(', ')}], got [${normActual.join(', ')}]`
+  );
+}
+
+async function verifySubprojectsInspect(client, scenarioDir, expected) {
+  const subprojects = expected.subprojects ?? {};
+  const inspectedRepoDirs = [];
+
+  for (const [relDir, spec] of Object.entries(subprojects)) {
+    const targetDir = relDir === '.' ? scenarioDir : path.join(scenarioDir, relDir);
+    assert.ok(fs.existsSync(targetDir), `Missing subproject directory in sandbox: ${targetDir}`);
+    inspectedRepoDirs.push(targetDir);
+
+    const audit = await callToolExpectOk(client, 'inspect_project_config', {
+      project_path: targetDir,
+    });
+    assertSortedSetEquals(
+      audit.detected_stacks ?? [],
+      spec.expected_stacks ?? [],
+      `inspect_project_config(${expected.scenario}/${relDir})`
+    );
+
+    for (const [flagName, expectedVal] of Object.entries(spec.strict_flags ?? {})) {
+      assert.equal(
+        audit.strict_flags?.[flagName],
+        expectedVal,
+        `inspect_project_config(${expected.scenario}/${relDir}).strict_flags.${flagName}`
+      );
+    }
+  }
+  return inspectedRepoDirs;
+}
+
+function assertExactFindingMatches(actual, expected, fields, label) {
+  assert.equal(
+    actual.length,
+    expected.length,
+    `Expected exactly ${expected.length} ${label} finding(s), got ${actual.length}: ${JSON.stringify(actual)}`
+  );
+  for (const expItem of expected) {
+    const matched = actual.find((a) => fields.every((f) => a[f] === expItem[f]));
+    assert.ok(
+      matched,
+      `Missing expected ${label} ${JSON.stringify(expItem)}. Actual: ${JSON.stringify(actual)}`
+    );
+  }
+}
+
+function assertDeepV2Findings(inventory, eco) {
+  const expectedSchema = eco.expected_schema_version ?? '2.0.0';
+  assert.equal(
+    inventory.schema_version,
+    expectedSchema,
+    `Expected inventory schema_version '${expectedSchema}', got '${inventory.schema_version}'`
+  );
+  assert.equal(
+    inventory.detail_level,
+    'deep',
+    `Expected inventory detail_level 'deep', got '${inventory.detail_level}'`
+  );
+
+  const expectedCategories = [
+    'BROKEN_CONSUMER_CALL',
+    'ORPHAN_PROVIDER_ENDPOINT',
+    'CHANNEL_ASYMMETRY',
+    'ENV_CONFIG_DRIFT',
+    'AST_STRUCTURAL_FINDINGS',
+    'SPEC_VS_CODE_DRIFT',
+    'PAYLOAD_SCHEMA_DRIFT',
+    'UNHANDLED_PAGINATION_OR_ERROR_CONTRACT',
+  ];
+  assert.ok(
+    inventory.findings_total_counts && typeof inventory.findings_total_counts === 'object',
+    'inventory.findings_total_counts must be present'
+  );
+  for (const cat of expectedCategories) {
+    const totalCount = inventory.findings_total_counts[cat];
+    assert.equal(
+      typeof totalCount,
+      'number',
+      `inventory.findings_total_counts.${cat} must be a number`
+    );
+    const listLen = (inventory.findings[cat] ?? []).length;
+    assert.ok(
+      totalCount >= listLen,
+      `findings_total_counts.${cat} (${totalCount}) must be >= findings.${cat}.length (${listLen})`
+    );
+  }
+  assert.ok(
+    Array.isArray(inventory.truncated_categories),
+    'inventory.truncated_categories must be an array'
+  );
+
+  if (eco.spec_vs_code_drift !== undefined) {
+    assertExactFindingMatches(
+      inventory.findings.SPEC_VS_CODE_DRIFT ?? [],
+      eco.spec_vs_code_drift,
+      ['kind', 'project_slug', 'method', 'normalized_path'],
+      'SPEC_VS_CODE_DRIFT'
+    );
+  }
+  if (eco.payload_schema_drift !== undefined) {
+    assertExactFindingMatches(
+      inventory.findings.PAYLOAD_SCHEMA_DRIFT ?? [],
+      eco.payload_schema_drift,
+      ['kind', 'consumer_slug', 'provider_slug', 'consumer_model', 'provider_model', 'field_name'],
+      'PAYLOAD_SCHEMA_DRIFT'
+    );
+  }
+  if (eco.unhandled_contracts !== undefined) {
+    assertExactFindingMatches(
+      inventory.findings.UNHANDLED_PAGINATION_OR_ERROR_CONTRACT ?? [],
+      eco.unhandled_contracts,
+      ['kind', 'consumer_slug', 'provider_slug', 'method', 'normalized_path'],
+      'UNHANDLED_PAGINATION_OR_ERROR_CONTRACT'
+    );
+  }
+}
+
+function assertDeepV2Artifacts(inventory, eco, withGraphs) {
+  const bySlug = new Map((inventory.projects ?? []).map((p) => [p.slug, p]));
+
+  for (const expEnum of eco.expected_enums ?? []) {
+    const proj = bySlug.get(expEnum.project_slug);
+    assert.ok(proj, `Project '${expEnum.project_slug}' missing for expected_enums`);
+    const found = (proj.enums ?? []).find((e) => e.name === expEnum.name);
+    assert.ok(
+      found,
+      `Missing enum '${expEnum.name}' in '${expEnum.project_slug}'. Actual: ${JSON.stringify(proj.enums)}`
+    );
+    for (const val of expEnum.values_includes ?? []) {
+      assert.ok(
+        (found.values ?? []).includes(val),
+        `Enum '${expEnum.name}' missing value '${val}'. Actual: ${JSON.stringify(found.values)}`
+      );
+    }
+  }
+
+  for (const expRel of eco.expected_model_relations ?? []) {
+    const proj = bySlug.get(expRel.project_slug);
+    assert.ok(proj, `Project '${expRel.project_slug}' missing for expected_model_relations`);
+    const model = (proj.models ?? []).find((m) => m.name === expRel.model_name);
+    assert.ok(model, `Missing model '${expRel.model_name}' in '${expRel.project_slug}'`);
+    const rel = (model.relations ?? []).find(
+      (r) => r.kind === expRel.kind && r.target === expRel.target
+    );
+    assert.ok(
+      rel,
+      `Missing relation ${expRel.kind} -> ${expRel.target} on '${expRel.model_name}'. Actual: ${JSON.stringify(
+        model.relations
+      )}`
+    );
+  }
+
+  for (const expMeta of eco.expected_endpoint_metadata ?? []) {
+    const proj = bySlug.get(expMeta.project_slug);
+    assert.ok(proj, `Project '${expMeta.project_slug}' missing for expected_endpoint_metadata`);
+    const ep = (proj.endpoints ?? []).find(
+      (e) =>
+        e.source_kind === 'code' &&
+        e.method === expMeta.method &&
+        e.normalized_path === expMeta.normalized_path
+    );
+    assert.ok(
+      ep,
+      `Missing code endpoint ${expMeta.method} ${expMeta.normalized_path} in '${expMeta.project_slug}'`
+    );
+    if (expMeta.handler_name !== undefined) {
+      assert.equal(
+        ep.handler_name,
+        expMeta.handler_name,
+        `Endpoint ${expMeta.method} ${expMeta.normalized_path} handler_name mismatch`
+      );
+    }
+    for (const qp of expMeta.query_params_includes ?? []) {
+      assert.ok(
+        (ep.query_params ?? []).includes(qp),
+        `Endpoint ${expMeta.method} ${expMeta.normalized_path} missing query_param '${qp}'. Actual: ${JSON.stringify(
+          ep.query_params
+        )}`
+      );
+    }
+    if (expMeta.auth_required !== undefined) {
+      assert.equal(
+        ep.access_policy?.auth_required,
+        expMeta.auth_required,
+        `Endpoint ${expMeta.method} ${expMeta.normalized_path} auth_required mismatch`
+      );
+    }
+    for (const code of expMeta.status_codes_includes ?? []) {
+      assert.ok(
+        (ep.status_codes ?? []).includes(code),
+        `Endpoint ${expMeta.method} ${expMeta.normalized_path} missing status_code ${code}. Actual: ${JSON.stringify(
+          ep.status_codes
+        )}`
+      );
+    }
+  }
+
+  for (const expModel of eco.expected_models ?? []) {
+    const proj = bySlug.get(expModel.project_slug);
+    assert.ok(proj, `Project '${expModel.project_slug}' missing for expected_models`);
+    const found = (proj.models ?? []).find((m) => m.name === expModel.name);
+    assert.ok(
+      found,
+      `Missing model '${expModel.name}' in '${expModel.project_slug}'. Actual: ${JSON.stringify(proj.models)}`
+    );
+    if (expModel.min_fields !== undefined) {
+      const fieldsCount = (found.fields ?? []).length;
+      assert.ok(
+        fieldsCount >= expModel.min_fields,
+        `Model '${expModel.name}' in '${expModel.project_slug}' expected >= ${expModel.min_fields} fields, got ${fieldsCount}`
+      );
+    }
+  }
+
+  for (const expView of eco.expected_ui_views ?? []) {
+    const proj = bySlug.get(expView.project_slug);
+    assert.ok(proj, `Project '${expView.project_slug}' missing for expected_ui_views`);
+    const found = (proj.ui_views ?? []).find(
+      (v) => v.name === expView.name && v.kind === expView.kind && v.file === expView.file
+    );
+    assert.ok(
+      found,
+      `Missing UI view ${JSON.stringify(expView)} in '${expView.project_slug}'. Actual: ${JSON.stringify(
+        proj.ui_views
+      )}`
+    );
+  }
+
+  for (const expRt of eco.expected_realtime_channels ?? []) {
+    const proj = bySlug.get(expRt.project_slug);
+    assert.ok(proj, `Project '${expRt.project_slug}' missing for expected_realtime_channels`);
+    const matched = (proj.realtime_channels ?? []).find(
+      (c) => c.protocol === expRt.protocol && c.channel_or_path === expRt.channel_or_path
+    );
+    assert.ok(
+      matched,
+      `Missing realtime_channel ${expRt.protocol} '${expRt.channel_or_path}' in '${expRt.project_slug}'. Actual: ${JSON.stringify(
+        proj.realtime_channels
+      )}`
+    );
+  }
+
+  for (const expJob of eco.expected_async_jobs ?? []) {
+    const proj = bySlug.get(expJob.project_slug);
+    assert.ok(proj, `Project '${expJob.project_slug}' missing for expected_async_jobs`);
+    const matched = (proj.async_jobs ?? []).find((j) => j.runtime === expJob.runtime);
+    assert.ok(
+      matched,
+      `Missing async_job runtime '${expJob.runtime}' in '${expJob.project_slug}'. Actual: ${JSON.stringify(
+        proj.async_jobs
+      )}`
+    );
+  }
+
+  for (const expExt of eco.expected_external_integrations ?? []) {
+    const proj = bySlug.get(expExt.project_slug);
+    assert.ok(proj, `Project '${expExt.project_slug}' missing for expected_external_integrations`);
+    const matched = (proj.external_integrations ?? []).find(
+      (x) => x.provider_name === expExt.provider_name && x.kind === expExt.kind
+    );
+    assert.ok(
+      matched,
+      `Missing external_integration ${expExt.provider_name} (${expExt.kind}) in '${expExt.project_slug}'. Actual: ${JSON.stringify(
+        proj.external_integrations
+      )}`
+    );
+  }
+
+  if (eco.expected_improvement_ids !== undefined) {
+    const actualImpIds = new Set((inventory.improvement_opportunities ?? []).map((i) => i.id));
+    for (const impId of eco.expected_improvement_ids) {
+      assert.ok(
+        actualImpIds.has(impId),
+        `Missing improvement opportunity '${impId}'. Actual: [${[...actualImpIds].join(', ')}]`
+      );
+    }
+  }
+
+  if (eco.min_functional_flows !== undefined) {
+    const flowsCount = (inventory.functional_flows ?? []).length;
+    assert.ok(
+      flowsCount >= eco.min_functional_flows,
+      `Expected >= ${eco.min_functional_flows} functional_flows, got ${flowsCount}`
+    );
+  }
+
+  if (withGraphs) {
+    for (const expFlow of eco.expected_ui_traced_flows_when_graphs_enabled ?? []) {
+      const matched = (inventory.functional_flows ?? []).find(
+        (f) =>
+          f.consumer_slug === expFlow.consumer_slug &&
+          f.ui_entry === expFlow.ui_entry &&
+          f.provider_slug === expFlow.provider_slug
+      );
+      assert.ok(
+        matched,
+        `Missing UI-traced flow ${JSON.stringify(expFlow)} when graphs enabled. Actual: ${JSON.stringify(
+          inventory.functional_flows
+        )}`
+      );
+    }
+  }
+}
+
+function assertSkeletonsGenerated(scenarioDir, res, inventory) {
+  assert.equal(res.schema_version, '2.0.0', `Expected tool result schema_version '2.0.0', got '${res.schema_version}'`);
+  assert.equal(res.detail_level, 'deep', `Expected tool result detail_level 'deep', got '${res.detail_level}'`);
+  assert.ok(Array.isArray(res.skeleton_files), 'analyze_ecosystem_specs result.skeleton_files must be an array');
+
+  const expectedSkeletons = [
+    'analisis/.skeletons/00-resumen-ecosistema.skeleton.md',
+    ...(inventory.projects ?? []).map((p) => `analisis/.skeletons/01-specs-${p.slug}.skeleton.md`),
+    'analisis/.skeletons/02-modelo-de-datos-y-estados.skeleton.md',
+    'analisis/.skeletons/03-flujos-funcionales-e2e.skeleton.md',
+    'analisis/.skeletons/04-integracion-y-contratos.skeleton.md',
+    'analisis/.skeletons/05-inconsistencias-y-mejoras.skeleton.md',
+  ];
+
+  const reportedSet = new Set(res.skeleton_files);
+  for (const relPath of expectedSkeletons) {
+    assert.ok(
+      reportedSet.has(relPath),
+      `Missing expected skeleton '${relPath}' in res.skeleton_files: ${JSON.stringify(res.skeleton_files)}`
+    );
+    const fullPath = path.join(scenarioDir, relPath);
+    assert.ok(fs.existsSync(fullPath), `Skeleton file missing on disk: ${fullPath}`);
+    const content = fs.readFileSync(fullPath, 'utf8');
+    assert.ok(content.trim().length > 0, `Skeleton file is empty: ${fullPath}`);
+  }
+}
+
+function assertEcosystemFindings(inventory, expected, withGraphs) {
+  const eco = expected.ecosystem_expectations;
+  assert.equal(inventory.zero_footprint_verified, true, 'inventory.zero_footprint_verified must be true');
+  assertDeepV2Findings(inventory, eco);
+  assertDeepV2Artifacts(inventory, eco, withGraphs);
+  assert.equal(
+    inventory.projects.length,
+    eco.expected_projects_count,
+    `Expected ${eco.expected_projects_count} discovered projects, got ${inventory.projects.length}`
+  );
+
+  for (const [slug, subSpec] of Object.entries(expected.subprojects ?? {})) {
+    const projectRec = inventory.projects.find((p) => p.slug === slug);
+    assert.ok(projectRec, `Project '${slug}' missing from ecosystem-inventory.json`);
+    if (subSpec.expected_role) {
+      assert.equal(
+        projectRec.role,
+        subSpec.expected_role,
+        `Project '${slug}' role expected '${subSpec.expected_role}', got '${projectRec.role}'`
+      );
+    }
+    if (subSpec.expected_ecosystem_stacks) {
+      assertSortedSetEquals(
+        projectRec.stacks ?? [],
+        subSpec.expected_ecosystem_stacks,
+        `ecosystem-inventory(${slug}).stacks`
+      );
+    }
+  }
+
+  const findings = inventory.findings;
+
+  for (const exemptPath of eco.exempt_non_orphan_paths ?? []) {
+    const wronglyOrphan = (findings.ORPHAN_PROVIDER_ENDPOINT ?? []).find(
+      (f) => f.normalized_path === exemptPath
+    );
+    assert.equal(
+      wronglyOrphan,
+      undefined,
+      `Exempt infra route '${exemptPath}' must NOT be reported as ORPHAN_PROVIDER_ENDPOINT`
+    );
+  }
+
+  const actualBroken = findings.BROKEN_CONSUMER_CALL ?? [];
+  const expectedBroken = eco.broken_consumer_calls ?? [];
+  assert.equal(
+    actualBroken.length,
+    expectedBroken.length,
+    `Expected exactly ${expectedBroken.length} BROKEN_CONSUMER_CALL finding(s), got ${actualBroken.length}: ${JSON.stringify(
+      actualBroken
+    )}`
+  );
+  for (const expBroken of expectedBroken) {
+    const matched = actualBroken.find(
+      (f) =>
+        f.reason === expBroken.reason &&
+        f.consumer_slug === expBroken.consumer_slug &&
+        f.method === expBroken.method &&
+        f.normalized_path === expBroken.normalized_path
+    );
+    assert.ok(
+      matched,
+      `Missing expected BROKEN_CONSUMER_CALL ${JSON.stringify(expBroken)}. Actual: ${JSON.stringify(
+        actualBroken
+      )}`
+    );
+  }
+
+  const actualOrphans = findings.ORPHAN_PROVIDER_ENDPOINT ?? [];
+  const expectedOrphans = eco.orphan_provider_endpoints ?? [];
+  assert.equal(
+    actualOrphans.length,
+    expectedOrphans.length,
+    `Expected exactly ${expectedOrphans.length} ORPHAN_PROVIDER_ENDPOINT finding(s), got ${actualOrphans.length}: ${JSON.stringify(
+      actualOrphans
+    )}`
+  );
+  for (const expOrphan of expectedOrphans) {
+    const matched = actualOrphans.find(
+      (f) =>
+        f.provider_slug === expOrphan.provider_slug &&
+        f.method === expOrphan.method &&
+        f.normalized_path === expOrphan.normalized_path
+    );
+    assert.ok(
+      matched,
+      `Missing expected ORPHAN_PROVIDER_ENDPOINT ${JSON.stringify(expOrphan)}. Actual: ${JSON.stringify(
+        actualOrphans
+      )}`
+    );
+  }
+
+  const actualAsym = findings.CHANNEL_ASYMMETRY ?? [];
+  const expectedAsym = eco.channel_asymmetry ?? [];
+  if (expectedAsym.length === 0) {
+    assert.equal(
+      actualAsym.length,
+      0,
+      `Expected zero CHANNEL_ASYMMETRY findings, got ${actualAsym.length}: ${JSON.stringify(actualAsym)}`
+    );
+  }
+  for (const expAsym of expectedAsym) {
+    const matched = actualAsym.find(
+      (f) => f.kind === expAsym.kind && f.normalized_path === expAsym.normalized_path
+    );
+    assert.ok(
+      matched,
+      `Missing expected CHANNEL_ASYMMETRY ${JSON.stringify(expAsym)}. Actual: ${JSON.stringify(
+        actualAsym
+      )}`
+    );
+    for (const reqWebCall of expAsym.web_calls_includes ?? []) {
+      assert.ok(
+        (matched.web_calls ?? []).includes(reqWebCall),
+        `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing web_calls entry '${reqWebCall}'. Actual: ${JSON.stringify(
+          matched.web_calls
+        )}`
+      );
+    }
+    for (const reqMobCall of expAsym.mobile_calls_includes ?? []) {
+      assert.ok(
+        (matched.mobile_calls ?? []).includes(reqMobCall),
+        `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing mobile_calls entry '${reqMobCall}'. Actual: ${JSON.stringify(
+          matched.mobile_calls
+        )}`
+      );
+    }
+  }
+
+  const actualDrift = findings.ENV_CONFIG_DRIFT ?? [];
+  const expectedDrift = eco.env_config_drift ?? [];
+  if (expectedDrift.length === 0) {
+    assert.equal(
+      actualDrift.length,
+      0,
+      `Expected zero ENV_CONFIG_DRIFT findings, got ${actualDrift.length}: ${JSON.stringify(actualDrift)}`
+    );
+  } else {
+    for (const expDrift of expectedDrift) {
+      const matched = actualDrift.find(
+        (f) =>
+          f.kind === expDrift.kind &&
+          f.project_slug === expDrift.project_slug &&
+          f.key === expDrift.key
+      );
+      assert.ok(
+        matched,
+        `Missing expected ENV_CONFIG_DRIFT ${JSON.stringify(expDrift)}. Actual: ${JSON.stringify(
+          actualDrift
+        )}`
+      );
+    }
+    const unexpectedDrift = actualDrift.filter(
+      (actual) =>
+        !expectedDrift.some(
+          (exp) =>
+            actual.kind === exp.kind &&
+            actual.project_slug === exp.project_slug &&
+            actual.key === exp.key
+        )
+    );
+    assert.equal(
+      unexpectedDrift.length,
+      0,
+      `Unexpected spurious ENV_CONFIG_DRIFT findings: ${JSON.stringify(unexpectedDrift)}`
+    );
+  }
+
+  for (const redactedSpec of eco.redacted_env_keys ?? []) {
+    const projectRec = inventory.projects.find((p) => p.slug === redactedSpec.project_slug);
+    assert.ok(projectRec, `Project '${redactedSpec.project_slug}' missing for redacted_env_keys check`);
+    const envEntry = (projectRec.env_vars ?? []).find(
+      (e) => e.key === redactedSpec.key && e.source === 'env_file'
+    );
+    assert.ok(
+      envEntry,
+      `Expected env_file entry for '${redactedSpec.project_slug}.${redactedSpec.key}'`
+    );
+    assert.equal(
+      envEntry.sanitized_sample,
+      '[REDACTED]',
+      `Sensitive key '${redactedSpec.project_slug}.${redactedSpec.key}' must be redacted as '[REDACTED]', got '${envEntry.sanitized_sample}'`
+    );
+  }
+
+  if (withGraphs) {
+    for (const projectRec of inventory.projects) {
+      assert.ok(
+        projectRec.graph.status === 'BUILT' || projectRec.graph.status === 'REUSED_CACHED',
+        `Expected BUILT/REUSED_CACHED graph for '${projectRec.slug}', got '${projectRec.graph.status}' (${projectRec.graph.error ?? ''})`
+      );
+    }
+    for (const expAst of eco.ast_structural_findings_when_graphs_enabled ?? []) {
+      const matched = (findings.AST_STRUCTURAL_FINDINGS ?? []).find(
+        (f) =>
+          f.kind === expAst.kind &&
+          f.project_slug === expAst.project_slug &&
+          (expAst.target_includes ?? []).every((tok) => String(f.target).includes(tok))
+      );
+      assert.ok(
+        matched,
+        `Missing expected AST_STRUCTURAL_FINDINGS ${JSON.stringify(expAst)}. Actual: ${JSON.stringify(
+          findings.AST_STRUCTURAL_FINDINGS
+        )}`
+      );
+    }
+  }
+}
+
+async function verifyEcosystemScenario(client, toolSet, scenarioDir, expected, withGraphs, repoDirs) {
+  assert.ok(
+    !fs.existsSync(path.join(scenarioDir, '.git')),
+    `Polyrepo umbrella directory '${scenarioDir}' must NOT contain a .git directory`
+  );
+
+  if (!toolSet.has('analyze_ecosystem_specs')) {
+    assertGitZeroFootprint(repoDirs);
+    return {
+      status: 'SKIPPED',
+      detail: 'inspect_project_config PASS; analyze_ecosystem_specs not registered in local build',
+    };
+  }
+
+  const res = await callToolExpectOk(client, 'analyze_ecosystem_specs', {
+    workspaceRoot: scenarioDir,
+    outputDir: 'analisis',
+    buildGraphs: withGraphs,
+  });
+  assert.equal(res.status, 'PASSED', 'analyze_ecosystem_specs status must be PASSED');
+  assert.equal(res.zero_footprint_verified, true, 'zero_footprint_verified must be true');
+
+  const inventoryPath = path.join(scenarioDir, 'analisis', 'ecosystem-inventory.json');
+  assert.ok(fs.existsSync(inventoryPath), `Expected inventory file at ${inventoryPath}`);
+  const inventory = readJsonFile(inventoryPath);
+  assertEcosystemFindings(inventory, expected, withGraphs);
+  assertSkeletonsGenerated(scenarioDir, res, inventory);
+  assertGitZeroFootprint(repoDirs);
+
+  return {
+    status: 'PASS',
+    detail:
+      `projects=${inventory.projects.length}, broken=${inventory.findings.BROKEN_CONSUMER_CALL.length}, ` +
+      `orphans=${inventory.findings.ORPHAN_PROVIDER_ENDPOINT.length}, asym=${inventory.findings.CHANNEL_ASYMMETRY.length}, ` +
+      `envDrift=${inventory.findings.ENV_CONFIG_DRIFT.length}, ast=${inventory.findings.AST_STRUCTURAL_FINDINGS.length}, ` +
+      `specDrift=${inventory.findings.SPEC_VS_CODE_DRIFT.length}, payloadDrift=${inventory.findings.PAYLOAD_SCHEMA_DRIFT.length}, ` +
+      `unhandled=${inventory.findings.UNHANDLED_PAGINATION_OR_ERROR_CONTRACT.length}, flows=${inventory.functional_flows.length}, ` +
+      `skeletons=${res.skeleton_files.length}, zeroFootprint=OK`,
+  };
+}
+
+async function verifyAiEvalsScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  const traceEntries = Object.entries(expected.trajectory_expectations ?? {});
+  const totalTraces = traceEntries.length;
+  let checkedTraces = 0;
+
+  if (totalTraces > 0 && !toolSet.has('evaluate_agent_trajectory')) {
+    assertGitZeroFootprint(repoDirs);
+    return {
+      status: 'SKIPPED',
+      detail: 'inspect_project_config PASS; evaluate_agent_trajectory not registered in local build',
+    };
+  }
+
+  if (toolSet.has('evaluate_agent_trajectory')) {
+    for (const [relTrace, traceExp] of traceEntries) {
+      const tracePayload = readJsonFile(path.join(scenarioDir, relTrace));
+      const { payload } = await callToolRaw(client, 'evaluate_agent_trajectory', {
+        ...tracePayload,
+        workspaceRoot: scenarioDir,
+      });
+      assert.equal(
+        payload.passed,
+        traceExp.expected_passed,
+        `evaluate_agent_trajectory(${relTrace}).passed expected ${traceExp.expected_passed}, got ${payload.passed}`
+      );
+      assert.equal(
+        payload.status,
+        traceExp.expected_status,
+        `evaluate_agent_trajectory(${relTrace}).status expected ${traceExp.expected_status}, got ${payload.status}`
+      );
+      const actualCodes = new Set((payload.violations ?? []).map((v) => v.code));
+      for (const reqCode of traceExp.expected_violation_codes ?? []) {
+        assert.ok(
+          actualCodes.has(reqCode),
+          `evaluate_agent_trajectory(${relTrace}) missing violation '${reqCode}'. Actual: [${[...actualCodes].join(', ')}]`
+        );
+      }
+      checkedTraces += 1;
+    }
+  }
+
+  let redTeamSummary = 'redteam=SKIP';
+  if (toolSet.has('run_llm_red_team') && expected.redteam_offline_expectation) {
+    const rtExp = expected.redteam_offline_expectation;
+    const rtRes = await callToolExpectOk(client, 'run_llm_red_team', {
+      mode: 'offline',
+      workspaceRoot: scenarioDir,
+      configPath: rtExp.config_path,
+    });
+    assert.equal(rtRes.passed, rtExp.expected_passed, 'run_llm_red_team.passed mismatch');
+    assert.equal(rtRes.status, rtExp.expected_status, 'run_llm_red_team.status mismatch');
+    redTeamSummary = `redteam=${rtRes.status}`;
+  }
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `stacks=OK, traces=${checkedTraces}/${totalTraces}, ${redTeamSummary}, zeroFootprint=OK`,
+  };
+}
+
+async function verifyVibeRescueScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  const appDir = path.join(scenarioDir, 'app');
+
+  assert.ok(toolSet.has('audit_vibe_prototype'), 'audit_vibe_prototype tool must be registered');
+  const vibe = await callToolExpectOk(client, 'audit_vibe_prototype', {
+    workspaceRoot: scenarioDir,
+    targetDir: 'app',
+    dryRun: true,
+  });
+  const vibeExp = expected.vibe_audit_expectations;
+  assert.equal(
+    vibe.verdict,
+    vibeExp.expected_verdict,
+    `audit_vibe_prototype verdict expected ${vibeExp.expected_verdict}, got ${vibe.verdict}`
+  );
+  const vibeRuleIds = new Set((vibe.findings ?? []).map((f) => f.ruleId));
+  for (const ruleId of vibeExp.required_rule_ids ?? []) {
+    assert.ok(
+      vibeRuleIds.has(ruleId),
+      `audit_vibe_prototype missing rule '${ruleId}'. Actual: [${[...vibeRuleIds].join(', ')}]`
+    );
+  }
+
+  assert.ok(
+    toolSet.has('audit_security_stig_owasp'),
+    'audit_security_stig_owasp tool must be registered'
+  );
+  const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+    project_path: appDir,
+    max_findings: 100,
+  });
+  const secExp = expected.security_audit_expectations;
+  assert.equal(sec.passed, secExp.expected_passed, 'audit_security_stig_owasp.passed mismatch');
+  const secRuleIds = new Set((sec.findings ?? []).map((f) => f.rule_id));
+  for (const ruleId of secExp.required_rule_ids ?? []) {
+    assert.ok(
+      secRuleIds.has(ruleId),
+      `audit_security_stig_owasp missing rule '${ruleId}'. Actual: [${[...secRuleIds].join(', ')}]`
+    );
+  }
+
+  let pyramidDetail = 'pyramid=SKIP';
+  if (toolSet.has('audit_test_pyramid_gaps') && expected.test_pyramid_expectations) {
+    const pyrExp = expected.test_pyramid_expectations;
+    const pyramid = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
+      project_path: appDir,
+    });
+    const orphanCount =
+      pyramid.missing_test_inventory?.total_orphan_files_count ??
+      pyramid.missing_test_inventory?.orphan_source_files?.length ??
+      0;
+    assert.ok(
+      orphanCount >= pyrExp.min_orphan_source_files,
+      `Expected >= ${pyrExp.min_orphan_source_files} orphan source files, got ${orphanCount}`
+    );
+    const unitLayer = (pyramid.layers_audit ?? []).find((l) => l.layer_number === 3);
+    assert.equal(
+      unitLayer?.status,
+      pyrExp.expected_unit_layer_status,
+      `Expected Layer 3 status '${pyrExp.expected_unit_layer_status}', got '${unitLayer?.status}'`
+    );
+    pyramidDetail = `orphans=${orphanCount}, L3=${unitLayer.status}`;
+  }
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `verdict=${vibe.verdict} (score=${vibe.score}), vibeRules=${vibeRuleIds.size}, secRules=${secRuleIds.size}, ${pyramidDetail}, zeroFootprint=OK`,
+  };
+}
+
+async function verifyCompliantReferenceScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp tool must be registered');
+  const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+    project_path: scenarioDir,
+    max_findings: 100,
+  });
+  const secExp = expected.security_audit_expectations;
+  const highOrCrit = (sec.findings ?? []).filter(
+    (f) => f.severity === 'CRITICAL' || f.severity === 'HIGH'
+  );
+  assert.equal(sec.passed, secExp.expected_passed, `Expected security passed=${secExp.expected_passed}, got ${sec.passed} (${JSON.stringify(sec.findings)})`);
+  assert.ok(
+    highOrCrit.length <= secExp.max_high_or_critical_findings,
+    `Expected <= ${secExp.max_high_or_critical_findings} high/critical findings, got ${JSON.stringify(highOrCrit)}`
+  );
+  const actualRuleIds = new Set((sec.findings ?? []).map((f) => f.rule_id));
+  for (const forbidden of secExp.forbidden_rule_ids ?? []) {
+    assert.equal(actualRuleIds.has(forbidden), false, `False-positive security rule '${forbidden}' triggered`);
+  }
+
+  assert.ok(toolSet.has('validate_calm_architecture'), 'validate_calm_architecture tool must be registered');
+  const calmExp = expected.calm_expectations;
+  const calm = await callToolExpectOk(client, 'validate_calm_architecture', {
+    workspaceRoot: scenarioDir,
+    architecturePath: calmExp.architecture_path,
+    profile: 'generic',
+  });
+  assert.equal(calm.valid, calmExp.expected_valid, `CALM validation failed: ${JSON.stringify(calm.violations)}`);
+  assert.ok((calm.nodeCount ?? 0) >= calmExp.min_nodes, `Expected >= ${calmExp.min_nodes} CALM nodes`);
+
+  assert.ok(toolSet.has('audit_test_pyramid_gaps'), 'audit_test_pyramid_gaps tool must be registered');
+  const pyrExp = expected.test_pyramid_expectations;
+  const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
+    project_path: scenarioDir,
+  });
+  const orphanCount =
+    pyr.missing_test_inventory?.total_orphan_files_count ??
+    pyr.missing_test_inventory?.orphan_source_files?.length ??
+    0;
+  assert.ok(
+    orphanCount <= pyrExp.max_orphan_source_files,
+    `Expected <= ${pyrExp.max_orphan_source_files} orphan source files, got ${JSON.stringify(pyr.missing_test_inventory?.orphan_source_files)}`
+  );
+  for (const layerNum of pyrExp.required_covered_layers ?? []) {
+    const layer = (pyr.layers_audit ?? []).find((l) => l.layer_number === layerNum);
+    assert.equal(layer?.status, 'COVERED', `Expected Layer ${layerNum} COVERED, got '${layer?.status}' (${JSON.stringify(layer)})`);
+  }
+
+  assert.ok(toolSet.has('certify_11x_gate'), 'certify_11x_gate tool must be registered');
+  const certExp = expected.certify_expectations;
+  const cert = await callToolExpectOk(client, 'certify_11x_gate', {
+    project_path: scenarioDir,
+    require_lint_evidence: false,
+    require_unit_evidence: false,
+    strict: false,
+  });
+  assert.equal(
+    cert.gate_passed,
+    certExp.expected_gate_passed,
+    `certify_11x_gate expected gate_passed=${certExp.expected_gate_passed}, blockers=${JSON.stringify(cert.blockers)}`
+  );
+  assert.equal(cert.effective_tier, certExp.expected_effective_tier, 'effective_tier mismatch');
+  for (const chk of certExp.expected_passed_checks ?? []) {
+    assert.equal(
+      cert.check_statuses?.[chk],
+      'PASSED',
+      `Expected certify check '${chk}'=PASSED, got '${cert.check_statuses?.[chk]}'`
+    );
+  }
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `sec=PASS(hiCrit=${highOrCrit.length}), calm=VALID(${calm.nodeCount}), L1-3=COVERED, certify=PASSED(${cert.effective_tier}), zeroFootprint=OK`,
+  };
+}
+
+async function verifySecurityAndTmsScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp tool must be registered');
+  const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+    project_path: scenarioDir,
+    max_findings: 200,
+  });
+  const secExp = expected.security_audit_expectations;
+  assert.equal(sec.passed, secExp.expected_passed, 'Expected audit_security_stig_owasp passed=false');
+  const secRules = new Set((sec.findings ?? []).map((f) => f.rule_id));
+  for (const reqRule of secExp.required_rule_ids ?? []) {
+    assert.ok(
+      secRules.has(reqRule),
+      `Missing expected rule '${reqRule}'. Detected: [${[...secRules].join(', ')}]`
+    );
+  }
+
+  assert.ok(toolSet.has('certify_11x_gate'), 'certify_11x_gate tool must be registered');
+  const certExp = expected.certify_expectations;
+  const cert = await callToolExpectOk(client, 'certify_11x_gate', {
+    project_path: scenarioDir,
+    require_lint_evidence: false,
+    require_unit_evidence: false,
+    strict: false,
+  });
+  assert.equal(cert.gate_passed, certExp.expected_gate_passed, 'certify_11x_gate must fail on benchmark 08');
+  assert.ok((cert.blockers ?? []).length >= certExp.min_blockers, 'Expected >= 1 certify blockers');
+
+  assert.ok(toolSet.has('sync_enterprise_tms'), 'sync_enterprise_tms tool must be registered');
+  const tmsExp = expected.tms_expectations;
+  const inv = await callToolRaw(client, 'sync_enterprise_tms', {
+    workspaceRoot: scenarioDir,
+    mode: 'inventory',
+    targetDir: tmsExp.target_dir,
+    requiredKeys: tmsExp.required_keys,
+    dryRun: true,
+  });
+  assert.equal(inv.payload.status, tmsExp.expected_inventory_status, `Unexpected TMS status: ${inv.payload.status}`);
+  assert.ok(
+    (inv.payload.inventory?.uncoveredRequirements ?? []).includes(tmsExp.expected_uncovered_key),
+    `Expected uncovered key '${tmsExp.expected_uncovered_key}'`
+  );
+
+  const pushDry = await callToolExpectOk(client, 'sync_enterprise_tms', {
+    workspaceRoot: scenarioDir,
+    mode: 'push-results',
+    provider: 'jira',
+    junitXmlPath: tmsExp.junit_pass_path,
+    baseUrl: 'https://jira.example.com',
+    projectKey: 'QA11X',
+    dryRun: true,
+  });
+  assert.equal(pushDry.status, 'DRY_RUN', 'push-results dryRun must return DRY_RUN');
+
+  const xxeRaw = await callToolRaw(client, 'sync_enterprise_tms', {
+    workspaceRoot: scenarioDir,
+    mode: 'push-results',
+    provider: 'jira',
+    junitXmlPath: tmsExp.junit_xxe_path,
+    baseUrl: 'https://jira.example.com',
+    projectKey: 'QA11X',
+    dryRun: true,
+  });
+  assert.equal(xxeRaw.isError, true, 'XXE JUnit XML file must be blocked with isError=true');
+
+  assert.ok(toolSet.has('evaluate_release_gate'), 'evaluate_release_gate tool must be registered');
+  const rgExp = expected.release_gate_expectations;
+  const rgGo = await callToolExpectOk(client, 'evaluate_release_gate', {
+    workspaceRoot: scenarioDir,
+    scope: 'full',
+    dryRun: true,
+    junitXmlPath: rgExp.junit_path,
+    telemetryJsonPath: rgExp.telemetry_path,
+    defectsJsonPath: rgExp.defects_clean_path,
+  });
+  assert.equal(rgGo.decision, 'GO', `Expected release gate GO, got ${rgGo.decision}`);
+
+  const rgNoGo = await callToolRaw(client, 'evaluate_release_gate', {
+    workspaceRoot: scenarioDir,
+    scope: 'full',
+    dryRun: true,
+    enforce: true,
+    junitXmlPath: rgExp.junit_path,
+    telemetryJsonPath: rgExp.telemetry_path,
+    defectsJsonPath: rgExp.defects_critical_path,
+  });
+  assert.equal(rgNoGo.isError, true, 'Enforced NO_GO must return isError=true');
+  assert.equal(rgNoGo.payload.decision, 'NO_GO', 'Critical defects must produce NO_GO');
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `secRules=${secRules.size}, certify=BLOCKED(${cert.blockers.length}), tms=GAPS+XXE_BLOCK, gate=GO/NO_GO, zeroFootprint=OK`,
+  };
+}
+
+async function verifyCiDockerBoundariesSarifScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp tool must be registered');
+  const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+    project_path: scenarioDir,
+    max_findings: 200,
+    ingest_external_sarif: true,
+  });
+  const secExp = expected.security_audit_expectations;
+  assert.equal(sec.passed, secExp.expected_passed, 'Expected audit_security_stig_owasp passed=false');
+  const activeRuleIds = new Set((sec.findings ?? []).map((f) => f.rule_id));
+  for (const reqRule of secExp.required_rule_ids ?? []) {
+    assert.ok(
+      activeRuleIds.has(reqRule),
+      `Missing expected rule '${reqRule}'. Active rules: [${[...activeRuleIds].join(', ')}]`
+    );
+  }
+  const suppressedRuleIds = new Set((sec.suppressed_findings ?? []).map((s) => s.rule_id));
+  for (const supRule of secExp.required_suppressed_rule_ids ?? []) {
+    assert.ok(
+      suppressedRuleIds.has(supRule),
+      `Missing expected suppressed rule '${supRule}'. Suppressed: [${[...suppressedRuleIds].join(', ')}]`
+    );
+  }
+  const sarifMatch = (sec.findings ?? []).some(
+    (f) =>
+      String(f.rule_id ?? '').startsWith('SARIF:') &&
+      String(f.rule_id ?? '').includes(secExp.required_sarif_rule_substring)
+  );
+  assert.ok(
+    sarifMatch,
+    `Expected external SARIF finding matching '${secExp.required_sarif_rule_substring}', got rules [${[...activeRuleIds].join(', ')}]`
+  );
+
+  assert.ok(toolSet.has('certify_11x_gate'), 'certify_11x_gate tool must be registered');
+  const certExp = expected.certify_expectations;
+  const cert = await callToolExpectOk(client, 'certify_11x_gate', {
+    project_path: scenarioDir,
+    require_lint_evidence: false,
+    require_unit_evidence: false,
+    strict: false,
+  });
+  assert.equal(cert.gate_passed, certExp.expected_gate_passed, 'Expected certify_11x_gate gate_passed=false');
+  for (const chk of certExp.expected_failed_checks ?? []) {
+    assert.equal(
+      cert.check_statuses?.[chk],
+      'FAILED',
+      `Expected certify check '${chk}'=FAILED, got '${cert.check_statuses?.[chk]}'`
+    );
+  }
+  const hasBoundaryBlocker = (cert.blockers ?? []).some((b) =>
+    String(b).includes(certExp.required_blocker_substring)
+  );
+  assert.ok(
+    hasBoundaryBlocker,
+    `Expected certify blockers to include '${certExp.required_blocker_substring}', got ${JSON.stringify(cert.blockers)}`
+  );
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `rules=${activeRuleIds.size}, suppressed=${suppressedRuleIds.size}, sarif=OK, boundaries=BLOCKED, zeroFootprint=OK`,
+  };
+}
+
+async function runScenarioCheck(client, toolSet, scenarioName, sandboxDir, withGraphs) {
+  const scenarioDir = path.join(sandboxDir, scenarioName);
+  const expectedPath = path.join(LAB_ROOT, 'scenarios', scenarioName, 'expected-findings.json');
+  assert.ok(fs.existsSync(scenarioDir), `Sandbox scenario missing: ${scenarioDir}. Run 'make sandbox' first.`);
+  assert.ok(fs.existsSync(expectedPath), `Expected findings manifest missing: ${expectedPath}`);
+  assert.ok(
+    !fs.existsSync(path.join(scenarioDir, 'expected-findings.json')),
+    `Sandbox '${scenarioDir}' must not expose expected-findings.json inside client workspace`
+  );
+
+  const expected = readJsonFile(expectedPath);
+  const repoDirs = await verifySubprojectsInspect(client, scenarioDir, expected);
+
+  if (expected.kind === 'ecosystem') {
+    return verifyEcosystemScenario(client, toolSet, scenarioDir, expected, withGraphs, repoDirs);
+  }
+  if (expected.kind === 'ai-evals') {
+    return verifyAiEvalsScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'vibe-rescue') {
+    return verifyVibeRescueScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'compliant-reference') {
+    return verifyCompliantReferenceScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'security-and-tms') {
+    return verifySecurityAndTmsScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'ci-docker-boundaries-sarif') {
+    return verifyCiDockerBoundariesSarifScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `subprojects=${repoDirs.length}, inspect_project_config=OK, zeroFootprint=OK`,
+  };
+}
+
+function printSummaryTable(results) {
+  const nameWidth = Math.max(10, ...results.map((r) => r.scenario.length)) + 2;
+  const statusWidth = 10;
+  const divider = '-'.repeat(nameWidth + statusWidth + 68);
+  process.stdout.write(`\n${divider}\n`);
+  process.stdout.write(`${'SCENARIO'.padEnd(nameWidth)}${'STATUS'.padEnd(statusWidth)}DETAILS\n`);
+  process.stdout.write(`${divider}\n`);
+  for (const row of results) {
+    process.stdout.write(`${row.scenario.padEnd(nameWidth)}${row.status.padEnd(statusWidth)}${row.detail}\n`);
+  }
+  process.stdout.write(`${divider}\n`);
+}
+
+async function main() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  const upstreamMcpDir = path.join(opts.upstreamDir, 'mcp-server');
+  const distIndexJs = path.join(upstreamMcpDir, 'dist', 'index.js');
+
+  if (!fs.existsSync(distIndexJs)) {
+    process.stderr.write(
+      `ERROR: Local MCP build not found at '${distIndexJs}'.\n` +
+        'Build qa-testing-blueprints/mcp-server inside ephemeral non-root Docker first:\n' +
+        '  docker run --rm --restart=no --network none -u "$(id -u):$(id -g)" -e HOME=/tmp \\\n' +
+        '    -v "${QA11X_UPSTREAM_DIR:-../qa-testing-blueprints}/mcp-server:/work" \\\n' +
+        '    -w /work sinfallas/base-node-ionic:26 pnpm run build\n'
+    );
+    process.exit(1);
+  }
+
+  if (!fs.existsSync(opts.sandboxDir)) {
+    process.stderr.write(
+      `ERROR: Sandbox directory '${opts.sandboxDir}' does not exist. Run './harness/spawn-sandbox.sh' or 'make sandbox' first.\n`
+    );
+    process.exit(1);
+  }
+
+  const { Client, StdioClientTransport, source } = await loadMcpSdkClient(upstreamMcpDir);
+  process.stdout.write(
+    `[qa-11x-lab] Connecting stdio MCP client (${source}) -> ${distIndexJs}\n` +
+      `[qa-11x-lab] Sandbox: ${opts.sandboxDir} | buildGraphs: ${opts.withGraphs} | withMutations: ${opts.withMutations} | withResources: ${opts.withResources}\n`
+  );
+
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [distIndexJs],
+    cwd: opts.sandboxDir,
+    env: {
+      ...process.env,
+      QA11X_WORKSPACE_ROOTS: opts.sandboxDir,
+      QA_BLUEPRINTS_LOCAL_PATH: opts.upstreamDir,
+    },
+    stderr: 'pipe',
+  });
+
+  const serverStderr = [];
+  if (transport.stderr) {
+    transport.stderr.on('data', (chunk) => serverStderr.push(chunk.toString('utf8')));
+  }
+
+  const client = new Client(
+    { name: 'qa-11x-lab-verifier', version: '0.1.0' },
+    { capabilities: {} }
+  );
+
+  await client.connect(transport);
+  const results = [];
+
+  try {
+    const listed = await client.listTools();
+    const toolNames = listed.tools.map((t) => t.name).sort();
+    const toolSet = new Set(toolNames);
+    process.stdout.write(
+      `[qa-11x-lab] Tools registered (${toolNames.length}): ${toolNames.join(', ')}\n`
+    );
+    assert.ok(toolSet.has('inspect_project_config'), 'inspect_project_config tool must be registered');
+
+    if (!opts.mutationsOnly && !opts.resourcesOnly) {
+      const scenariosDir = path.join(LAB_ROOT, 'scenarios');
+      const scenarioList = opts.scenario
+        ? [opts.scenario]
+        : fs
+            .readdirSync(scenariosDir, { withFileTypes: true })
+            .filter((d) => d.isDirectory())
+            .map((d) => d.name)
+            .sort();
+
+      for (const scenarioName of scenarioList) {
+        try {
+          const outcome = await runScenarioCheck(
+            client,
+            toolSet,
+            scenarioName,
+            opts.sandboxDir,
+            opts.withGraphs
+          );
+          results.push({ scenario: scenarioName, ...outcome });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          results.push({ scenario: scenarioName, status: 'FAIL', detail: msg });
+        }
+      }
+    }
+
+    if (opts.withResources) {
+      const resourceRows = await runResourcesAndToolsetsChecks({
+        client,
+        Client,
+        StdioClientTransport,
+        distIndexJs,
+        upstreamDir: opts.upstreamDir,
+        sandboxDir: opts.sandboxDir,
+      });
+      results.push(...resourceRows);
+    }
+
+    if (opts.withMutations) {
+      const mutationRows = await runMutationChecks({
+        client,
+        toolSet,
+        sandboxDir: opts.sandboxDir,
+        callToolExpectOk,
+        callToolRaw,
+        assertGitZeroFootprint,
+      });
+      results.push(...mutationRows);
+    }
+  } finally {
+    await client.close();
+  }
+
+  printSummaryTable(results);
+
+  const failures = results.filter((r) => r.status === 'FAIL');
+  if (failures.length > 0) {
+    if (serverStderr.length > 0) {
+      process.stderr.write(`\n[MCP stderr]\n${serverStderr.join('')}\n`);
+    }
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  if (err instanceof CliUsageError) {
+    process.stderr.write(`ERROR: ${err.message}\n`);
+    process.exit(2);
+  }
+  process.stderr.write(`FATAL: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
+  process.exit(1);
+});

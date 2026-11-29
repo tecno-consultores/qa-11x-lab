@@ -1,0 +1,10 @@
+services:
+  qa-runner:
+    image: python:3.12-slim
+    user: "1000:1000"
+    read_only: true
+    network_mode: none
+    working_dir: /work
+    volumes:
+      - .:/work:ro
+    command: ["pytest", "--cov=src", "--cov-fail-under=95", "tests"]

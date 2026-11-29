@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "domain_order", "label": "load_order", "source_file": "src/domain/order.py" },
+    { "id": "infra_db", "label": "fetch_row", "source_file": "src/infra/db.py" }
+  ],
+  "links": [
+    { "source": "domain_order", "target": "infra_db", "relation": "imports" }
+  ]
+}

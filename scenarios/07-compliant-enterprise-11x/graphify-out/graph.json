@@ -1,0 +1,13 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "src_ledger", "label": "compute_net_balance", "source_file": "src/ledger.py" },
+    { "id": "src_rls_audit", "label": "write_audit_log", "source_file": "src/rls_audit.py" },
+    { "id": "test_ledger", "label": "test_compute_net_balance", "source_file": "tests/test_ledger.py" },
+    { "id": "test_rls_audit", "label": "test_write_audit_log", "source_file": "tests/test_rls_audit.py" }
+  ],
+  "links": [
+    { "source": "test_ledger", "target": "src_ledger", "relation": "calls" },
+    { "source": "test_rls_audit", "target": "src_rls_audit", "relation": "calls" }
+  ]
+}

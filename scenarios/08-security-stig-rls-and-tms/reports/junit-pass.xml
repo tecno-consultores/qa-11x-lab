@@ -1,0 +1,6 @@
+<testsuites>
+  <testsuite name="payments-suite" tests="2" failures="0" errors="0">
+    <testcase classname="payments" name="test_create_payment"/>
+    <testcase classname="audit" name="test_worm_chain"/>
+  </testsuite>
+</testsuites>

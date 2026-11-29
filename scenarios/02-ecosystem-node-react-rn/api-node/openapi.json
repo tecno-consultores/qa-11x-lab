@@ -1,0 +1,60 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Support Tickets API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/tickets": {
+      "get": {
+        "summary": "List support tickets"
+      },
+      "post": {
+        "summary": "Create a support ticket"
+      }
+    },
+    "/api/v1/tickets/{ticketId}": {
+      "put": {
+        "summary": "Update an existing support ticket"
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "summary": "List ticket categories"
+      }
+    },
+    "/api/v1/tickets/export": {
+      "get": {
+        "operationId": "exportTickets",
+        "summary": "Export support tickets archive (seeded IN_OPENAPI_MISSING_IN_CODE drift)"
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Liveness probe"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TicketDto": {
+        "type": "object",
+        "required": ["id", "title", "status", "category"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "string" },
+          "category": { "type": "string" }
+        }
+      },
+      "CategoryDto": {
+        "type": "object",
+        "required": ["slug", "label"],
+        "properties": {
+          "slug": { "type": "string" },
+          "label": { "type": "string" }
+        }
+      }
+    }
+  }
+}

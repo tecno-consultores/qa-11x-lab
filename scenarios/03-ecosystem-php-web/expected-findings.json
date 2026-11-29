@@ -1,0 +1,90 @@
+{
+  "scenario": "03-ecosystem-php-web",
+  "kind": "ecosystem",
+  "description": "Catalog & Inventory polyrepo: PHP 8.3+ API + Vue 3 portal with seeded 404 call and orphan DELETE endpoint.",
+  "subprojects": {
+    "api-php": {
+      "expected_stacks": ["php"],
+      "expected_role": "api",
+      "strict_flags": {
+        "phpstan_strict": true
+      }
+    },
+    "web-portal": {
+      "expected_stacks": ["vue3"],
+      "expected_role": "web",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 2,
+    "zero_footprint_required": true,
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "web-portal",
+        "method": "GET",
+        "normalized_path": "/api/v1/warehouses"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-php",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/products/legacy-purge"
+      }
+    ],
+    "channel_asymmetry": [],
+    "env_config_drift": [],
+    "expected_schema_version": "2.0.0",
+    "spec_vs_code_drift": [],
+    "payload_schema_drift": [],
+    "unhandled_contracts": [
+      {
+        "kind": "MISSING_ERROR_HANDLING",
+        "consumer_slug": "web-portal",
+        "provider_slug": "api-php",
+        "method": "POST",
+        "normalized_path": "/api/v1/products"
+      }
+    ],
+    "expected_improvement_ids": ["IMP-01", "IMP-05", "IMP-08"],
+    "min_functional_flows": 3,
+    "expected_endpoint_metadata": [
+      {
+        "project_slug": "api-php",
+        "method": "GET",
+        "normalized_path": "/api/v1/products",
+        "handler_name": "CatalogService::listProducts"
+      },
+      {
+        "project_slug": "api-php",
+        "method": "POST",
+        "normalized_path": "/api/v1/products",
+        "handler_name": "CatalogService::createProduct"
+      },
+      {
+        "project_slug": "api-php",
+        "method": "GET",
+        "normalized_path": "/api/v1/products/{param}",
+        "handler_name": "CatalogService::findProduct"
+      },
+      {
+        "project_slug": "api-php",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/products/legacy-purge",
+        "handler_name": "CatalogService::legacyPurge"
+      }
+    ],
+    "expected_ui_traced_flows_when_graphs_enabled": [
+      {
+        "consumer_slug": "web-portal",
+        "ui_entry": "web-portal/src/views/CatalogView.vue",
+        "provider_slug": "api-php"
+      }
+    ]
+  }
+}

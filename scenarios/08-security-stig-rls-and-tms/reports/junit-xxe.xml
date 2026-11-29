@@ -1,0 +1,4 @@
+<!DOCTYPE xxe [<!ENTITY secret SYSTEM "file:///etc/passwd">]>
+<testsuites>
+  <testsuite name="xxe" tests="1" failures="0"/>
+</testsuites>

@@ -1,0 +1,81 @@
+{
+  "unique-id": "compliant-enterprise-11x-architecture",
+  "name": "Compliant Enterprise 11X Architecture (FINOS CALM)",
+  "description": "Reference architecture implementing PostgreSQL 17 RLS persistence and deterministic WORM audit chain.",
+  "nodes": [
+    {
+      "unique-id": "ledger-api",
+      "node-type": "service",
+      "name": "Ledger API Service",
+      "description": "Typed domain service managing tenant ledger operations."
+    },
+    {
+      "unique-id": "postgres17-rls",
+      "node-type": "database",
+      "name": "PostgreSQL 17 RLS Store",
+      "description": "Multi-tenant database protected via after_begin SET LOCAL tenant context."
+    },
+    {
+      "unique-id": "audit-sink",
+      "node-type": "service",
+      "name": "WORM Audit Sink",
+      "description": "Append-only hash-chained forensic audit store."
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "rel-api-to-rls-db",
+      "description": "Tenant-scoped SQLAlchemy AsyncSession channel with after_begin enforcement.",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "ledger-api" },
+          "destination": { "node": "postgres17-rls" }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-api-to-worm-audit",
+      "description": "Serialized WORM audit chain writer synchronized via pg_advisory_xact_lock.",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "ledger-api" },
+          "destination": { "node": "audit-sink" }
+        }
+      }
+    }
+  ],
+  "controls": {
+    "ledger-rls-isolation": {
+      "enabled": true,
+      "description": "Enforce PostgreSQL 17 RLS tenant context across multi-transaction boundaries via after_begin.",
+      "requirements": [
+        {
+          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "config": {
+            "control-id": "QA-11X-SEC-13",
+            "name": "Multi-Transaction RLS Persistence",
+            "description": "Re-inject app.current_tenant_id on every AsyncSession after_begin event."
+          }
+        }
+      ],
+      "nodes": ["ledger-api", "postgres17-rls"],
+      "relationships": ["rel-api-to-rls-db"]
+    },
+    "ledger-worm-audit-chain": {
+      "enabled": true,
+      "description": "Serialize append-only WORM hash chain via seq_num and pg_advisory_xact_lock.",
+      "requirements": [
+        {
+          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "config": {
+            "control-id": "QA-11X-SEC-14",
+            "name": "Deterministic WORM Audit Chain",
+            "description": "Prevent concurrent fork races via advisory locks and monotonic seq_num."
+          }
+        }
+      ],
+      "nodes": ["ledger-api", "audit-sink"],
+      "relationships": ["rel-api-to-worm-audit"]
+    }
+  }
+}

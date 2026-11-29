@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "tier": "standard",
+  "tierConfirmedByUser": true,
+  "lang": "es",
+  "stacks": [
+    "php",
+    "mobile-appium"
+  ],
+  "governanceDocs": {
+    "CHANGELOG.md": "enabled",
+    "TESTING.md": "enabled",
+    "SECURITY.md": "enabled",
+    "ROADMAP.md": "declined",
+    ".agents/boundaries.json": "declined",
+    "architecture/calm.json": "declined",
+    "docs/adr/0001-record-architecture-decisions.md": "declined",
+    ".github/CODEOWNERS": "declined"
+  },
+  "ruleZeroEphemeralDocker": true
+}

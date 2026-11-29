@@ -1,0 +1,13 @@
+name: Bad QA Workflow
+
+on: [push]
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Double dollar expansion
+        run: echo $$(pwd)
+      - name: Missing no-TTY flag
+        run: docker compose -f docker-compose.qa.yml run app pytest

@@ -1,0 +1,152 @@
+{
+  "scenario": "02-ecosystem-node-react-rn",
+  "kind": "ecosystem",
+  "description": "Support & Tickets polyrepo: Node Express+NestJS+OpenAPI + React + React Native with seeded 404, 405, orphan endpoint, Web vs Mobile asymmetry, OpenAPI vs code drift, unhandled mutation error, TS union enums, NestJS guard/cron, Sentry SDK, and SSE stream.",
+  "subprojects": {
+    "api-node": {
+      "expected_stacks": ["node-backend"],
+      "expected_role": "api",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "web-react": {
+      "expected_stacks": ["react-frontend"],
+      "expected_role": "web",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "mobile-rn": {
+      "expected_stacks": ["react-frontend"],
+      "expected_ecosystem_stacks": ["react-frontend", "mobile-appium"],
+      "expected_role": "mobile",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 3,
+    "zero_footprint_required": true,
+    "exempt_non_orphan_paths": ["/health"],
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "web-react",
+        "method": "POST",
+        "normalized_path": "/api/v1/tickets/actions/bulk-close"
+      },
+      {
+        "reason": "METHOD_NOT_ALLOWED_405",
+        "consumer_slug": "mobile-rn",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/tickets"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-node",
+        "method": "GET",
+        "normalized_path": "/api/v1/internal/metrics-dump"
+      },
+      {
+        "provider_slug": "api-node",
+        "method": "GET",
+        "normalized_path": "/api/v1/tickets/export"
+      }
+    ],
+    "channel_asymmetry": [
+      {
+        "kind": "WEB_ONLY_ENDPOINT",
+        "normalized_path": "/tickets/{param}",
+        "web_calls_includes": ["PUT /api/v1/tickets/{param}"]
+      },
+      {
+        "kind": "METHOD_OR_VERSION_DIVERGENCE",
+        "normalized_path": "/tickets",
+        "web_calls_includes": ["GET /api/v1/tickets", "POST /api/v1/tickets"],
+        "mobile_calls_includes": ["DELETE /api/v1/tickets", "GET /api/v1/tickets", "POST /api/v1/tickets"]
+      }
+    ],
+    "env_config_drift": [],
+    "expected_schema_version": "2.0.0",
+    "spec_vs_code_drift": [
+      {
+        "kind": "IN_OPENAPI_MISSING_IN_CODE",
+        "project_slug": "api-node",
+        "method": "GET",
+        "normalized_path": "/api/v1/tickets/export"
+      },
+      {
+        "kind": "IN_CODE_MISSING_IN_OPENAPI",
+        "project_slug": "api-node",
+        "method": "GET",
+        "normalized_path": "/api/v1/internal/metrics-dump"
+      }
+    ],
+    "payload_schema_drift": [],
+    "unhandled_contracts": [
+      {
+        "kind": "MISSING_ERROR_HANDLING",
+        "consumer_slug": "mobile-rn",
+        "provider_slug": "api-node",
+        "method": "POST",
+        "normalized_path": "/api/v1/tickets"
+      }
+    ],
+    "expected_enums": [
+      {
+        "project_slug": "api-node",
+        "name": "TicketPriority",
+        "values_includes": ["low", "medium", "high"]
+      },
+      {
+        "project_slug": "api-node",
+        "name": "TicketStatus",
+        "values_includes": ["open", "in_progress", "resolved"]
+      }
+    ],
+    "expected_endpoint_metadata": [
+      {
+        "project_slug": "api-node",
+        "method": "GET",
+        "normalized_path": "/api/v1/categories",
+        "handler_name": "listCategories",
+        "auth_required": true
+      }
+    ],
+    "expected_realtime_channels": [
+      {
+        "project_slug": "web-react",
+        "protocol": "sse",
+        "channel_or_path": "/api/v1/tickets/stream"
+      }
+    ],
+    "expected_async_jobs": [
+      {
+        "project_slug": "api-node",
+        "runtime": "nestjs_cron"
+      }
+    ],
+    "expected_external_integrations": [
+      {
+        "project_slug": "api-node",
+        "provider_name": "Sentry",
+        "kind": "sdk_client"
+      }
+    ],
+    "expected_improvement_ids": ["IMP-01", "IMP-02", "IMP-05", "IMP-06", "IMP-08"],
+    "min_functional_flows": 6,
+    "expected_ui_traced_flows_when_graphs_enabled": [
+      {
+        "consumer_slug": "mobile-rn",
+        "ui_entry": "mobile-rn/src/screens/TicketsScreen.tsx",
+        "provider_slug": "api-node"
+      }
+    ]
+  }
+}

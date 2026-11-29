@@ -1,0 +1,35 @@
+{
+  "scenario": "09-ci-docker-boundaries-sarif",
+  "kind": "ci-docker-boundaries-sarif",
+  "description": "Controlled negative benchmark validating SEC-03/04/07/10, SEC-CI-ACTION-REF, QA-CI-ESCAPE-01, QA-DOCKER-LOOP-01, QA-DOCKER-TTY-01, QA-PG17-RLS, inline qa-11x-ignore suppression, external SARIF ingestion, and .agents/boundaries.json AST layer blockers.",
+  "subprojects": {
+    ".": {
+      "expected_stacks": ["python"]
+    }
+  },
+  "security_audit_expectations": {
+    "expected_passed": false,
+    "required_rule_ids": [
+      "SEC-03",
+      "SEC-04",
+      "SEC-07",
+      "SEC-10",
+      "SEC-CI-ACTION-REF",
+      "QA-CI-ESCAPE-01",
+      "QA-DOCKER-LOOP-01",
+      "QA-DOCKER-TTY-01",
+      "QA-PG17-RLS"
+    ],
+    "required_suppressed_rule_ids": ["SEC-03"],
+    "required_sarif_rule_substring": "AVD-DS-0002"
+  },
+  "certify_expectations": {
+    "expected_gate_passed": false,
+    "expected_failed_checks": [
+      "zero_secrets_exposed",
+      "ast_topology_clean",
+      "security_stig_owasp_clean"
+    ],
+    "required_blocker_substring": "boundaries.json"
+  }
+}
