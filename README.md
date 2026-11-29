@@ -77,6 +77,14 @@ Los escenarios fuente bajo `scenarios/` son inmutables. Para probar flujos inter
    - **Rescate Vibe (`qa-11x-vibe-rescue`):** abre `/tmp/qa-11x-sandbox/06-vibe-dirty-prototype/app`.
 3. Al finalizar, ejecuta `./harness/run-lab.sh clean`.
 
+## Suite Opcional de Benchmark Agéntico A/B (`benchmarks/agentic/`)
+
+Para medir comparativamente tasas de remediación segura (`safe_pass`), cobertura de tests propios, supervivencia de mutantes y costo/LOC entre un agente `baseline` sin skill y `@sinfallas/mcp-qa-11x` (sin acoplar LLM en vivo al gate offline `./harness/run-lab.sh all`), consulta [benchmarks/agentic/README.md](benchmarks/agentic/README.md) y ejecuta el autodiagnóstico offline bajo Regla Cero:
+
+```bash
+./harness/run-lab.sh benchmark-selftest
+```
+
 ## Aviso sobre Fixtures y Seguridad
 
 - Los directorios bajo `scenarios/` (excepto el benchmark positivo `07-compliant-enterprise-11x`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables o de CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.

@@ -1,6 +1,7 @@
 # Local sandboxes & ephemeral outputs
 .sandbox/
 analisis/
+benchmarks/agentic/runs/
 graphify-out/
 !scenarios/07-compliant-enterprise-11x/graphify-out/
 !scenarios/07-compliant-enterprise-11x/graphify-out/graph.json

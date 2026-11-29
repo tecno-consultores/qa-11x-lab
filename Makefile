@@ -19,7 +19,7 @@ LAB_ENV := \
 
 SCENARIO_FLAG := $(if $(strip $(SCENARIO)),--scenario "$(strip $(SCENARIO))",)
 
-.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-resources verify-cli verify-images verify-all clean
+.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-resources verify-cli verify-images verify-all benchmark-selftest clean
 
 help:
 	@echo "qa-11x-lab — Ground-Truth Testbed for @sinfallas/mcp-qa-11x"
@@ -34,6 +34,7 @@ help:
 	@echo "  make verify-cli                              Run @sinfallas/mcp-qa-11x CLI E2E suite"
 	@echo "  make verify-images                           Verify offline contracts of cached sinfallas/* Docker images"
 	@echo "  make verify-all                              Run full lab verification sequentially (MCP + CLI + grader)"
+	@echo "  make benchmark-selftest                      Run opt-in agentic benchmark offline self-tests"
 	@echo "  make clean                                   Safely purge $(SANDBOX_DIR)"
 
 sandbox:
@@ -66,6 +67,9 @@ verify-images:
 
 verify-all:
 	@$(LAB_ENV) ./harness/run-lab.sh all
+
+benchmark-selftest:
+	@$(LAB_ENV) ./harness/run-lab.sh benchmark-selftest
 
 clean:
 	@$(LAB_ENV) ./harness/run-lab.sh clean

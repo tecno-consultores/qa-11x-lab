@@ -30,6 +30,7 @@
 - `harness/verify-cli.mjs`: End-to-end CLI suite (`--help`, `--version`, `completion`, `mcp-config`, `doctor`, `audit` JSON/SARIF, `certify`, `blast-radius`, `tms-sync`, `quickstart`, `init-agents`, `reconcile-agents`, `upgrade`, `install-skill` — `12/12` canonical subcommands).
 - `harness/verify-docker-images.mjs`: Offline non-root contract verifier across the official `sinfallas/*` QA Docker images (`base-node-ionic`, `base-python-uv`, `base-bash-qa`, `basephpcomposer`, `base-mobile-appium`, `karatelabs`, `remote-graphify`).
 - `harness/verify-reverse-specs-output.mjs`: Deterministic grader for agent-authored `qa-11x-reverse-specs` v2.0 `analisis/00..05-*.md` bundles (`--scenario <name> --analysis-dir <dir>` or `--self-test`).
+- `benchmarks/agentic/`: Opt-in A/B agentic benchmark suite (`isolation.mjs`, `tasks.mjs`, `evaluator.mjs`, `compare.mjs`, `run.mjs`) derived from `scenarios/06`, `08`, and `09`, strictly decoupled from `./harness/run-lab.sh all`; verify offline with `./harness/run-lab.sh benchmark-selftest`.
 
 When exercising `qa-11x-reverse-specs` interactively against `/tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic`, verify Zero-Footprint (`git -C <subproject> status --porcelain`) and grade the deliverables with `harness/verify-reverse-specs-output.mjs`, then purge with `./harness/run-lab.sh clean`.
 

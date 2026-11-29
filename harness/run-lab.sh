@@ -33,6 +33,7 @@ Commands:
   cli                               Run @sinfallas/mcp-qa-11x CLI subcommand E2E suite
   images [--strict-present]         Verify offline contracts of cached sinfallas/* Docker images
   reverse-specs-selftest            Run deterministic reverse-specs output grader self-test
+  benchmark-selftest                Run opt-in agentic A/B benchmark offline self-tests
   all                               Run full lab verification sequentially (MCP + CLI + grader)
   clean                             Safely purge sandbox directory
   help                              Show this help message
@@ -179,6 +180,11 @@ case "${CMD}" in
     fi
     spawn_sandbox
     run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
+    ;;
+  benchmark-selftest)
+    mkdir -p "${SANDBOX_ABS}"
+    run_docker_node /lab/benchmarks/agentic/run.mjs --selftest
+    run_docker_node /lab/benchmarks/agentic/compare.mjs --selftest
     ;;
   all)
     spawn_sandbox

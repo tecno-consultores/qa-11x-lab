@@ -10,6 +10,7 @@
 - `./harness/run-lab.sh mutations`: ejecuta escenarios + `11` flujos mutantes/gobernanza (`20/20` tools MCP).
 - `./harness/run-lab.sh resources`: valida `13/13` MCP resources (`?lang=es|en`), rechazo de URIs inválidas, `--toolset=core|auto|full` y `sec:prompt-guard`.
 - `./harness/run-lab.sh images`: verifica offline los contratos de las imágenes base `sinfallas/*`.
+- `./harness/run-lab.sh benchmark-selftest` (o `make benchmark-selftest`): autodiagnóstico offline de la suite opt-in A/B en `benchmarks/agentic/` (aislamiento, `goodRef`/`badRef` en 6 tareas quirúrgicas y comparador estadístico; desacoplado de `all`).
 - `./harness/run-lab.sh clean` (o `make clean`): purga `/tmp/qa-11x-sandbox/`.
 
 ## Inmutabilidad de Benchmarks

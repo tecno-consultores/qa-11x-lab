@@ -10,6 +10,7 @@ Todos los cambios notables de **qa-11x-lab** se documentan en este archivo (form
 - Escenario `09-ci-docker-boundaries-sarif` (`SEC-03/04/07/10`, `SEC-CI-ACTION-REF`, `QA-CI-ESCAPE-01`, `QA-DOCKER-LOOP-01`, `QA-DOCKER-TTY-01`, `QA-PG17-RLS`, supresiones `qa-11x-ignore`, ingesta SARIF externa y bloqueo `.agents/boundaries.json`).
 - Suite CLI E2E `harness/verify-cli.mjs` (`12/12` subcomandos), check `sec:prompt-guard`, verificador offline de imágenes Docker base `harness/verify-docker-images.mjs` y grader determinista `harness/verify-reverse-specs-output.mjs`.
 - Benchmarks `07-compliant-enterprise-11x` (Gold Standard positivo anti falsos positivos) y `08-security-stig-rls-and-tms`.
+- Suite opcional (opt-in) de benchmark agéntico A/B en `benchmarks/agentic/` (`isolation.mjs`, `tasks.mjs`, `evaluator.mjs`, `compare.mjs`, `run.mjs`) derivada de escenarios `06`, `08` y `09`, con `--selftest` obligatorio offline (`./harness/run-lab.sh benchmark-selftest`), mini-mutación sobre tests generados y comparador estadístico con prueba de signos.
 
 ### Cambiado
 - Cobertura empírica del harness ampliada de `7/20` a `20/20` tools MCP, `13/13` resources (`?lang=es|en`) y `--toolset=core|auto|full`.
