@@ -1,0 +1,6 @@
+name: flutter_sec_trap
+version: 1.0.0
+
+dependencies:
+  flutter:
+    sdk: flutter

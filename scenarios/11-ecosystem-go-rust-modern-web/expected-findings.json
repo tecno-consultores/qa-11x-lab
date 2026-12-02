@@ -1,0 +1,128 @@
+{
+  "scenario": "11-ecosystem-go-rust-modern-web",
+  "kind": "ecosystem",
+  "description": "Telemetry & Billing polyrepo: Go net/http + Rust Axum/Actix-web + Angular + Next.js App Router + SvelteKit with seeded 404/405 consumer calls, orphan backend routes, Go/Rust structs/enums, full-stack JS server routes, and conditional OpenAPI 3.1 YAML generation.",
+  "subprojects": {
+    "api-go": {
+      "expected_stacks": ["go"],
+      "expected_role": "api"
+    },
+    "api-rust": {
+      "expected_stacks": ["rust"],
+      "expected_role": "api"
+    },
+    "web-angular": {
+      "expected_stacks": ["react-frontend"],
+      "expected_role": "web",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "web-nextjs": {
+      "expected_stacks": ["react-frontend"],
+      "expected_ecosystem_stacks": ["react-frontend", "node-backend"],
+      "expected_role": "mixed",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "web-sveltekit": {
+      "expected_stacks": ["react-frontend"],
+      "expected_ecosystem_stacks": ["react-frontend", "node-backend"],
+      "expected_role": "mixed",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 5,
+    "zero_footprint_required": true,
+    "expected_schema_version": "2.1.0",
+    "exempt_non_orphan_paths": ["/health"],
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "web-angular",
+        "method": "GET",
+        "normalized_path": "/api/v1/metrics/nonexistent-rollup"
+      },
+      {
+        "reason": "METHOD_NOT_ALLOWED_405",
+        "consumer_slug": "web-nextjs",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/billing/invoices"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-go",
+        "method": "GET",
+        "normalized_path": "/api/v1/metrics/legacy-dump"
+      },
+      {
+        "provider_slug": "api-rust",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/billing/legacy-audit"
+      }
+    ],
+    "channel_asymmetry": [],
+    "env_config_drift": [],
+    "expected_enums": [
+      {
+        "project_slug": "api-rust",
+        "name": "InvoiceState",
+        "values_includes": ["DRAFT", "ISSUED", "PAID"]
+      }
+    ],
+    "expected_models": [
+      {
+        "project_slug": "api-go",
+        "name": "MetricSample",
+        "min_fields": 3
+      },
+      {
+        "project_slug": "api-rust",
+        "name": "InvoiceRecord",
+        "min_fields": 4
+      }
+    ],
+    "expected_ui_views": [
+      {
+        "project_slug": "web-angular",
+        "name": "metrics-board",
+        "kind": "view",
+        "file": "src/app/metrics/metrics-board.component.ts"
+      },
+      {
+        "project_slug": "web-nextjs",
+        "name": "billing",
+        "kind": "page",
+        "file": "src/app/billing/page.tsx"
+      },
+      {
+        "project_slug": "web-sveltekit",
+        "name": "dashboard",
+        "kind": "page",
+        "file": "src/routes/dashboard/+page.svelte"
+      }
+    ],
+    "expected_openapi_contracts": [
+      {
+        "project_slug": "api-go",
+        "status": "GENERATED",
+        "api_docs_status": "none"
+      },
+      {
+        "project_slug": "api-rust",
+        "status": "GENERATED",
+        "api_docs_status": "none"
+      }
+    ],
+    "expected_improvement_ids": ["IMP-01", "IMP-05"],
+    "min_functional_flows": 6
+  }
+}

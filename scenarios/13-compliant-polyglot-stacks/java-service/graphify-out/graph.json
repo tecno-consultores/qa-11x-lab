@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "ledger_java", "label": "LedgerService", "source_file": "src/main/java/com/acme/LedgerService.java" },
+    { "id": "ledger_test_java", "label": "LedgerServiceTest", "source_file": "src/test/java/com/acme/LedgerServiceTest.java" }
+  ],
+  "links": [
+    { "source": "ledger_test_java", "target": "ledger_java", "relation": "calls" }
+  ]
+}

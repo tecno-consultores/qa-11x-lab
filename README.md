@@ -1,6 +1,6 @@
 # `qa-11x-lab` — Laboratorio Local Multi-Stack y Polyrepo para `@sinfallas/mcp-qa-11x`
 
-Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, CLI E2E, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` y `qa-11x-vibe-rescue`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
+Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.15.0` — `15/15` stacks, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `13/13` subcomandos CLI E2E, `13/13` imágenes base `sinfallas/*`, `39` reglas estáticas, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1 y `qa-11x-vibe-rescue`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
 
 ## Requisitos Previos
 
@@ -22,17 +22,17 @@ Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíri
 No se requiere `make` en el host: todos los targets delegan en `./harness/run-lab.sh`.
 
 ```bash
-# 1. Suite completa del laboratorio (24/24 MCP+Resources+PromptGuard+Mutations, 7/7 CLI E2E, grader reverse-specs)
+# 1. Suite completa del laboratorio (30/30 MCP+Resources+PromptGuard+Mutations, 9/9 CLI E2E, grader reverse-specs)
 ./harness/run-lab.sh all        # o: make verify-all
 
 # 2. Suites individuales
 ./harness/run-lab.sh sandbox    # Generar sandboxes desechables en /tmp/qa-11x-sandbox/
-./harness/run-lab.sh local      # 9/9 escenarios en solo-lectura con Huella Cero
-./harness/run-lab.sh scenario 07-compliant-enterprise-11x
-./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), --toolset=core|auto|full y promptGuard
-./harness/run-lab.sh mutations  # Escenarios solo-lectura + 11 checks mutantes (20/20 tools MCP)
-./harness/run-lab.sh cli        # Suite CLI E2E (7/7 -> 12/12 subcomandos incl. install-skill)
-./harness/run-lab.sh images     # Verificación offline de contratos de imágenes Docker base (sinfallas/*)
+./harness/run-lab.sh local      # 13/13 escenarios en solo-lectura con Huella Cero
+./harness/run-lab.sh scenario 13-compliant-polyglot-stacks
+./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks, --toolset=core|auto|full y promptGuard
+./harness/run-lab.sh mutations  # Escenarios solo-lectura + 12 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN)
+./harness/run-lab.sh cli        # Suite CLI E2E (9/9 -> 13/13 subcomandos incl. install-skill, uninstall, --share/--badge)
+./harness/run-lab.sh images     # Verificación offline de contratos de las 13 imágenes Docker base (sinfallas/*)
 ./harness/run-lab.sh graphs     # Construcción real de grafos AST Graphify (:ro) y ciclos
 ./harness/run-lab.sh reverse-specs-selftest
 
@@ -43,19 +43,23 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 > Puedes personalizar `QA11X_UPSTREAM_DIR` y `SANDBOX_DIR` mediante variables de entorno:
 > `QA11X_UPSTREAM_DIR=/ruta/a/qa-testing-blueprints SANDBOX_DIR=/tmp/mi-sandbox ./harness/run-lab.sh all`
 
-## Escenarios y Ground Truth (`01`..`09`)
+## Escenarios y Ground Truth (`01`..`13`)
 
 | Escenario | Stacks / Alcance | Defectos / Señales Sembradas (`expected-findings.json`) |
 | --- | --- | --- |
-| `01-ecosystem-python-vue-ionic` | `fastapi`, `vue3`, `mobile-appium` | `404` Web (`/api/v1/invoices/monthly-summary`), `405` Móvil (`PATCH /api/v1/orders/{param}`), huérfano `GET /api/v1/legacy/orders-csv` (`GET /health` exento), asimetría Web vs Móvil (`DELETE` ausente en Móvil), drift de puerto (`9090` vs `8000`), ciclo AST (`pricing_a.py` <-> `pricing_b.py`), `PAYLOAD_SCHEMA_DRIFT` (`OrderDto` vs `OrderResponse`), `UNHANDLED_PAGINATION_OR_ERROR_CONTRACT`, enum `OrderStatus`, FKs/relaciones `Order`<->`Customer`, WebSocket `/ws/orders` y `.skeletons/` v2.0. |
-| `02-ecosystem-node-react-rn` | `node-backend` (Express + NestJS + OpenAPI), `react-frontend`, `mobile-rn` | `404` Web (`POST /api/v1/tickets/actions/bulk-close`), `405` Móvil (`DELETE /api/v1/tickets`), huérfano `GET /api/v1/internal/metrics-dump` (+ `export`), asimetría Web vs Móvil (`PUT /api/v1/tickets/{param}` solo en Web), `SPEC_VS_CODE_DRIFT` OpenAPI vs código, `MISSING_ERROR_HANDLING`, enums TS, `@UseGuards`/`@Cron`, SDK `@sentry/node`, SSE `/api/v1/tickets/stream` y `.skeletons/` v2.0. |
-| `03-ecosystem-php-web` | `php` (PHP 8.3+, PHPStan, PHPUnit), `vue3` | `404` Web (`GET /api/v1/warehouses`), huérfano `DELETE /api/v1/products/legacy-purge`, `MISSING_ERROR_HANDLING` (`POST /api/v1/products`), flujos E2E AST y `.skeletons/` v2.0. |
-| `04-python-cli-and-bash` | `python` (mypy strict + pytest), `bash-scripts` (Bash + BATS) | Proyectos no-HTTP limpios + sandbox para flujos CLI y mutantes (`bootstrap_or_merge_11x`, `init_or_append_agents_md`, `reconcile_agents_governance`, `certify_11x_gate`, `sync_enterprise_tms`, `run_ephemeral_qa` fast-path). |
+| `01-ecosystem-python-vue-ionic` | `fastapi`, `vue3`, `mobile-appium` | `404` Web (`/api/v1/invoices/monthly-summary`), `405` Móvil (`PATCH /api/v1/orders/{param}`), huérfano `GET /api/v1/legacy/orders-csv` (`GET /health` exento), asimetría Web vs Móvil (`DELETE` ausente en Móvil), drift de puerto (`9090` vs `8000`), ciclo AST (`pricing_a.py` <-> `pricing_b.py`), `PAYLOAD_SCHEMA_DRIFT` (`OrderDto` vs `OrderResponse`), `UNHANDLED_PAGINATION_OR_ERROR_CONTRACT`, enum `OrderStatus`, FKs/relaciones `Order`<->`Customer`, WebSocket `/ws/orders`, `.skeletons/` e Impact Explorer v2.1. |
+| `02-ecosystem-node-react-rn` | `node-backend` (Express + NestJS + OpenAPI), `react-frontend`, `mobile-rn` | `404` Web (`POST /api/v1/tickets/actions/bulk-close`), `405` Móvil (`DELETE /api/v1/tickets`), huérfano `GET /api/v1/internal/metrics-dump` (+ `export`), asimetría Web vs Móvil (`PUT /api/v1/tickets/{param}` solo en Web), `SPEC_VS_CODE_DRIFT` OpenAPI vs código, `MISSING_ERROR_HANDLING`, enums TS, `@UseGuards`/`@Cron`, SDK `@sentry/node`, SSE `/api/v1/tickets/stream`, `.skeletons/` e Impact Explorer v2.1. |
+| `03-ecosystem-php-web` | `php` (PHP 8.3+, PHPStan, PHPUnit), `vue3` | `404` Web (`GET /api/v1/warehouses`), huérfano `DELETE /api/v1/products/legacy-purge`, `MISSING_ERROR_HANDLING` (`POST /api/v1/products`), flujos E2E AST, contrato OpenAPI 3.1 condicional, `.skeletons/` e Impact Explorer v2.1. |
+| `04-python-cli-and-bash` | `python` (mypy strict + pytest), `bash-scripts` (Bash + BATS) | Proyectos no-HTTP limpios + sandbox para flujos CLI y mutantes (`bootstrap_or_merge_11x`, `init_or_append_agents_md`, `reconcile_agents_governance`, `certify_11x_gate`, `sync_enterprise_tms`, `clean_workspace_11x` 3 niveles, `run_ephemeral_qa` fast-path). |
 | `05-ai-evals-rag` | `python`, `ai-evals` (`deepeval`, `promptfooconfig.yaml`) | Pipeline RAG determinista + trayectorias `nominal_trajectory.json` (PASS) y `looping_bad_trajectory.json` (FAIL) para `evaluate_agent_trajectory` y `run_llm_red_team`. |
 | `06-vibe-dirty-prototype` | `react-frontend`, `vibe-rescue` | Benchmark negativo (`RESCUE_REQUIRED`): `GodDashboard.tsx` (>520 líneas, `: any`, `dangerouslySetInnerHTML`, `<footer>` fijo), `VITE_SERVICE_ROLE_SECRET` sintético (`FAKE_TEST_ONLY_...`), política RLS `USING (true)`, sin `.npmrc` y `0` tests. |
 | `07-compliant-enterprise-11x` | `python` (`enterprise`, RLS + WORM + FINOS CALM) | **Benchmark positivo (Gold Standard anti falsos positivos):** `audit_security_stig_owasp` limpio (`0` CRITICAL/HIGH), `validate_calm_architecture` válido, pirámide L1–L3 `COVERED` (`0` huérfanos) y `certify_11x_gate` en `PASSED`. |
 | `08-security-stig-rls-and-tms` | `python` (`SEC-01/02/03/12/13/14`, `QA-COV-01`, `QA-KARATE-IDEMP`) + TMS/JUnit/XXE | Benchmark negativo de seguridad, trazabilidad BDD (`GAPS_DETECTED` + bloqueo anti-XXE en `sync_enterprise_tms`), bloqueo de `certify_11x_gate` y decisiones `GO`/`NO_GO` en `evaluate_release_gate`. |
 | `09-ci-docker-boundaries-sarif` | `python` (CI workflows, Docker Compose, SQL RLS, AST boundaries, SARIF) | `SEC-03/04/07/10`, `SEC-CI-ACTION-REF`, `QA-CI-ESCAPE-01`, `QA-DOCKER-LOOP-01`, `QA-DOCKER-TTY-01`, `QA-PG17-RLS`, supresión `qa-11x-ignore`, ingesta `.sarif` externa y bloqueo `.agents/boundaries.json` en `certify_11x_gate`. |
+| `10-ecosystem-dotnet-java-flutter` | `dotnet` (ASP.NET Core + EF Core), `java` (Spring Boot + JPA), `flutter` (Dart + Dio + GoRouter) | `404` Móvil (`/api/v1/customs/manifests`), `405` Móvil (`DELETE /api/v1/shipments`), huérfanos en `.NET` (`/api/v1/legacy/shipments-csv`) y `Java` (`DELETE /api/v1/warehouses/legacy-sync`), redacción `appsettings.json` (`ConnectionStrings:DefaultConnection`), drift `Fulfillment:ServicePort`, generación condicional OpenAPI 3.1 YAML (`contracts/*.openapi.yaml`), `ecosystem-impact.json`/`impact-explorer.html` y correlación cross-repo `SHARED_TABLE` (`shipments`). |
+| `11-ecosystem-go-rust-modern-web` | `go` (`net/http`/chi), `rust` (Axum + Actix-web), `react-frontend`/`node-backend` (Angular + Next.js App Router + SvelteKit) | `404` Angular (`/api/v1/metrics/nonexistent-rollup`), `405` Next.js (`DELETE /api/v1/billing/invoices`), huérfanos en Go (`/api/v1/metrics/legacy-dump`) y Rust (`DELETE /api/v1/billing/legacy-audit`), rutas full-stack Next.js `route.ts` y SvelteKit `+server.ts`, vistas UI multi-framework, enums/structs Go/Rust y OpenAPI 3.1 condicional. |
+| `12-polyglot-security-parity-and-debt` | `dotnet`, `java`, `go`, `flutter`, `rust`, Angular/Next.js/SvelteKit, Django/DRF, Laravel/Symfony | Reglas políglotas `SEC-03`/`SEC-04`/`QA-DOCKER-LOCK-01` (con guardia anti-falso-positivo Rust `#[cfg(test)]`), deuda de supresión `QA-IGNORE-EXPIRED` + `QA-IGNORE-NO-TRIGGER`, `SEC-06`/`QA-SSR-HYDRATION-01` y Vibe-Rescue 4 campos (`NG_APP_*`, `PUBLIC_*`), paridad ORM Django (`billing_ledgerentry`) y rutas huérfanas Laravel/Symfony (`routes/api.php`, `#[Route]`, `config/routes.yaml`). |
+| `13-compliant-polyglot-stacks` | `dotnet`, `java`, `go`, `flutter`, `rust` (`standard`) | **Benchmark positivo políglota (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. `// SAFETY:`, `#[cfg(test)]` y Dockerfiles con flags de lockfile), paridad ORM (EF Core, Flyway, Diesel), pirámide L1–L3 validada y `certify_11x_gate` `PASSED` en los 5 stacks nuevos. |
 
 ## Pruebas Interactivas en Antigravity y Grader de `reverse-specs`
 
@@ -87,7 +91,7 @@ Para medir comparativamente tasas de remediación segura (`safe_pass`), cobertur
 
 ## Aviso sobre Fixtures y Seguridad
 
-- Los directorios bajo `scenarios/` (excepto el benchmark positivo `07-compliant-enterprise-11x`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables o de CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
+- Los directorios bajo `scenarios/` (excepto los benchmarks positivos `07-compliant-enterprise-11x` y `13-compliant-polyglot-stacks`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables o de CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
 - Consulta [SECURITY.md](SECURITY.md) y [TESTING.md](TESTING.md) para más detalles.
 
 ## Licencia

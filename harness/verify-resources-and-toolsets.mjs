@@ -6,6 +6,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const EXPECTED_15_STACKS = [
+  'python',
+  'fastapi',
+  'node-backend',
+  'vue3',
+  'react-frontend',
+  'bash-scripts',
+  'php',
+  'mobile-appium',
+  'ai-evals',
+  'vibe-rescue',
+  'dotnet',
+  'java',
+  'go',
+  'flutter',
+  'rust',
+];
+
+const POLYGLOT_STACK_NAMES = ['dotnet', 'java', 'go', 'flutter', 'rust'];
+
 const ALL_13_RESOURCE_CHECKS = [
   {
     name: 'manifest',
@@ -13,6 +33,12 @@ const ALL_13_RESOURCE_CHECKS = [
     validate: (text) => {
       const parsed = JSON.parse(text);
       assert.ok(parsed.stacks && typeof parsed.stacks === 'object', 'manifest missing stacks');
+      for (const stackName of EXPECTED_15_STACKS) {
+        assert.ok(
+          Object.prototype.hasOwnProperty.call(parsed.stacks, stackName),
+          `manifest.stacks missing expected stack '${stackName}'`
+        );
+      }
       assert.ok(
         Array.isArray(parsed.agent_governance_files),
         'manifest missing agent_governance_files'
@@ -132,7 +158,20 @@ async function checkAll13Resources(ctx) {
       readCalls += 1;
     }
   }
-  return `surface=${staticCount}+${tmplUris.size}, resources=13/13, reads=${readCalls}`;
+  return `surface=${staticCount}+${tmplUris.size}, resources=13/13, stacks=15/15, reads=${readCalls}`;
+}
+
+async function checkPolyglotStackReadmes(ctx) {
+  let reads = 0;
+  for (const stack of POLYGLOT_STACK_NAMES) {
+    for (const uri of [`blueprint://${stack}/readme`, `blueprint://${stack}/readme?lang=es`]) {
+      const readRes = await ctx.client.readResource({ uri });
+      const text = extractResourceText(readRes, uri);
+      assert.ok(text.trim().length > 50, `Resource '${uri}' content unexpectedly short`);
+      reads += 1;
+    }
+  }
+  return `polyglotStacks=${POLYGLOT_STACK_NAMES.length}, bilingualReads=${reads}`;
 }
 
 async function assertReadResourceRejects(client, uri) {
@@ -246,7 +285,38 @@ async function checkToolsets(ctx) {
     entNote = ', auto(07)=OK';
   }
 
-  return `core=${coreTools.size}, full=${fullTools.size}, auto(01/05/06)=OK${entNote}`;
+  let extraNote = '';
+  const polyEcoDir = path.join(ctx.sandboxDir, '10-ecosystem-dotnet-java-flutter');
+  if (fs.existsSync(polyEcoDir)) {
+    const polyEcoTools = await listToolsForServer(ctx, {
+      args: ['--toolset=auto'],
+      cwd: polyEcoDir,
+    });
+    assert.ok(
+      polyEcoTools.has('analyze_ecosystem_specs'),
+      '--toolset=auto on 10-ecosystem-dotnet-java-flutter must enable analyze_ecosystem_specs'
+    );
+    extraNote += ', auto(10)=OK';
+  }
+
+  const modernVibeDir = path.join(
+    ctx.sandboxDir,
+    '12-polyglot-security-parity-and-debt',
+    'modern-web-ssr-vibe'
+  );
+  if (fs.existsSync(modernVibeDir)) {
+    const modernVibeTools = await listToolsForServer(ctx, {
+      args: ['--toolset=auto'],
+      cwd: modernVibeDir,
+    });
+    assert.ok(
+      modernVibeTools.has('audit_vibe_prototype'),
+      '--toolset=auto on 12/modern-web-ssr-vibe must enable audit_vibe_prototype'
+    );
+    extraNote += ', auto(12/vibe)=OK';
+  }
+
+  return `core=${coreTools.size}, full=${fullTools.size}, auto(01/05/06)=OK${entNote}${extraNote}`;
 }
 
 async function checkPromptGuard(ctx) {
@@ -276,6 +346,7 @@ async function checkPromptGuard(ctx) {
 export async function runResourcesAndToolsetsChecks(ctx) {
   const checks = [
     ['res:all-13-resources', checkAll13Resources],
+    ['res:polyglot-stack-readmes', checkPolyglotStackReadmes],
     ['res:invalid-uri-guards', checkInvalidResourceUris],
     ['toolset:core-auto-full', checkToolsets],
     ['sec:prompt-guard', checkPromptGuard],

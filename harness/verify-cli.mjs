@@ -228,6 +228,102 @@ function checkInstallSkill() {
   }
 }
 
+function checkUninstallScorecardAndLang() {
+  const opsDir = path.join(sandboxDir, '04-python-cli-and-bash', 'ops-scripts');
+  const pyDir = path.join(sandboxDir, '04-python-cli-and-bash', 'py-core-lib');
+  const dir07 = path.join(sandboxDir, '07-compliant-enterprise-11x');
+  const fakeHome = '/tmp/qa-11x-fake-home-uninstall';
+  fs.rmSync(fakeHome, { recursive: true, force: true });
+  fs.mkdirSync(fakeHome, { recursive: true });
+
+  try {
+    // CLI #13 uninstall --scope project (dry-run then apply on opsDir after init-agents)
+    const unProjDry = runCli(['uninstall', '--scope', 'project', '--dir', opsDir, '--dry-run', '--json']);
+    assert.equal(unProjDry.status, 0, `uninstall project dry-run exited ${unProjDry.status}: ${unProjDry.stderr}`);
+    const unProjDryJson = parseJsonStdout(unProjDry, 'uninstall project dry-run');
+    assert.equal(unProjDryJson.dry_run, true, 'uninstall dry_run must be true');
+    assert.ok(unProjDryJson.removed_count >= 1, 'uninstall project dry-run must plan >= 1 removal');
+
+    const unProjApply = runCli(['uninstall', '--scope', 'project', '--dir', opsDir, '--json']);
+    assert.equal(unProjApply.status, 0, `uninstall project apply exited ${unProjApply.status}: ${unProjApply.stderr}`);
+    const unProjApplyJson = parseJsonStdout(unProjApply, 'uninstall project apply');
+    assert.ok(unProjApplyJson.removed_count >= 1, 'uninstall project apply must remove >= 1 block');
+
+    // CLI #13 uninstall --scope global after install-skill in isolated fakeHome
+    const instRes = runCli(
+      ['install-skill', '--target', 'antigravity', '--lang', 'en'],
+      { cwd: sandboxDir, env: { HOME: fakeHome } }
+    );
+    assert.equal(instRes.status, 0, `install-skill --lang en failed: ${instRes.stderr}`);
+    assert.ok(hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'), 'Expected SKILL.md installed before uninstall');
+
+    const unGlobal = runCli(
+      ['uninstall', '--scope', 'global', '--json'],
+      { cwd: sandboxDir, env: { HOME: fakeHome } }
+    );
+    assert.equal(unGlobal.status, 0, `uninstall global exited ${unGlobal.status}: ${unGlobal.stderr}`);
+    const unGlobalJson = parseJsonStdout(unGlobal, 'uninstall global');
+    assert.ok(unGlobalJson.removed_count >= 1, 'uninstall global must remove installed skills');
+    assert.equal(
+      hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'),
+      false,
+      'uninstall global must remove qa-11x-architect/SKILL.md'
+    );
+
+    // Scorecard --share and --badge flags on audit + mutual exclusion check
+    const shareRes = runCli(['audit', '--dir', dir07, '--mode', 'security', '--share']);
+    assert.equal(shareRes.status, 0, `audit --share exited ${shareRes.status}: ${shareRes.stderr}`);
+    assert.ok(/100\/100|Score|QA-11X/i.test(shareRes.stdout), 'audit --share must output scorecard');
+
+    const badgeRes = runCli(['audit', '--dir', dir07, '--mode', 'security', '--badge']);
+    assert.equal(badgeRes.status, 0, `audit --badge exited ${badgeRes.status}: ${badgeRes.stderr}`);
+    assert.ok(badgeRes.stdout.includes('img.shields.io/badge'), 'audit --badge must emit shields.io badge');
+
+    const clashRes = runCli(['audit', '--dir', dir07, '--mode', 'security', '--share', '--json']);
+    assert.notEqual(clashRes.status, 0, 'audit --share --json must reject mutually exclusive flags');
+
+    // --lang en console localization on reconcile-agents
+    const recEn = runCli(['reconcile-agents', '--dir', pyDir, '--dry-run', '--lang', 'en']);
+    assert.equal(recEn.status, 0, `reconcile-agents --lang en exited ${recEn.status}: ${recEn.stderr}`);
+
+    return 'uninstall(project+global)=OK, scorecard(--share/--badge)=OK, langEn=OK';
+  } finally {
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+}
+
+function checkPolyglotAuditAndCertify() {
+  const secTrapDir = path.join(sandboxDir, '12-polyglot-security-parity-and-debt', 'polyglot-sec-traps');
+  const djangoDir = path.join(sandboxDir, '12-polyglot-security-parity-and-debt', 'django-drf-parity');
+  const rustCleanDir = path.join(sandboxDir, '13-compliant-polyglot-stacks', 'rust-service');
+  const goCleanDir = path.join(sandboxDir, '13-compliant-polyglot-stacks', 'go-service');
+
+  const trapAudit = runCli(['audit', '--dir', secTrapDir, '--mode', 'security', '--json']);
+  const trapJson = parseJsonStdout(trapAudit, 'audit(12/polyglot-sec-traps)');
+  assert.equal(trapJson.security?.passed, false, 'polyglot-sec-traps must fail security audit');
+  const trapRules = new Set((trapJson.security?.findings ?? []).map((f) => f.rule_id));
+  for (const r of ['SEC-03', 'SEC-04', 'QA-DOCKER-LOCK-01', 'QA-IGNORE-EXPIRED']) {
+    assert.ok(trapRules.has(r), `CLI audit(12/polyglot-sec-traps) missing '${r}'`);
+  }
+
+  const rustAudit = runCli(['audit', '--dir', rustCleanDir, '--mode', 'security', '--json']);
+  assert.equal(rustAudit.status, 0, `audit(13/rust-service) exited ${rustAudit.status}: ${rustAudit.stdout}`);
+  const rustJson = parseJsonStdout(rustAudit, 'audit(13/rust-service)');
+  assert.equal(rustJson.security?.passed, true, 'compliant rust-service must pass security audit');
+
+  const goCert = runCli(['certify', '--dir', goCleanDir, '--offline', '--json']);
+  assert.equal(goCert.status, 0, `certify(13/go-service) exited ${goCert.status}: ${goCert.stdout}`);
+  const goCertJson = parseJsonStdout(goCert, 'certify(13/go-service)');
+  assert.equal(goCertJson.certify?.gate_passed, true, 'compliant go-service must pass certify');
+
+  const djangoCert = runCli(['certify', '--dir', djangoDir, '--offline', '--json']);
+  assert.notEqual(djangoCert.status, 0, 'django-drf-parity without migration must fail certify');
+  const djangoCertJson = parseJsonStdout(djangoCert, 'certify(12/django-drf-parity)');
+  assert.equal(djangoCertJson.certify?.gate_passed, false, 'django-drf-parity must return gate_passed=false');
+
+  return `polyglotTrap=${trapRules.size}rules, rustClean=PASS, goCert=PASS, djangoOrm=BLOCKED`;
+}
+
 function printSummaryTable(rows) {
   const nameWidth = Math.max(10, ...rows.map((r) => r.scenario.length)) + 2;
   const statusWidth = 10;
@@ -253,6 +349,8 @@ function main() {
     ['cli:blast-radius-and-tms', checkBlastRadiusAndTms],
     ['cli:quickstart-and-governance', checkQuickstartAndGovernance],
     ['cli:install-skill', checkInstallSkill],
+    ['cli:uninstall-and-scorecard', checkUninstallScorecardAndLang],
+    ['cli:polyglot-audit-and-certify', checkPolyglotAuditAndCertify],
   ];
 
   const rows = [];

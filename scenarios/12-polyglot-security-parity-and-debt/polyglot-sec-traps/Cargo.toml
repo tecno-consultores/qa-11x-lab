@@ -1,0 +1,8 @@
+[package]
+name = "rust-sec-trap"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Seeded SEC-04 weak cryptographic crate in Cargo.toml
+md-5 = "0.10"

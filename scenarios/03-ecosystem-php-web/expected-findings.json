@@ -39,7 +39,7 @@
     ],
     "channel_asymmetry": [],
     "env_config_drift": [],
-    "expected_schema_version": "2.0.0",
+    "expected_schema_version": "2.1.0",
     "spec_vs_code_drift": [],
     "payload_schema_drift": [],
     "unhandled_contracts": [

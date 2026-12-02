@@ -1,12 +1,12 @@
 # AGENTS.md — QA 11X Ground-Truth Testbed (`qa-11x-lab`)
 
 ## 1. Repository Purpose
-`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed for validating `@sinfallas/mcp-qa-11x` (compiled locally from `QA11X_UPSTREAM_DIR`) across all `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, CLI subcommands, and interactive skills against real, executable source code, positive enterprise baselines, and intentionally seeded defects.
+`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed for validating `@sinfallas/mcp-qa-11x` (`v3.15.0`, compiled locally from `QA11X_UPSTREAM_DIR`) across all `15/15` stacks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `13/13` CLI subcommands, `13/13` certified `sinfallas/*` Docker images, and interactive skills against real, executable source code, positive benchmarks, and intentionally seeded defects.
 
 ## 2. Strict Operating Rules for AI Agents
 1. **Never mutate `scenarios/` during experiments:**
-   - `scenarios/01-*` through `scenarios/06-*`, `08-*`, and `09-*` contain **intentionally seeded Ground-Truth defects** (broken 404/405 consumer calls, orphan endpoints, Web vs Mobile asymmetries, `.env` port drift, circular AST imports, RLS/WORM/STIG/CI/Docker defects, external SARIF + `boundaries.json` traps, XXE payloads, and Vibe-Rescue anti-patterns).
-   - `scenarios/07-compliant-enterprise-11x` is the **Gold-Standard positive benchmark** (zero false positives across security, CALM, pyramid L1–L3, and `certify_11x_gate`).
+   - `scenarios/01-*`..`06-*`, `08-*`..`12-*` contain **intentionally seeded Ground-Truth defects** (broken 404/405 consumer calls, orphan endpoints, Web vs Mobile asymmetries, `.env`/`appsettings.json` drift, circular AST imports, RLS/WORM/STIG/CI/Docker/polyglot security defects, suppression debt, external SARIF + `boundaries.json` traps, XXE payloads, SSR hydration & Vibe-Rescue anti-patterns, and Django/Laravel/Symfony parity traps).
+   - `scenarios/07-compliant-enterprise-11x` and `scenarios/13-compliant-polyglot-stacks` are the **Gold-Standard positive benchmarks** (zero false positives across security, CALM/ORM parity, pyramid L1–L3, and `certify_11x_gate`).
    - **Do NOT alter scenario code or defects** unless explicitly updating a scenario specification and its corresponding `expected-findings.json`.
    - Always generate disposable copies in `/tmp/qa-11x-sandbox/` via `./harness/run-lab.sh sandbox` (or `make sandbox`) before testing mutating workflows.
 2. **Rule Zero (Ephemeral Non-Root Docker Only):**
@@ -17,18 +17,18 @@
    - All harness checks connect over real `stdio` or CLI invocation to `${QA11X_UPSTREAM_DIR}/mcp-server/dist/index.js` (default `../qa-testing-blueprints`).
    - Never invoke `npx @sinfallas/mcp-qa-11x@latest` from this lab.
 4. **Synthetic Secrets Only:**
-   - Any secret seeded in `06-*` or `09-*` MUST use clearly synthetic markers (`FAKE_TEST_ONLY_...`) that trigger local heuristics without matching real cloud/SCM token formats.
+   - Any secret seeded in `06-*`, `09-*`, `10-*`, or `12-*` MUST use clearly synthetic markers (`FAKE_TEST_ONLY_...`) that trigger local heuristics without matching real cloud/SCM token formats.
 5. **Git Gate (`QA-GIT-GATE-01`):**
    - Run `./harness/run-lab.sh clean` before committing to ensure zero transient artifacts remain.
    - Perform local `git commit` only; **NEVER run `git push` automatically**.
 
 ## 3. Verification Harnesses & Interactive Sandbox Workflows
 - `harness/run-lab.sh`: Host-independent Rule Zero Docker wrapper (`all`, `local`, `mutations`, `resources`, `cli`, `images`, `graphs`, `reverse-specs-selftest`, `clean`).
-- `harness/verify-local-mcp.mjs`: Read-only scenarios (`01`..`09`), `--with-resources`/`--resources-only`, `--with-mutations`/`--mutations-only`, `--all`, and `--with-graphs`.
-- `harness/verify-mutations.mjs`: Exercises mutating/governance/architecture MCP tools cleanly on `/tmp/qa-11x-sandbox` (`20/20` total MCP tool coverage).
-- `harness/verify-resources-and-toolsets.mjs`: Validates `13/13` MCP resources (`?lang=es|en`), invalid URI rejection, `--toolset=core|auto|full`, and `promptGuard` blocking over `stdio`.
-- `harness/verify-cli.mjs`: End-to-end CLI suite (`--help`, `--version`, `completion`, `mcp-config`, `doctor`, `audit` JSON/SARIF, `certify`, `blast-radius`, `tms-sync`, `quickstart`, `init-agents`, `reconcile-agents`, `upgrade`, `install-skill` — `12/12` canonical subcommands).
-- `harness/verify-docker-images.mjs`: Offline non-root contract verifier across the official `sinfallas/*` QA Docker images (`base-node-ionic`, `base-python-uv`, `base-bash-qa`, `basephpcomposer`, `base-mobile-appium`, `karatelabs`, `remote-graphify`).
+- `harness/verify-local-mcp.mjs`: Read-only scenarios (`01`..`13`, schema v2.1.0 OpenAPI 3.1 + Impact Explorer + polyglot security/parity/compliant checks), `--with-resources`/`--resources-only`, `--with-mutations`/`--mutations-only`, `--all`, and `--with-graphs`.
+- `harness/verify-mutations.mjs`: Exercises mutating/governance/architecture MCP tools cleanly on `/tmp/qa-11x-sandbox` (`20/20` total MCP tool coverage, 7-stack `fetch_blueprint_bundle`, Go/Rust `bootstrap_or_merge_11x`, 3-level `clean_workspace_11x`, and opt-in `RED -> GREEN` gate).
+- `harness/verify-resources-and-toolsets.mjs`: Validates `13/13` MCP resources (`?lang=es|en`), `15/15` manifest stacks, polyglot READMEs, invalid URI rejection, `--toolset=core|auto|full`, and `promptGuard` blocking over `stdio`.
+- `harness/verify-cli.mjs`: End-to-end CLI suite (`--help`, `--version`, `completion`, `mcp-config`, `doctor`, `audit` JSON/SARIF/`--share`/`--badge`, `certify`, `blast-radius`, `tms-sync`, `quickstart`, `init-agents`, `reconcile-agents`, `upgrade`, `install-skill`, `uninstall` — `13/13` canonical subcommands + polyglot audit/certify).
+- `harness/verify-docker-images.mjs`: Offline non-root contract verifier across all `13/13` official `sinfallas/*` QA Docker images (`base-node-ionic`, `base-python-uv`, `base-python-poetry`, `base-bash-qa`, `basephpcomposer`, `base-mobile-appium`, `karatelabs:2.1.4`, `remote-graphify`, `base-dotnet`, `base-java`, `base-go`, `base-flutter`, `base-rust`).
 - `harness/verify-reverse-specs-output.mjs`: Deterministic grader for agent-authored `qa-11x-reverse-specs` v2.0 `analisis/00..05-*.md` bundles (`--scenario <name> --analysis-dir <dir>` or `--self-test`).
 - `benchmarks/agentic/`: Opt-in A/B agentic benchmark suite (`isolation.mjs`, `tasks.mjs`, `evaluator.mjs`, `compare.mjs`, `run.mjs`) derived from `scenarios/06`, `08`, and `09`, strictly decoupled from `./harness/run-lab.sh all`; verify offline with `./harness/run-lab.sh benchmark-selftest`.
 

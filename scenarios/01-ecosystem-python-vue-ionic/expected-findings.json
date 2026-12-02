@@ -85,7 +85,7 @@
         "target_includes": ["pricing_a.py", "pricing_b.py"]
       }
     ],
-    "expected_schema_version": "2.0.0",
+    "expected_schema_version": "2.1.0",
     "spec_vs_code_drift": [],
     "payload_schema_drift": [
       {

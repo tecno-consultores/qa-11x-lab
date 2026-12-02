@@ -1,0 +1,4 @@
+api_reports_summary:
+  path: /api/v1/reports/orphan-yaml
+  controller: App\Controller\ReportController::summary
+  methods: [GET]

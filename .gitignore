@@ -7,6 +7,10 @@ graphify-out/
 !scenarios/07-compliant-enterprise-11x/graphify-out/graph.json
 !scenarios/09-ci-docker-boundaries-sarif/graphify-out/
 !scenarios/09-ci-docker-boundaries-sarif/graphify-out/graph.json
+!scenarios/12-polyglot-security-parity-and-debt/*/graphify-out/
+!scenarios/12-polyglot-security-parity-and-debt/*/graphify-out/graph.json
+!scenarios/13-compliant-polyglot-stacks/*/graphify-out/
+!scenarios/13-compliant-polyglot-stacks/*/graphify-out/graph.json
 
 # Node / JS / TS
 node_modules/

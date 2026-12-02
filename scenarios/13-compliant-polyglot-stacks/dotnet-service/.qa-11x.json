@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 3,
+  "tier": "standard",
+  "tierConfirmedByUser": true,
+  "lang": "es",
+  "stacks": ["dotnet"],
+  "ruleZeroEphemeralDocker": true
+}

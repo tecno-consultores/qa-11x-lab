@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "calc_dart", "label": "computeNetTotal", "source_file": "lib/calc.dart" },
+    { "id": "calc_test_dart", "label": "main", "source_file": "test/calc_test.dart" }
+  ],
+  "links": [
+    { "source": "calc_test_dart", "target": "calc_dart", "relation": "calls" }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "calc_rs", "label": "read_aligned_copy", "source_file": "src/calc.rs" },
+    { "id": "calc_test_rs", "label": "test_calc_unit", "source_file": "tests/calc_test.rs" }
+  ],
+  "links": [
+    { "source": "calc_test_rs", "target": "calc_rs", "relation": "calls" }
+  ]
+}

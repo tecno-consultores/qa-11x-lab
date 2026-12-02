@@ -1,0 +1,9 @@
+{
+  "name": "web-sveltekit",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@sveltejs/kit": "2.15.0",
+    "svelte": "5.16.0"
+  }
+}

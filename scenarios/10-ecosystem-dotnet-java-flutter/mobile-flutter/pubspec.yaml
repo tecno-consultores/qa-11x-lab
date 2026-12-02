@@ -1,0 +1,12 @@
+name: mobile_flutter
+description: Fulfillment mobile client (Flutter 3.50 / Dart)
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.7.0
+  go_router: ^14.6.0

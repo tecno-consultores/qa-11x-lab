@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "calc_go", "label": "SumSha256", "source_file": "internal/calc/calc.go" },
+    { "id": "calc_test_go", "label": "TestSumSha256", "source_file": "internal/calc/calc_test.go" }
+  ],
+  "links": [
+    { "source": "calc_test_go", "target": "calc_go", "relation": "calls" }
+  ]
+}

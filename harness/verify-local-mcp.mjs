@@ -240,7 +240,7 @@ function assertExactFindingMatches(actual, expected, fields, label) {
 }
 
 function assertDeepV2Findings(inventory, eco) {
-  const expectedSchema = eco.expected_schema_version ?? '2.0.0';
+  const expectedSchema = eco.expected_schema_version ?? '2.1.0';
   assert.equal(
     inventory.schema_version,
     expectedSchema,
@@ -497,8 +497,85 @@ function assertDeepV2Artifacts(inventory, eco, withGraphs) {
   }
 }
 
-function assertSkeletonsGenerated(scenarioDir, res, inventory) {
-  assert.equal(res.schema_version, '2.0.0', `Expected tool result schema_version '2.0.0', got '${res.schema_version}'`);
+function assertV21Artifacts(scenarioDir, res, inventory, eco) {
+  const expectedSchema = eco.expected_schema_version ?? '2.1.0';
+  assert.equal(
+    res.schema_version,
+    expectedSchema,
+    `Expected tool result schema_version '${expectedSchema}', got '${res.schema_version}'`
+  );
+  assert.ok(res.impact_graph_path, 'analyze_ecosystem_specs v2.1 must return impact_graph_path');
+  assert.ok(res.impact_explorer_path, 'analyze_ecosystem_specs v2.1 must return impact_explorer_path');
+
+  const impactGraphAbs = path.join(scenarioDir, res.impact_graph_path);
+  assert.ok(fs.existsSync(impactGraphAbs), `Impact graph missing on disk: ${impactGraphAbs}`);
+  const impactDoc = readJsonFile(impactGraphAbs);
+  assert.equal(impactDoc.schema_version, expectedSchema, 'impact graph schema_version mismatch');
+  assert.ok(Array.isArray(impactDoc.nodes) && impactDoc.nodes.length > 0, 'impact graph must have nodes');
+
+  const impactHtmlAbs = path.join(scenarioDir, res.impact_explorer_path);
+  assert.ok(fs.existsSync(impactHtmlAbs), `Impact explorer HTML missing on disk: ${impactHtmlAbs}`);
+  const htmlContent = fs.readFileSync(impactHtmlAbs, 'utf8');
+  assert.ok(/<!doctype html/i.test(htmlContent), 'impact-explorer.html must be an HTML document');
+  assert.ok(htmlContent.includes('<svg'), 'impact-explorer.html must embed interactive SVG');
+
+  for (const expContract of eco.expected_openapi_contracts ?? []) {
+    const rec = (inventory.openapi_contracts ?? []).find(
+      (c) => c.project_slug === expContract.project_slug
+    );
+    assert.ok(
+      rec,
+      `Missing openapi_contracts record for '${expContract.project_slug}'. Actual: ${JSON.stringify(
+        inventory.openapi_contracts
+      )}`
+    );
+    assert.equal(
+      rec.status,
+      expContract.status,
+      `OpenAPI contract status for '${expContract.project_slug}' expected '${expContract.status}', got '${rec.status}'`
+    );
+    if (expContract.api_docs_status !== undefined) {
+      assert.equal(
+        rec.api_docs_status,
+        expContract.api_docs_status,
+        `api_docs_status mismatch for '${expContract.project_slug}'`
+      );
+    }
+    if (expContract.status === 'GENERATED') {
+      assert.ok(rec.output_rel_path, `Generated OpenAPI record for '${expContract.project_slug}' missing output_rel_path`);
+      const yamlAbs = path.join(scenarioDir, rec.output_rel_path);
+      assert.ok(fs.existsSync(yamlAbs), `Generated OpenAPI YAML missing on disk: ${yamlAbs}`);
+      const yamlText = fs.readFileSync(yamlAbs, 'utf8');
+      assert.ok(
+        /^openapi:\s*['"]?3\.1\.0['"]?/m.test(yamlText),
+        `Generated OpenAPI '${rec.output_rel_path}' must declare openapi: 3.1.0`
+      );
+    }
+  }
+
+  for (const expShared of eco.expected_shared_integrations ?? []) {
+    const matched = (inventory.shared_integration_edges ?? []).find(
+      (s) =>
+        s.kind === expShared.kind &&
+        String(s.resource_name).toLowerCase() === String(expShared.resource_name).toLowerCase() &&
+        (expShared.projects_includes ?? []).every((p) => (s.projects ?? []).includes(p))
+    );
+    assert.ok(
+      matched,
+      `Missing expected shared_integration_edges ${JSON.stringify(expShared)}. Actual: ${JSON.stringify(
+        inventory.shared_integration_edges
+      )}`
+    );
+  }
+}
+
+function assertSkeletonsGenerated(scenarioDir, res, inventory, eco) {
+  const expectedSchema = eco?.expected_schema_version ?? '2.1.0';
+  assert.equal(
+    res.schema_version,
+    expectedSchema,
+    `Expected tool result schema_version '${expectedSchema}', got '${res.schema_version}'`
+  );
   assert.equal(res.detail_level, 'deep', `Expected tool result detail_level 'deep', got '${res.detail_level}'`);
   assert.ok(Array.isArray(res.skeleton_files), 'analyze_ecosystem_specs result.skeleton_files must be an array');
 
@@ -759,7 +836,8 @@ async function verifyEcosystemScenario(client, toolSet, scenarioDir, expected, w
   assert.ok(fs.existsSync(inventoryPath), `Expected inventory file at ${inventoryPath}`);
   const inventory = readJsonFile(inventoryPath);
   assertEcosystemFindings(inventory, expected, withGraphs);
-  assertSkeletonsGenerated(scenarioDir, res, inventory);
+  assertSkeletonsGenerated(scenarioDir, res, inventory, expected.ecosystem_expectations);
+  assertV21Artifacts(scenarioDir, res, inventory, expected.ecosystem_expectations);
   assertGitZeroFootprint(repoDirs);
 
   return {
@@ -767,9 +845,8 @@ async function verifyEcosystemScenario(client, toolSet, scenarioDir, expected, w
     detail:
       `projects=${inventory.projects.length}, broken=${inventory.findings.BROKEN_CONSUMER_CALL.length}, ` +
       `orphans=${inventory.findings.ORPHAN_PROVIDER_ENDPOINT.length}, asym=${inventory.findings.CHANNEL_ASYMMETRY.length}, ` +
-      `envDrift=${inventory.findings.ENV_CONFIG_DRIFT.length}, ast=${inventory.findings.AST_STRUCTURAL_FINDINGS.length}, ` +
-      `specDrift=${inventory.findings.SPEC_VS_CODE_DRIFT.length}, payloadDrift=${inventory.findings.PAYLOAD_SCHEMA_DRIFT.length}, ` +
-      `unhandled=${inventory.findings.UNHANDLED_PAGINATION_OR_ERROR_CONTRACT.length}, flows=${inventory.functional_flows.length}, ` +
+      `envDrift=${inventory.findings.ENV_CONFIG_DRIFT.length}, shared=${(inventory.shared_integration_edges ?? []).length}, ` +
+      `openApi=${(res.generated_openapi_files ?? []).length}, flows=${inventory.functional_flows.length}, ` +
       `skeletons=${res.skeleton_files.length}, zeroFootprint=OK`,
   };
 }
@@ -1142,6 +1219,231 @@ async function verifyCiDockerBoundariesSarifScenario(client, toolSet, scenarioDi
   };
 }
 
+async function verifyPolyglotSubprojectSecurity(client, subDir, slug, secExp) {
+  const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+    project_path: subDir,
+    max_findings: 200,
+    ...(secExp.strict_ignore_triggers ? { strict_ignore_triggers: true } : {}),
+  });
+  assert.equal(
+    sec.passed,
+    secExp.expected_passed,
+    `audit_security_stig_owasp(${slug}).passed expected ${secExp.expected_passed}, got ${sec.passed}`
+  );
+  const activeRuleIds = new Set((sec.findings ?? []).map((f) => f.rule_id));
+  for (const reqRule of secExp.required_rule_ids ?? []) {
+    assert.ok(
+      activeRuleIds.has(reqRule),
+      `[${slug}] Missing expected rule '${reqRule}'. Active: [${[...activeRuleIds].join(', ')}]`
+    );
+  }
+  for (const reqFileRule of secExp.required_file_rules ?? []) {
+    const hit = (sec.findings ?? []).find(
+      (f) =>
+        f.rule_id === reqFileRule.rule_id &&
+        String(f.file ?? '').replace(/\\/g, '/').endsWith(reqFileRule.file_ends_with)
+    );
+    assert.ok(
+      hit,
+      `[${slug}] Missing finding ${reqFileRule.rule_id} in '*${reqFileRule.file_ends_with}'. Actual: ${JSON.stringify(
+        (sec.findings ?? []).map((f) => ({ rule_id: f.rule_id, file: f.file, line: f.line }))
+      )}`
+    );
+  }
+  for (const forbiddenFile of secExp.forbidden_files_in_findings ?? []) {
+    const falsePos = (sec.findings ?? []).filter((f) =>
+      String(f.file ?? '').replace(/\\/g, '/').endsWith(forbiddenFile)
+    );
+    assert.equal(
+      falsePos.length,
+      0,
+      `[${slug}] False-positive security finding(s) in '${forbiddenFile}': ${JSON.stringify(falsePos)}`
+    );
+  }
+  return activeRuleIds.size;
+}
+
+async function verifyPolyglotSubprojectVibe(client, scenarioDir, slug, vibeExp) {
+  const vibe = await callToolExpectOk(client, 'audit_vibe_prototype', {
+    workspaceRoot: scenarioDir,
+    targetDir: slug,
+    dryRun: true,
+  });
+  assert.equal(
+    vibe.verdict,
+    vibeExp.expected_verdict,
+    `[${slug}] audit_vibe_prototype verdict expected ${vibeExp.expected_verdict}, got ${vibe.verdict}`
+  );
+  const ruleIds = new Set((vibe.findings ?? []).map((f) => f.ruleId));
+  for (const reqRule of vibeExp.required_rule_ids ?? []) {
+    assert.ok(
+      ruleIds.has(reqRule),
+      `[${slug}] audit_vibe_prototype missing '${reqRule}'. Actual: [${[...ruleIds].join(', ')}]`
+    );
+  }
+  if (vibeExp.require_actionable_4_fields) {
+    assert.ok(Array.isArray(vibe.notChecked), `[${slug}] audit_vibe_prototype must expose notChecked[]`);
+    for (const finding of vibe.findings ?? []) {
+      assert.ok(
+        typeof finding.minimalFix === 'string' && finding.minimalFix.trim().length > 0,
+        `[${slug}] Vibe finding ${finding.ruleId} missing minimalFix`
+      );
+      assert.ok(
+        typeof finding.skipImpact === 'string' && finding.skipImpact.trim().length > 0,
+        `[${slug}] Vibe finding ${finding.ruleId} missing skipImpact`
+      );
+    }
+  }
+  for (const msgToken of vibeExp.required_message_substrings ?? []) {
+    const matched = (vibe.findings ?? []).some((f) => String(f.message ?? '').includes(msgToken));
+    assert.ok(
+      matched,
+      `[${slug}] audit_vibe_prototype missing message token '${msgToken}'. Findings: ${JSON.stringify(
+        (vibe.findings ?? []).map((f) => ({ ruleId: f.ruleId, message: f.message }))
+      )}`
+    );
+  }
+}
+
+async function verifyPolyglotSubprojectCertify(client, subDir, slug, certExp) {
+  const cert = await callToolExpectOk(client, 'certify_11x_gate', {
+    project_path: subDir,
+    require_lint_evidence: false,
+    require_unit_evidence: false,
+    strict: false,
+  });
+  assert.equal(
+    cert.gate_passed,
+    certExp.expected_gate_passed,
+    `[${slug}] certify_11x_gate expected gate_passed=${certExp.expected_gate_passed}, blockers=${JSON.stringify(
+      cert.blockers
+    )}`
+  );
+  for (const chk of certExp.expected_failed_checks ?? []) {
+    assert.equal(
+      cert.check_statuses?.[chk],
+      'FAILED',
+      `[${slug}] Expected certify check '${chk}'=FAILED, got '${cert.check_statuses?.[chk]}' (blockers=${JSON.stringify(
+        cert.blockers
+      )})`
+    );
+  }
+  for (const sub of certExp.required_blocker_substrings ?? []) {
+    const hit = (cert.blockers ?? []).some((b) => String(b).includes(sub));
+    assert.ok(
+      hit,
+      `[${slug}] Expected certify blockers to include '${sub}', got ${JSON.stringify(cert.blockers)}`
+    );
+  }
+}
+
+async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp must be registered');
+  assert.ok(toolSet.has('certify_11x_gate'), 'certify_11x_gate must be registered');
+
+  let secChecks = 0;
+  let vibeChecks = 0;
+  let certifyChecks = 0;
+  for (const [slug, spec] of Object.entries(expected.subprojects ?? {})) {
+    const subDir = path.join(scenarioDir, slug);
+    if (spec.security_audit_expectations) {
+      await verifyPolyglotSubprojectSecurity(client, subDir, slug, spec.security_audit_expectations);
+      secChecks += 1;
+    }
+    if (spec.vibe_audit_expectations) {
+      assert.ok(toolSet.has('audit_vibe_prototype'), 'audit_vibe_prototype must be registered');
+      await verifyPolyglotSubprojectVibe(client, scenarioDir, slug, spec.vibe_audit_expectations);
+      vibeChecks += 1;
+    }
+    if (spec.certify_expectations) {
+      await verifyPolyglotSubprojectCertify(client, subDir, slug, spec.certify_expectations);
+      certifyChecks += 1;
+    }
+  }
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `subprojects=${repoDirs.length}, sec=${secChecks}, vibe4Field=${vibeChecks}, certifyParity=${certifyChecks}, zeroFootprint=OK`,
+  };
+}
+
+async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp must be registered');
+  assert.ok(toolSet.has('audit_test_pyramid_gaps'), 'audit_test_pyramid_gaps must be registered');
+  assert.ok(toolSet.has('certify_11x_gate'), 'certify_11x_gate must be registered');
+
+  const passedSlugs = [];
+  for (const [slug, spec] of Object.entries(expected.subprojects ?? {})) {
+    const subDir = path.join(scenarioDir, slug);
+    const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+      project_path: subDir,
+      max_findings: 100,
+    });
+    const highOrCrit = (sec.findings ?? []).filter(
+      (f) => f.severity === 'CRITICAL' || f.severity === 'HIGH'
+    );
+    assert.equal(
+      sec.passed,
+      true,
+      `[${slug}] Expected compliant security passed=true, got findings=${JSON.stringify(sec.findings)}`
+    );
+    assert.equal(
+      highOrCrit.length,
+      0,
+      `[${slug}] Expected 0 CRITICAL/HIGH findings, got ${JSON.stringify(highOrCrit)}`
+    );
+
+    const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
+      project_path: subDir,
+    });
+    const actualOrphans = (pyr.missing_test_inventory?.orphan_source_files ?? []).map(
+      (o) => o.source_file
+    );
+    for (const prodFile of spec.forbidden_orphan_source_files ?? []) {
+      assert.equal(
+        actualOrphans.includes(prodFile),
+        false,
+        `[${slug}] Production file '${prodFile}' falsely reported as orphan: ${JSON.stringify(actualOrphans)}`
+      );
+    }
+    const maxOrphans = spec.max_orphan_source_files ?? 0;
+    const orphanCount =
+      pyr.missing_test_inventory?.total_orphan_files_count ?? actualOrphans.length;
+    assert.ok(
+      orphanCount <= maxOrphans,
+      `[${slug}] Expected <= ${maxOrphans} orphan source files, got ${JSON.stringify(actualOrphans)}`
+    );
+    for (const layerNum of spec.required_covered_layers ?? [1, 2, 3]) {
+      const layer = (pyr.layers_audit ?? []).find((l) => l.layer_number === layerNum);
+      assert.equal(
+        layer?.status,
+        'COVERED',
+        `[${slug}] Expected Layer ${layerNum} COVERED, got '${layer?.status}' (${JSON.stringify(layer)})`
+      );
+    }
+
+    const cert = await callToolExpectOk(client, 'certify_11x_gate', {
+      project_path: subDir,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      strict: false,
+    });
+    assert.equal(
+      cert.gate_passed,
+      true,
+      `[${slug}] Expected certify_11x_gate gate_passed=true, blockers=${JSON.stringify(cert.blockers)}`
+    );
+    passedSlugs.push(slug);
+  }
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `compliantStacks=${passedSlugs.length}/${repoDirs.length} (${passedSlugs.join(',')}), hiCrit=0, L1-3=COVERED, certify=PASSED, zeroFootprint=OK`,
+  };
+}
+
 async function runScenarioCheck(client, toolSet, scenarioName, sandboxDir, withGraphs) {
   const scenarioDir = path.join(sandboxDir, scenarioName);
   const expectedPath = path.join(LAB_ROOT, 'scenarios', scenarioName, 'expected-findings.json');
@@ -1172,6 +1474,12 @@ async function runScenarioCheck(client, toolSet, scenarioName, sandboxDir, withG
   }
   if (expected.kind === 'ci-docker-boundaries-sarif') {
     return verifyCiDockerBoundariesSarifScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'polyglot-security-and-parity') {
+    return verifyPolyglotSecurityAndParityScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'compliant-polyglot-reference') {
+    return verifyCompliantPolyglotReferenceScenario(client, toolSet, scenarioDir, expected, repoDirs);
   }
 
   assertGitZeroFootprint(repoDirs);

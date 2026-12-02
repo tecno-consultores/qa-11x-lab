@@ -1,0 +1,6 @@
+{
+  "name": "acme/laravel-symfony-parity",
+  "require": {
+    "php": ">=8.3"
+  }
+}

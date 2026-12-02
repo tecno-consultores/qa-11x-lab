@@ -1,0 +1,124 @@
+{
+  "scenario": "10-ecosystem-dotnet-java-flutter",
+  "kind": "ecosystem",
+  "description": "Fulfillment & Warehouse polyrepo: .NET ASP.NET Core/EF Core + Java Spring Boot/JPA + Flutter/Dart (Dio + GoRouter) with seeded 404/405 calls, orphan endpoints, appsettings secret redaction, conditional OpenAPI 3.1 YAML generation, and cross-repo SHARED_TABLE correlation on shipments.",
+  "subprojects": {
+    "api-dotnet": {
+      "expected_stacks": ["dotnet"],
+      "expected_role": "api"
+    },
+    "api-java": {
+      "expected_stacks": ["java"],
+      "expected_role": "api"
+    },
+    "mobile-flutter": {
+      "expected_stacks": ["flutter"],
+      "expected_role": "mobile"
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 3,
+    "zero_footprint_required": true,
+    "expected_schema_version": "2.1.0",
+    "exempt_non_orphan_paths": ["/health"],
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "mobile-flutter",
+        "method": "GET",
+        "normalized_path": "/api/v1/customs/manifests"
+      },
+      {
+        "reason": "METHOD_NOT_ALLOWED_405",
+        "consumer_slug": "mobile-flutter",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/shipments"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-dotnet",
+        "method": "GET",
+        "normalized_path": "/api/v1/legacy/shipments-csv"
+      },
+      {
+        "provider_slug": "api-java",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/warehouses/legacy-sync"
+      }
+    ],
+    "channel_asymmetry": [],
+    "env_config_drift": [
+      {
+        "kind": "UNUSED_ENV_EXAMPLE_KEY",
+        "project_slug": "api-dotnet",
+        "key": "Fulfillment:ServicePort"
+      }
+    ],
+    "redacted_env_keys": [
+      {
+        "project_slug": "api-dotnet",
+        "key": "ConnectionStrings:DefaultConnection"
+      }
+    ],
+    "expected_enums": [
+      {
+        "project_slug": "api-dotnet",
+        "name": "ShipmentStatus",
+        "values_includes": ["Pending", "InTransit", "Delivered"]
+      },
+      {
+        "project_slug": "api-java",
+        "name": "WarehouseStatus",
+        "values_includes": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+      }
+    ],
+    "expected_models": [
+      {
+        "project_slug": "api-dotnet",
+        "name": "Shipment",
+        "min_fields": 3
+      },
+      {
+        "project_slug": "api-java",
+        "name": "ShipmentRecord",
+        "min_fields": 3
+      }
+    ],
+    "expected_ui_views": [
+      {
+        "project_slug": "mobile-flutter",
+        "name": "ShipmentsScreen",
+        "kind": "screen",
+        "file": "lib/screens/shipments_screen.dart"
+      },
+      {
+        "project_slug": "mobile-flutter",
+        "name": "/shipments",
+        "kind": "route",
+        "file": "lib/router/app_router.dart"
+      }
+    ],
+    "expected_openapi_contracts": [
+      {
+        "project_slug": "api-dotnet",
+        "status": "GENERATED",
+        "api_docs_status": "none"
+      },
+      {
+        "project_slug": "api-java",
+        "status": "GENERATED",
+        "api_docs_status": "none"
+      }
+    ],
+    "expected_shared_integrations": [
+      {
+        "kind": "SHARED_TABLE",
+        "resource_name": "shipments",
+        "projects_includes": ["api-dotnet", "api-java"]
+      }
+    ],
+    "expected_improvement_ids": ["IMP-01", "IMP-03", "IMP-05"],
+    "min_functional_flows": 5
+  }
+}

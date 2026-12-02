@@ -1,0 +1,7 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "audit_controller", "label": "AuditController", "source_file": "src/Controller/AuditController.php" }
+  ],
+  "links": []
+}

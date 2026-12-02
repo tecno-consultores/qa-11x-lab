@@ -3,6 +3,7 @@
 // Mutating, governance, and architecture MCP verification suite for disposable sandboxes.
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,8 +35,9 @@ function gitDiffForFile(repoDir, relFile) {
 
 async function checkFetchBundle(ctx) {
   assertToolRegistered(ctx.toolSet, 'fetch_blueprint_bundle');
+  const stacks = ['python', 'node-backend', 'dotnet', 'java', 'go', 'flutter', 'rust'];
   let totalFilesSum = 0;
-  for (const stack of ['python', 'node-backend']) {
+  for (const stack of stacks) {
     const res = await ctx.callToolExpectOk(ctx.client, 'fetch_blueprint_bundle', {
       stack,
       include_common_and_agents: true,
@@ -60,7 +62,7 @@ async function checkFetchBundle(ctx) {
     }
     totalFilesSum += res.total_files;
   }
-  return `stacks=2, files=${totalFilesSum}, sha256=OK`;
+  return `stacks=${stacks.length}, files=${totalFilesSum}, sha256=OK`;
 }
 
 async function checkBootstrapMerge(ctx) {
@@ -113,7 +115,39 @@ async function checkBootstrapMerge(ctx) {
   }
   assert.equal(gitDiffForFile(apiNodeDir, 'src/server.ts'), '', 'api-node src/server.ts must stay untouched');
 
-  return `pyChanges=${pyRes.applied_changes.length}, nodeChanges=${nodeRes.applied_changes.length}`;
+  let polyNote = '';
+  const goDir = path.join(ctx.sandboxDir, '11-ecosystem-go-rust-modern-web', 'api-go');
+  const rustDir = path.join(ctx.sandboxDir, '11-ecosystem-go-rust-modern-web', 'api-rust');
+  if (fs.existsSync(goDir) && fs.existsSync(rustDir)) {
+    const goRes = await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
+      project_path: goDir,
+      stack: 'go',
+      dry_run: false,
+      create_backup: true,
+    });
+    assert.ok((goRes.applied_changes ?? []).length > 0, 'api-go applied_changes must be non-empty');
+    assert.ok(
+      readUtf8(path.join(goDir, 'go.mod')).includes('module acme.local/telemetry'),
+      'api-go go.mod must stay intact'
+    );
+    assert.equal(gitDiffForFile(goDir, 'cmd/server/main.go'), '', 'api-go source must stay untouched');
+
+    const rustRes = await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
+      project_path: rustDir,
+      stack: 'rust',
+      dry_run: false,
+      create_backup: true,
+    });
+    assert.ok((rustRes.applied_changes ?? []).length > 0, 'api-rust applied_changes must be non-empty');
+    assert.ok(
+      readUtf8(path.join(rustDir, 'Cargo.toml')).includes('name = "billing-rs"'),
+      'api-rust Cargo.toml must stay intact'
+    );
+    assert.equal(gitDiffForFile(rustDir, 'src/main.rs'), '', 'api-rust source must stay untouched');
+    polyNote = `, goChanges=${goRes.applied_changes.length}, rustChanges=${rustRes.applied_changes.length}`;
+  }
+
+  return `pyChanges=${pyRes.applied_changes.length}, nodeChanges=${nodeRes.applied_changes.length}${polyNote}`;
 }
 
 async function checkInitAgentsAndCalm(ctx) {
@@ -490,10 +524,18 @@ async function checkBlastRadiusAndClean(ctx) {
 
   const pytestCacheFile = path.join(pyDir, '.pytest_cache', 'dummy');
   const mypyCacheFile = path.join(pyDir, '.mypy_cache', 'dummy');
+  const angularCacheFile = path.join(pyDir, '.angular', 'cache.bin');
+  const goCacheFile = path.join(pyDir, '.gocache', 'build.bin');
+  const targetClassFile = path.join(pyDir, 'target', 'classes', 'Dummy.class');
+  const jacocoReportFile = path.join(pyDir, 'target', 'site', 'jacoco', 'jacoco.xml');
   const junitFile = path.join(pyDir, 'junit.xml');
   const protectedState = path.join(pyDir, '.agents', '.cache', 'certify_state.json');
   writeUtf8(pytestCacheFile, 'cache\n');
   writeUtf8(mypyCacheFile, 'cache\n');
+  writeUtf8(angularCacheFile, 'cache\n');
+  writeUtf8(goCacheFile, 'cache\n');
+  writeUtf8(targetClassFile, 'bytecode\n');
+  writeUtf8(jacocoReportFile, '<report name="jacoco"/>\n');
   writeUtf8(junitFile, '<testsuite/>\n');
   writeUtf8(protectedState, '{"consecutive_failures":0}\n');
 
@@ -503,31 +545,147 @@ async function checkBlastRadiusAndClean(ctx) {
     deep_prune: false,
   });
   assert.equal((cleanDry.removed_targets ?? []).length, 0, 'clean dry_run must remove 0 targets');
-  for (const tok of ['.pytest_cache', '.mypy_cache', 'junit.xml']) {
+  for (const tok of ['.pytest_cache', '.mypy_cache', '.angular', '.gocache']) {
     assert.ok(
       (cleanDry.found_targets ?? []).some((t) => t.includes(tok)),
-      `clean dry_run missing '${tok}' in found_targets`
+      `clean dry_run missing L1 cache '${tok}' in found_targets`
     );
   }
+  assert.ok(
+    (cleanDry.preserved_reports ?? []).some((r) => r.includes('junit.xml')),
+    `clean dry_run must preserve L2 report 'junit.xml' in preserved_reports: ${JSON.stringify(cleanDry.preserved_reports)}`
+  );
   assert.ok(fs.existsSync(junitFile), 'clean dry_run must not delete junit.xml');
+  assert.ok(fs.existsSync(jacocoReportFile), 'clean dry_run must not delete target/site/jacoco');
 
-  const cleanApply = await ctx.callToolExpectOk(ctx.client, 'clean_workspace_11x', {
+  const cleanL1 = await ctx.callToolExpectOk(ctx.client, 'clean_workspace_11x', {
     project_path: pyDir,
     dry_run: false,
     deep_prune: false,
   });
-  for (const tok of ['.pytest_cache', '.mypy_cache', 'junit.xml']) {
+  for (const tok of ['.pytest_cache', '.mypy_cache', '.angular', '.gocache']) {
     assert.ok(
-      (cleanApply.removed_targets ?? []).some((t) => t.includes(tok)),
-      `clean apply missing '${tok}' in removed_targets`
+      (cleanL1.removed_targets ?? []).some((t) => t.includes(tok)),
+      `clean L1 apply missing '${tok}' in removed_targets`
     );
   }
   assert.equal(fs.existsSync(path.join(pyDir, '.pytest_cache')), false, '.pytest_cache must be removed');
   assert.equal(fs.existsSync(path.join(pyDir, '.mypy_cache')), false, '.mypy_cache must be removed');
-  assert.equal(fs.existsSync(junitFile), false, 'junit.xml must be removed');
+  assert.equal(fs.existsSync(path.join(pyDir, '.angular')), false, '.angular must be removed');
+  assert.equal(fs.existsSync(path.join(pyDir, '.gocache')), false, '.gocache must be removed');
+  assert.equal(fs.existsSync(targetClassFile), false, 'target/classes must be removed by L1 cleanup');
+  assert.ok(fs.existsSync(jacocoReportFile), 'L2 report target/site/jacoco must be preserved by default');
+  assert.ok(fs.existsSync(junitFile), 'L2 report junit.xml must be preserved by default');
   assert.ok(fs.existsSync(protectedState), 'protected certify_state.json must be preserved');
 
-  return `blastDeps=${blast.dependent_files.length}, cleaned=${cleanApply.removed_targets.length}`;
+  const cleanL2 = await ctx.callToolExpectOk(ctx.client, 'clean_workspace_11x', {
+    project_path: pyDir,
+    dry_run: false,
+    include_reports: true,
+    deep_prune: false,
+  });
+  assert.ok(
+    (cleanL2.removed_targets ?? []).some((t) => t.includes('junit.xml')),
+    'clean with include_reports=true must remove junit.xml'
+  );
+  assert.equal(fs.existsSync(junitFile), false, 'junit.xml must be removed when include_reports=true');
+  assert.ok(fs.existsSync(protectedState), 'protected certify_state.json must still be preserved');
+
+  return `blastDeps=${blast.dependent_files.length}, cleanedL1=${cleanL1.removed_targets.length}, cleanedL2=${cleanL2.removed_targets.length}`;
+}
+
+async function checkRedGreenTddGate(ctx) {
+  assertToolRegistered(ctx.toolSet, 'certify_11x_gate');
+  const goDir = path.join(ctx.sandboxDir, '13-compliant-polyglot-stacks', 'go-service');
+  assert.ok(fs.existsSync(goDir), `Missing compliant Go sandbox dir: ${goDir}`);
+
+  const srcFile = path.join(goDir, 'internal', 'calc', 'calc.go');
+  const origContent = readUtf8(srcFile);
+  const evidencePath = path.join(goDir, '.agents', '.qa-evidence.json');
+
+  try {
+    // 1. Dirty code without RED->GREEN evidence must fail opt-in cryptographic TDD gate
+    writeUtf8(srcFile, `${origContent}\n// dirty change before RED->GREEN\n`);
+    const redMissing = await ctx.callToolExpectOk(ctx.client, 'certify_11x_gate', {
+      project_path: goDir,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      require_red_green_evidence: true,
+      strict: false,
+    });
+    assert.equal(redMissing.gate_passed, false, 'certify with require_red_green_evidence must fail without stamps');
+    assert.equal(
+      redMissing.check_statuses?.red_green_evidence_verified,
+      'FAILED',
+      `Expected red_green_evidence_verified=FAILED, got ${redMissing.check_statuses?.red_green_evidence_verified}`
+    );
+
+    // 2. Write valid HEAD-bound RED stamp (different fingerprint) + current GREEN stamp (later timestamp)
+    const headSha = execFileSync(
+      'git',
+      ['-c', 'safe.directory=*', '-C', goDir, 'rev-parse', '--verify', 'HEAD'],
+      { encoding: 'utf8' }
+    ).trim();
+    const curBytes = fs.readFileSync(srcFile);
+    const fileDigest = crypto.createHash('sha256').update(curBytes).digest('hex');
+    const curFingerprint = crypto
+      .createHash('sha256')
+      .update(`HEAD:${headSha}\ninternal/calc/calc.go:${fileDigest}\n`)
+      .digest('hex');
+    const redFingerprint = crypto
+      .createHash('sha256')
+      .update(`HEAD:${headSha}\ninternal/calc/calc.go:${'0'.repeat(64)}\n`)
+      .digest('hex');
+
+    writeUtf8(
+      evidencePath,
+      JSON.stringify(
+        {
+          version: 1,
+          red_verified: {
+            unit: {
+              head_sha: headSha,
+              fingerprint: redFingerprint,
+              failed_count: 1,
+              recorded_at: '2026-12-02T10:00:00.000Z',
+            },
+          },
+          stages: {
+            unit: {
+              fingerprint: curFingerprint,
+              recorded_at: '2026-12-02T10:05:00.000Z',
+            },
+          },
+        },
+        null,
+        2
+      )
+    );
+
+    const redGreenOk = await ctx.callToolExpectOk(ctx.client, 'certify_11x_gate', {
+      project_path: goDir,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      require_red_green_evidence: true,
+      strict: false,
+    });
+    assert.equal(
+      redGreenOk.check_statuses?.red_green_evidence_verified,
+      'PASSED',
+      `Expected red_green_evidence_verified=PASSED, got ${redGreenOk.check_statuses?.red_green_evidence_verified}; blockers=${JSON.stringify(
+        redGreenOk.blockers
+      )}`
+    );
+    assert.equal(
+      redGreenOk.gate_passed,
+      true,
+      `Expected gate_passed=true with valid RED->GREEN evidence, blockers=${JSON.stringify(redGreenOk.blockers)}`
+    );
+    return 'missingRed=FAILED, validRedGreenTransition=PASSED';
+  } finally {
+    writeUtf8(srcFile, origContent);
+    fs.rmSync(evidencePath, { force: true });
+  }
 }
 
 async function checkCertifyGate(ctx) {
@@ -712,6 +870,7 @@ export async function runMutationChecks(ctx) {
     ['mut:flight-recorder', checkFlightRecorder],
     ['mut:evolution-and-release-gate', checkEvolutionAndReleaseGate],
     ['mut:blast-radius-and-clean', checkBlastRadiusAndClean],
+    ['mut:red-green-tdd-gate', checkRedGreenTddGate],
   ];
 
   const rows = [];

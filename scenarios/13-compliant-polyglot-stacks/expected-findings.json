@@ -1,0 +1,39 @@
+{
+  "scenario": "13-compliant-polyglot-stacks",
+  "kind": "compliant-polyglot-reference",
+  "description": "Gold-Standard positive benchmark across all 5 new polyglot stacks (.NET 11, Java 25, Go 1.27, Flutter 3.50, Rust stable): verifies zero false-positive security findings (including Rust SAFETY comment, inline #[cfg(test)], and locked Dockerfiles), ORM parity (EF Core, JPA Flyway, Diesel SQL), test pyramid coverage, and certify_11x_gate PASSED.",
+  "subprojects": {
+    "dotnet-service": {
+      "expected_stacks": ["dotnet"],
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": ["Services/Pricing.cs"],
+      "required_covered_layers": [1, 2, 3]
+    },
+    "java-service": {
+      "expected_stacks": ["java"],
+      "max_orphan_source_files": 1,
+      "forbidden_orphan_source_files": ["src/main/java/com/acme/LedgerService.java"],
+      "required_covered_layers": [1, 2],
+      "note": "Upstream v3.15.0 inventory.ts isSourceCandidate() does not exclude src/test/**/*Test.java yet; production LedgerService.java must never be flagged orphan."
+    },
+    "go-service": {
+      "expected_stacks": ["go"],
+      "max_orphan_source_files": 1,
+      "forbidden_orphan_source_files": ["internal/calc/calc.go"],
+      "required_covered_layers": [1, 2],
+      "note": "Upstream v3.15.0 inventory.ts isSourceCandidate() does not exclude internal/**/*_test.go yet; production calc.go must never be flagged orphan."
+    },
+    "flutter-app": {
+      "expected_stacks": ["flutter"],
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": ["lib/calc.dart"],
+      "required_covered_layers": [1, 2, 3]
+    },
+    "rust-service": {
+      "expected_stacks": ["rust"],
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": ["src/calc.rs", "src/schema.rs"],
+      "required_covered_layers": [1, 2, 3]
+    }
+  }
+}

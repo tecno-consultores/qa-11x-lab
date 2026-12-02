@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "pricing_cs", "label": "Pricing", "source_file": "Services/Pricing.cs" },
+    { "id": "pricing_tests_cs", "label": "PricingTests", "source_file": "tests/PricingTests.cs" }
+  ],
+  "links": [
+    { "source": "pricing_tests_cs", "target": "pricing_cs", "relation": "calls" }
+  ]
+}

@@ -119,7 +119,7 @@ spawn_single_scenario() {
   rm -rf "${dst_dir}/.git"
 
   case "${scenario_name}" in
-    01-*|02-*|03-*)
+    01-*|02-*|03-*|10-*|11-*|*-ecosystem-*)
       # Multi-project polyrepo ecosystem: .git strictly inside each sibling child project
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue
@@ -132,7 +132,7 @@ spawn_single_scenario() {
       done
       mkdir -p "${dst_dir}/analisis"
       ;;
-    04-*|06-*)
+    04-*|06-*|12-*|13-*)
       # Umbrella folder without .git; each child subproject gets its own .git repo
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue
@@ -140,7 +140,7 @@ spawn_single_scenario() {
       done
       ;;
     *)
-      # Single-project scenario (e.g. 05-ai-evals-rag)
+      # Single-project scenario (e.g. 05-ai-evals-rag, 07, 08, 09)
       init_git_repo "${dst_dir}"
       ;;
   esac
