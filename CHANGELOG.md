@@ -20,6 +20,7 @@ Todos los cambios notables de **qa-11x-lab** se documentan en este archivo (form
 - Suite opcional (opt-in) de benchmark agéntico A/B en `benchmarks/agentic/` (`isolation.mjs`, `tasks.mjs`, `evaluator.mjs`, `compare.mjs`, `run.mjs`) derivada de escenarios `06`, `08` y `09`, con `--selftest` obligatorio offline (`./harness/run-lab.sh benchmark-selftest`), mini-mutación sobre tests generados y comparador estadístico con prueba de signos.
 
 ### Cambiado
+- Endurecidas las expectativas empíricas tras los fixes de `@sinfallas/mcp-qa-11x`: `scenarios/13-compliant-polyglot-stacks/expected-findings.json` exige ahora `max_orphan_source_files: 0` y `required_covered_layers: [1, 2, 3]` también en `java-service` y `go-service`, y `scenarios/12-polyglot-security-parity-and-debt/modern-web-ssr-vibe/src/app/banner.component.ts` usa el receptor idiomático de Angular `this.sanitizer.bypassSecurityTrustHtml(rawHtml)` para cubrir la regresión `SEC-06`.
 - Cobertura empírica del harness ampliada de `7/20` a `20/20` tools MCP, `13/13` resources (`?lang=es|en`) y `--toolset=core|auto|full`.
 - Enriquecimiento v2.0 de los ecosistemas `01`, `02` y `03` (`PAYLOAD_SCHEMA_DRIFT`, `SPEC_VS_CODE_DRIFT`, `UNHANDLED_PAGINATION_OR_ERROR_CONTRACT`, relaciones ORM, enums, realtime y `.skeletons/`).
 

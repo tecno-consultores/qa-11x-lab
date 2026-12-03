@@ -11,9 +11,9 @@ export class BannerComponent {
     }
   `;
 
-  constructor(private readonly domTrust: { bypassSecurityTrustHtml: (v: string) => unknown }) {}
+  constructor(private readonly sanitizer: { bypassSecurityTrustHtml: (v: string) => unknown }) {}
 
   renderUntrusted(rawHtml: string): unknown {
-    return this.domTrust.bypassSecurityTrustHtml(rawHtml);
+    return this.sanitizer.bypassSecurityTrustHtml(rawHtml);
   }
 }

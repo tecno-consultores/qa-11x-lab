@@ -11,17 +11,15 @@
     },
     "java-service": {
       "expected_stacks": ["java"],
-      "max_orphan_source_files": 1,
+      "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": ["src/main/java/com/acme/LedgerService.java"],
-      "required_covered_layers": [1, 2],
-      "note": "Upstream v3.15.0 inventory.ts isSourceCandidate() does not exclude src/test/**/*Test.java yet; production LedgerService.java must never be flagged orphan."
+      "required_covered_layers": [1, 2, 3]
     },
     "go-service": {
       "expected_stacks": ["go"],
-      "max_orphan_source_files": 1,
+      "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": ["internal/calc/calc.go"],
-      "required_covered_layers": [1, 2],
-      "note": "Upstream v3.15.0 inventory.ts isSourceCandidate() does not exclude internal/**/*_test.go yet; production calc.go must never be flagged orphan."
+      "required_covered_layers": [1, 2, 3]
     },
     "flutter-app": {
       "expected_stacks": ["flutter"],
