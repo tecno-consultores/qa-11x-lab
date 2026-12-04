@@ -1,0 +1,9 @@
+{
+  "rawTrace": {
+    "query": "What is the uptime SLA policy?",
+    "response": "Uptime SLA is 99.9% per [doc_sla].",
+    "source_nodes": [
+      { "node": { "id_": "doc_sla", "text": "Uptime SLA is 99.9%." } }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+[project]
+name = "flask-ai-sast-and-traces"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "flask>=3.1.0",
+  "langgraph>=0.3.0",
+  "langchain-core>=0.3.0",
+  "llama-index>=0.12.0",
+  "crewai>=0.100.0",
+  "autogen-agentchat>=0.4.0",
+]
+
+[tool.mypy]
+strict = true

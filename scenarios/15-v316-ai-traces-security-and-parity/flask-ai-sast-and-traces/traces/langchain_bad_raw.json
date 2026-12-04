@@ -1,0 +1,15 @@
+{
+  "rawTrace": {
+    "messages": [
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          { "id": "f1", "name": "edit_file", "args": { "path": "x.py" } }
+        ]
+      },
+      { "role": "tool", "tool_call_id": "f1", "content": "edited without ast" }
+    ]
+  },
+  "enforceAstBeforeEdit": true
+}

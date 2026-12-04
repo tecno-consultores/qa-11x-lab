@@ -1,0 +1,27 @@
+[project]
+name = "flask-ai-service"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "flask>=3.1.0",
+  "langgraph>=0.3.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-cov>=6.0.0",
+  "ruff>=0.8.0",
+  "mypy>=1.13.0",
+  "bandit>=1.8.0",
+  "radon>=6.0.1",
+]
+
+[tool.mypy]
+strict = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 5
+
+[tool.coverage.report]
+fail_under = 95

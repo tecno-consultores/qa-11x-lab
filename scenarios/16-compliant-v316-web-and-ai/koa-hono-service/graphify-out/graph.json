@@ -1,0 +1,8 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "koa_routes", "label": "koaRouter", "source_file": "node-backend/src/koa_routes.ts" },
+    { "id": "hono_routes", "label": "honoApp", "source_file": "node-backend/src/hono_routes.ts" }
+  ],
+  "links": []
+}

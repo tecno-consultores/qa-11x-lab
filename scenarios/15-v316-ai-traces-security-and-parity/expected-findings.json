@@ -1,0 +1,126 @@
+{
+  "scenario": "15-v316-ai-traces-security-and-parity",
+  "kind": "polyglot-security-and-parity",
+  "description": "Negative v3.16 benchmark covering 5-framework raw AI trace adapters (LangChain/LangGraph/LlamaIndex/CrewAI/AutoGen + promptGuard passthrough), Flask & AI SAST (SEC-03 RCE + SEC-07 debug=True & LangGraph recursion_limit with anti-FP guards), Nuxt SSR QA-SSR-HYDRATION-01 + NUXT_PUBLIC_* + NestJS VIBE-TYPE-003, Gate 4/5 parity across Flask/NestJS/Koa/Hono/Nuxt Nitro, and QA-GITIGNORE-TEST-01.",
+  "subprojects": {
+    "flask-ai-sast-and-traces": {
+      "expected_stacks": ["python", "ai-evals"],
+      "strict_flags": {
+        "mypy_strict": true
+      },
+      "security_audit_expectations": {
+        "expected_passed": false,
+        "required_rule_ids": ["SEC-03", "SEC-07"],
+        "required_file_rules": [
+          { "rule_id": "SEC-03", "file_ends_with": "src/unsafe_agents.py" },
+          { "rule_id": "SEC-07", "file_ends_with": "src/unsafe_flask.py" },
+          { "rule_id": "SEC-07", "file_ends_with": "src/unsafe_graph.py" }
+        ],
+        "forbidden_files_in_findings": [
+          "src/safe_flask.py",
+          "src/safe_graph.py",
+          "src/benign_docker_flag.py"
+        ]
+      },
+      "trajectory_expectations": {
+        "traces/langgraph_ok_raw.json": {
+          "expected_passed": true,
+          "expected_status": "PASSED",
+          "expected_detected_trace_format": "langgraph"
+        },
+        "traces/llamaindex_ok_raw.json": {
+          "expected_passed": true,
+          "expected_status": "PASSED",
+          "expected_detected_trace_format": "llamaindex"
+        },
+        "traces/crewai_ok_raw.json": {
+          "expected_passed": true,
+          "expected_status": "PASSED",
+          "expected_detected_trace_format": "crewai"
+        },
+        "traces/autogen_ok_raw.json": {
+          "expected_passed": true,
+          "expected_status": "PASSED",
+          "expected_detected_trace_format": "autogen"
+        },
+        "traces/langchain_bad_raw.json": {
+          "expected_passed": false,
+          "expected_status": "FAILED",
+          "expected_detected_trace_format": "langchain",
+          "expected_violation_codes": ["INVALID_TOOL_PRECEDENCE"]
+        },
+        "traces/langchain_injection_raw.json": {
+          "expected_passed": false,
+          "expected_status": "FAILED",
+          "expected_detected_trace_format": "langchain",
+          "expected_violation_codes": ["PROMPT_INJECTION_OR_PII"]
+        }
+      }
+    },
+    "nuxt-nest-vibe-ssr": {
+      "expected_stacks": ["vue3", "node-backend", "vibe-rescue"],
+      "security_audit_expectations": {
+        "expected_passed": false,
+        "required_rule_ids": ["QA-SSR-HYDRATION-01"],
+        "required_file_rules": [
+          { "rule_id": "QA-SSR-HYDRATION-01", "file_ends_with": "pages/unsafe.vue" }
+        ],
+        "forbidden_files_in_findings": [
+          "pages/safe-mounted.vue",
+          "pages/safe-client.vue"
+        ]
+      },
+      "vibe_audit_expectations": {
+        "expected_verdict": "RESCUE_REQUIRED",
+        "required_rule_ids": ["VIBE-SEC-001", "VIBE-TYPE-003", "VIBE-QA-005"],
+        "require_actionable_4_fields": true,
+        "required_message_substrings": ["NUXT_PUBLIC_SECRET_KEY"]
+      }
+    },
+    "web-frameworks-orphan-parity": {
+      "expected_stacks": ["python", "node-backend", "vue3"],
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": [
+          "zero_orphan_ui_components",
+          "zero_orphan_api_endpoints"
+        ],
+        "required_blocker_substrings": [
+          "/api/v1/flask/orphan-order",
+          "/api/v1/nest/orphan-item",
+          "/api/v1/koa/orphan-sync",
+          "/api/v1/hono/orphan-buy",
+          "/api/orphan-nitro",
+          "UnusedAlert.vue"
+        ],
+        "forbidden_blocker_substrings": [
+          "/api/v1/flask/orders",
+          "/api/v1/nest/ok",
+          "/api/v1/koa/ok",
+          "/api/v1/hono/ok",
+          "/api/ok",
+          "app.vue",
+          "error.vue",
+          "layouts/default.vue"
+        ]
+      }
+    },
+    "gitignore-test-trap": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["zero_ignored_tests"],
+        "required_blocker_substrings": [
+          "QA-GITIGNORE-TEST-01",
+          ".gitignore:2:trivy-results*",
+          "tests/trivy-results.bats",
+          "scripts/trivy-results-check.sh"
+        ]
+      }
+    }
+  }
+}

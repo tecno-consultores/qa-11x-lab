@@ -1,0 +1,9 @@
+{
+  "name": "api-hono",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "hono": "^4.7.0",
+    "@hono/zod-openapi": "^0.18.0"
+  }
+}

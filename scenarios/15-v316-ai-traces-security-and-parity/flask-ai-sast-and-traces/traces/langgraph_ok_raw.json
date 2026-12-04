@@ -1,0 +1,27 @@
+{
+  "rawTrace": {
+    "thread_id": "th-lab-15",
+    "messages": [
+      { "role": "human", "content": "Inspect blast radius before editing app.py" },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          { "id": "c1", "name": "inspect_ast_blast_radius", "args": { "target_symbol": "app.py" } }
+        ]
+      },
+      { "role": "tool", "tool_call_id": "c1", "content": "impact low", "status": "passed" },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          { "id": "c2", "name": "edit_file", "args": { "path": "app.py" } }
+        ]
+      },
+      { "role": "tool", "tool_call_id": "c2", "content": "edited cleanly", "status": "passed" },
+      { "role": "ai", "content": "Updated app.py per [doc_42] keeping threshold 95." }
+    ],
+    "retrieval_context": ["[doc_42] Coverage threshold is 95 percent."]
+  },
+  "enforceAstBeforeEdit": true
+}

@@ -1,0 +1,135 @@
+{
+  "scenario": "14-ecosystem-flask-node-nuxt-ai",
+  "kind": "ecosystem",
+  "description": "Zero-New-Image v3.16 polyrepo: Flask+AI (LangGraph/CrewAI) + NestJS + Koa (koa2-swagger-ui) + Hono (OpenAPIHono) + Nuxt 3-4 / Nitro with seeded 404/405 consumer calls, orphan endpoints across all 4 API providers, conditional OpenAPI 3.1 generation vs runtime_swagger skip, AI SDK detection, and Nitro full-stack routes.",
+  "subprojects": {
+    "api-flask-ai": {
+      "expected_stacks": ["python", "ai-evals"],
+      "expected_role": "api",
+      "strict_flags": {
+        "mypy_strict": true
+      }
+    },
+    "api-nestjs": {
+      "expected_stacks": ["node-backend"],
+      "expected_role": "api",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "api-koa": {
+      "expected_stacks": ["node-backend"],
+      "expected_role": "api",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "api-hono": {
+      "expected_stacks": ["node-backend"],
+      "expected_role": "api",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    },
+    "web-nuxt-nitro": {
+      "expected_stacks": ["vue3"],
+      "expected_ecosystem_stacks": ["vue3", "node-backend"],
+      "expected_role": "mixed",
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      }
+    }
+  },
+  "ecosystem_expectations": {
+    "expected_projects_count": 5,
+    "zero_footprint_required": true,
+    "expected_schema_version": "2.1.0",
+    "exempt_non_orphan_paths": ["/health"],
+    "broken_consumer_calls": [
+      {
+        "reason": "ENDPOINT_NOT_FOUND_404",
+        "consumer_slug": "web-nuxt-nitro",
+        "method": "GET",
+        "normalized_path": "/api/v1/hono/nonexistent-manifest"
+      },
+      {
+        "reason": "METHOD_NOT_ALLOWED_405",
+        "consumer_slug": "web-nuxt-nitro",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/tags"
+      }
+    ],
+    "orphan_provider_endpoints": [
+      {
+        "provider_slug": "api-flask-ai",
+        "method": "GET",
+        "normalized_path": "/api/v1/legacy/flask-export"
+      },
+      {
+        "provider_slug": "api-nestjs",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/billing/legacy-void"
+      },
+      {
+        "provider_slug": "api-koa",
+        "method": "DELETE",
+        "normalized_path": "/api/v1/koa-legacy/purge"
+      },
+      {
+        "provider_slug": "api-hono",
+        "method": "GET",
+        "normalized_path": "/api/v1/hono/legacy-dispatch"
+      }
+    ],
+    "channel_asymmetry": [],
+    "env_config_drift": [],
+    "expected_external_integrations": [
+      {
+        "project_slug": "api-flask-ai",
+        "provider_name": "LangGraph",
+        "kind": "sdk_client"
+      },
+      {
+        "project_slug": "api-flask-ai",
+        "provider_name": "CrewAI",
+        "kind": "sdk_client"
+      }
+    ],
+    "expected_ui_views": [
+      {
+        "project_slug": "web-nuxt-nitro",
+        "name": "dashboard",
+        "kind": "page",
+        "file": "pages/dashboard.vue"
+      }
+    ],
+    "expected_openapi_contracts": [
+      {
+        "project_slug": "api-flask-ai",
+        "status": "GENERATED",
+        "api_docs_status": "none"
+      },
+      {
+        "project_slug": "api-nestjs",
+        "status": "GENERATED",
+        "api_docs_status": "none"
+      },
+      {
+        "project_slug": "api-koa",
+        "status": "SKIPPED",
+        "api_docs_status": "runtime_swagger"
+      },
+      {
+        "project_slug": "api-hono",
+        "status": "SKIPPED",
+        "api_docs_status": "runtime_swagger"
+      }
+    ],
+    "expected_improvement_ids": ["IMP-01", "IMP-05"],
+    "min_functional_flows": 10
+  }
+}

@@ -324,6 +324,112 @@ function checkPolyglotAuditAndCertify() {
   return `polyglotTrap=${trapRules.size}rules, rustClean=PASS, goCert=PASS, djangoOrm=BLOCKED`;
 }
 
+function checkV316WebAiAndGitignore() {
+  const flaskAiTrapDir = path.join(
+    sandboxDir,
+    '15-v316-ai-traces-security-and-parity',
+    'flask-ai-sast-and-traces'
+  );
+  const nuxtVibeDir = path.join(
+    sandboxDir,
+    '15-v316-ai-traces-security-and-parity',
+    'nuxt-nest-vibe-ssr'
+  );
+  const gitignoreTrapDir = path.join(
+    sandboxDir,
+    '15-v316-ai-traces-security-and-parity',
+    'gitignore-test-trap'
+  );
+  const flaskCleanDir = path.join(sandboxDir, '16-compliant-v316-web-and-ai', 'flask-ai-service');
+  const nuxtCleanDir = path.join(sandboxDir, '16-compliant-v316-web-and-ai', 'nuxt-nitro-app');
+
+  const qsFlask = runCli([
+    'quickstart',
+    '--dir',
+    flaskAiTrapDir,
+    '--tier',
+    'standard',
+    '--ci',
+    'none',
+    '--dry-run',
+    '--json',
+  ]);
+  assert.equal(qsFlask.status, 0, `quickstart(15/flask-ai) exited ${qsFlask.status}: ${qsFlask.stderr}`);
+  const qsFlaskJson = parseJsonStdout(qsFlask, 'quickstart(15/flask-ai)');
+  assert.ok(
+    (qsFlaskJson.detectedStacks ?? []).includes('python') &&
+      (qsFlaskJson.detectedStacks ?? []).includes('ai-evals'),
+    `quickstart(15/flask-ai) expected python+ai-evals, got ${JSON.stringify(qsFlaskJson.detectedStacks)}`
+  );
+  assertGitZeroFootprint(flaskAiTrapDir);
+
+  const qsNuxt = runCli([
+    'quickstart',
+    '--dir',
+    nuxtVibeDir,
+    '--tier',
+    'standard',
+    '--ci',
+    'none',
+    '--dry-run',
+    '--json',
+  ]);
+  assert.equal(qsNuxt.status, 0, `quickstart(15/nuxt-vibe) exited ${qsNuxt.status}: ${qsNuxt.stderr}`);
+  const qsNuxtJson = parseJsonStdout(qsNuxt, 'quickstart(15/nuxt-vibe)');
+  assert.ok(
+    (qsNuxtJson.detectedStacks ?? []).includes('vue3'),
+    `quickstart(15/nuxt-vibe) expected vue3, got ${JSON.stringify(qsNuxtJson.detectedStacks)}`
+  );
+  assert.equal(
+    qsNuxtJson.vibePrototypeDetected,
+    true,
+    'quickstart(15/nuxt-vibe) must detect vibePrototypeDetected=true'
+  );
+  assert.ok(
+    (qsNuxtJson.vibeMarkers ?? []).some((m) => String(m).includes('NUXT_PUBLIC_SECRET_KEY')),
+    `quickstart(15/nuxt-vibe) missing NUXT_PUBLIC_SECRET_KEY marker: ${JSON.stringify(qsNuxtJson.vibeMarkers)}`
+  );
+  assertGitZeroFootprint(nuxtVibeDir);
+
+  const secFlask = runCli(['audit', '--dir', flaskAiTrapDir, '--mode', 'security', '--json']);
+  const secFlaskJson = parseJsonStdout(secFlask, 'audit(15/flask-ai)');
+  assert.equal(secFlaskJson.security?.passed, false, '15/flask-ai must fail security audit');
+  const flaskRules = new Set((secFlaskJson.security?.findings ?? []).map((f) => f.rule_id));
+  for (const r of ['SEC-03', 'SEC-07']) {
+    assert.ok(flaskRules.has(r), `CLI audit(15/flask-ai) missing '${r}'`);
+  }
+
+  const giCert = runCli(['certify', '--dir', gitignoreTrapDir, '--offline', '--json']);
+  assert.notEqual(giCert.status, 0, '15/gitignore-test-trap must fail certify with non-zero exit');
+  const giCertJson = parseJsonStdout(giCert, 'certify(15/gitignore-test-trap)');
+  assert.equal(giCertJson.certify?.gate_passed, false, '15/gitignore-test-trap gate_passed must be false');
+  assert.equal(
+    giCertJson.certify?.check_statuses?.zero_ignored_tests,
+    'FAILED',
+    `Expected zero_ignored_tests=FAILED, got ${giCertJson.certify?.check_statuses?.zero_ignored_tests}`
+  );
+
+  const flaskCleanCert = runCli(['certify', '--dir', flaskCleanDir, '--offline', '--json']);
+  assert.equal(
+    flaskCleanCert.status,
+    0,
+    `certify(16/flask-ai-service) exited ${flaskCleanCert.status}: ${flaskCleanCert.stdout}`
+  );
+  const flaskCleanJson = parseJsonStdout(flaskCleanCert, 'certify(16/flask-ai-service)');
+  assert.equal(flaskCleanJson.certify?.gate_passed, true, '16/flask-ai-service must pass certify');
+
+  const nuxtCleanCert = runCli(['certify', '--dir', nuxtCleanDir, '--offline', '--json']);
+  assert.equal(
+    nuxtCleanCert.status,
+    0,
+    `certify(16/nuxt-nitro-app) exited ${nuxtCleanCert.status}: ${nuxtCleanCert.stdout}`
+  );
+  const nuxtCleanJson = parseJsonStdout(nuxtCleanCert, 'certify(16/nuxt-nitro-app)');
+  assert.equal(nuxtCleanJson.certify?.gate_passed, true, '16/nuxt-nitro-app must pass certify');
+
+  return 'qs(flask+ai,nuxtVibe)=OK, sec(SEC-03/07)=BLOCKED, gitignoreTrap=BLOCKED, clean(flask,nuxt)=PASS';
+}
+
 function printSummaryTable(rows) {
   const nameWidth = Math.max(10, ...rows.map((r) => r.scenario.length)) + 2;
   const statusWidth = 10;
@@ -351,6 +457,7 @@ function main() {
     ['cli:install-skill', checkInstallSkill],
     ['cli:uninstall-and-scorecard', checkUninstallScorecardAndLang],
     ['cli:polyglot-audit-and-certify', checkPolyglotAuditAndCertify],
+    ['cli:v316-web-ai-and-gitignore', checkV316WebAiAndGitignore],
   ];
 
   const rows = [];

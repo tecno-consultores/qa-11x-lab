@@ -1,0 +1,8 @@
+{
+  "rawTrace": {
+    "tasks_output": [
+      { "agent": "researcher", "description": "Inspect policy", "raw": "Verified policy [doc_1]." }
+    ],
+    "retrieval_context": ["[doc_1] Verified policy."]
+  }
+}

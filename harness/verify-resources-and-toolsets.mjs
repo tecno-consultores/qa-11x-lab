@@ -316,6 +316,59 @@ async function checkToolsets(ctx) {
     extraNote += ', auto(12/vibe)=OK';
   }
 
+  const v316EcoDir = path.join(ctx.sandboxDir, '14-ecosystem-flask-node-nuxt-ai');
+  if (fs.existsSync(v316EcoDir)) {
+    const v316EcoTools = await listToolsForServer(ctx, {
+      args: ['--toolset=auto'],
+      cwd: v316EcoDir,
+    });
+    assert.ok(
+      v316EcoTools.has('analyze_ecosystem_specs'),
+      '--toolset=auto on 14-ecosystem-flask-node-nuxt-ai must enable analyze_ecosystem_specs'
+    );
+    extraNote += ', auto(14)=OK';
+  }
+
+  // Note: upstream toolsetFilter.ts currently checks deepeval/promptfoo/promptfooconfig.yaml
+  // (not yet M38 tokens langchain/langgraph/llama-index/crewai/autogen alone); probe 16/flask-ai-service.
+  const v316AiDir = path.join(
+    ctx.sandboxDir,
+    '16-compliant-v316-web-and-ai',
+    'flask-ai-service'
+  );
+  if (fs.existsSync(v316AiDir)) {
+    const v316AiTools = await listToolsForServer(ctx, {
+      args: ['--toolset=auto'],
+      cwd: v316AiDir,
+    });
+    assert.ok(
+      v316AiTools.has('evaluate_agent_trajectory'),
+      '--toolset=auto on 16/flask-ai-service must enable evaluate_agent_trajectory'
+    );
+    assert.ok(
+      v316AiTools.has('run_llm_red_team'),
+      '--toolset=auto on 16/flask-ai-service must enable run_llm_red_team'
+    );
+    extraNote += ', auto(16/ai)=OK';
+  }
+
+  const v316VibeDir = path.join(
+    ctx.sandboxDir,
+    '15-v316-ai-traces-security-and-parity',
+    'nuxt-nest-vibe-ssr'
+  );
+  if (fs.existsSync(v316VibeDir)) {
+    const v316VibeTools = await listToolsForServer(ctx, {
+      args: ['--toolset=auto'],
+      cwd: v316VibeDir,
+    });
+    assert.ok(
+      v316VibeTools.has('audit_vibe_prototype'),
+      '--toolset=auto on 15/nuxt-nest-vibe-ssr must enable audit_vibe_prototype'
+    );
+    extraNote += ', auto(15/vibe)=OK';
+  }
+
   return `core=${coreTools.size}, full=${fullTools.size}, auto(01/05/06)=OK${entNote}${extraNote}`;
 }
 

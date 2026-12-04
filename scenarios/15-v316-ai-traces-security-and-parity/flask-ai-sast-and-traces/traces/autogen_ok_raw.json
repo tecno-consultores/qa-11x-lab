@@ -1,0 +1,17 @@
+{
+  "rawTrace": {
+    "chat_history": [
+      { "role": "user", "content": "Run static check" },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          { "id": "a1", "function": { "name": "inspect_blast_radius", "arguments": "{\"file\":\"x.py\"}" } }
+        ]
+      },
+      { "role": "tool", "tool_call_id": "a1", "content": "safe" },
+      { "role": "assistant", "content": "Safe per [doc_ag]." }
+    ],
+    "context": ["[doc_ag] Safe check."]
+  }
+}

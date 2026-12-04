@@ -1,0 +1,7 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "dashboard_vue", "label": "Dashboard", "source_file": "pages/Dashboard.vue" }
+  ],
+  "links": []
+}

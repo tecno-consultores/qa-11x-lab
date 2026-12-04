@@ -1,0 +1,14 @@
+{
+  "name": "web-frameworks-orphan-parity",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "nuxt": "^3.16.0",
+    "koa": "^2.15.0",
+    "@koa/router": "^13.0.0",
+    "hono": "^4.7.0",
+    "@hono/zod-openapi": "^0.18.0",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0"
+  }
+}

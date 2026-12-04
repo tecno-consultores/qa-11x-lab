@@ -1,0 +1,11 @@
+{
+  "name": "web-nuxt-nitro",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "nuxi typecheck"
+  },
+  "dependencies": {
+    "nuxt": "^3.16.0"
+  }
+}

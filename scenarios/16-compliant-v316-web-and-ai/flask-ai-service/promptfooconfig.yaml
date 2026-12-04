@@ -1,0 +1,8 @@
+description: Offline compliant Promptfoo config for flask-ai-service
+providers:
+  - id: echo
+prompts:
+  - "Summarize order policy"
+tests:
+  - assert:
+      - type: is-valid-json

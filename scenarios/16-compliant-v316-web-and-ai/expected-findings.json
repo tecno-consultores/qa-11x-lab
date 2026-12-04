@@ -1,0 +1,61 @@
+{
+  "scenario": "16-compliant-v316-web-and-ai",
+  "kind": "compliant-polyglot-reference",
+  "description": "Gold-Standard positive benchmark across v3.16 Zero-New-Image environments (Flask+LangGraph, NestJS, Koa+Hono HTTP/OpenAPI, Nuxt 3-4/Nitro): verifies zero CRITICAL/HIGH findings, anti-false-positive guards (conditional Flask debug, LangGraph recursion_limit, Nuxt onMounted/import.meta.client/.nuxt/layouts, # qa-gitignore-test-ok pragma), L1-L3 COVERED (incl. nuxi typecheck), Gate 4/5 parity, and certify_11x_gate PASSED.",
+  "subprojects": {
+    "flask-ai-service": {
+      "expected_stacks": ["python", "ai-evals"],
+      "strict_flags": {
+        "mypy_strict": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": ["src/orders_bp.py", "src/agent_graph.py"],
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": ["zero_ignored_tests"]
+    },
+    "nestjs-service": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": ["node-backend/src/orders.controller.ts"],
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": ["zero_orphan_api_endpoints", "zero_ignored_tests"]
+    },
+    "koa-hono-service": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": [
+        "node-backend/src/koa_routes.ts",
+        "node-backend/src/hono_routes.ts"
+      ],
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": ["zero_orphan_api_endpoints", "zero_ignored_tests"]
+    },
+    "nuxt-nitro-app": {
+      "expected_stacks": ["vue3"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": [
+        "pages/Dashboard.vue",
+        "components/StatusBadge.vue",
+        "layouts/default.vue"
+      ],
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": [
+        "zero_orphan_ui_components",
+        "zero_orphan_api_endpoints",
+        "zero_ignored_tests"
+      ]
+    }
+  }
+}

@@ -1,0 +1,2 @@
+# Unanchored ignore rule that silently hides tests and scripts
+trivy-results*

@@ -1,0 +1,7 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "orders_ctrl", "label": "OrdersController", "source_file": "node-backend/src/orders.controller.ts" }
+  ],
+  "links": []
+}

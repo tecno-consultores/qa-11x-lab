@@ -1,0 +1,10 @@
+{
+  "name": "nuxt-nest-vibe-ssr",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "nuxt": "^3.16.0",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0"
+  }
+}

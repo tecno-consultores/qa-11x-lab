@@ -1335,6 +1335,56 @@ async function verifyPolyglotSubprojectCertify(client, subDir, slug, certExp) {
       `[${slug}] Expected certify blockers to include '${sub}', got ${JSON.stringify(cert.blockers)}`
     );
   }
+  for (const forbidden of certExp.forbidden_blocker_substrings ?? []) {
+    const hit = (cert.blockers ?? []).find((b) => String(b).includes(forbidden));
+    assert.equal(
+      hit,
+      undefined,
+      `[${slug}] Unexpected false-positive certify blocker containing '${forbidden}': ${JSON.stringify(hit)}`
+    );
+  }
+}
+
+async function verifyPolyglotSubprojectTrajectories(client, subDir, slug, trajExps) {
+  let count = 0;
+  for (const [relTrace, traceExp] of Object.entries(trajExps)) {
+    const tracePayload = readJsonFile(path.join(subDir, relTrace));
+    const { isError, payload } = await callToolRaw(client, 'evaluate_agent_trajectory', {
+      ...tracePayload,
+      workspaceRoot: subDir,
+    });
+    assert.notEqual(
+      payload?.blocked,
+      true,
+      `[${slug}] evaluate_agent_trajectory(${relTrace}) was unexpectedly blocked by promptGuard: ${JSON.stringify(payload)}`
+    );
+    assert.equal(
+      payload.passed,
+      traceExp.expected_passed,
+      `[${slug}] evaluate_agent_trajectory(${relTrace}).passed expected ${traceExp.expected_passed}, got ${payload.passed} (isError=${isError}, payload=${JSON.stringify(payload)})`
+    );
+    assert.equal(
+      payload.status,
+      traceExp.expected_status,
+      `[${slug}] evaluate_agent_trajectory(${relTrace}).status expected ${traceExp.expected_status}, got ${payload.status}`
+    );
+    if (traceExp.expected_detected_trace_format) {
+      assert.equal(
+        payload.detectedTraceFormat,
+        traceExp.expected_detected_trace_format,
+        `[${slug}] evaluate_agent_trajectory(${relTrace}).detectedTraceFormat expected '${traceExp.expected_detected_trace_format}', got '${payload.detectedTraceFormat}'`
+      );
+    }
+    const actualCodes = new Set((payload.violations ?? []).map((v) => v.code));
+    for (const reqCode of traceExp.expected_violation_codes ?? []) {
+      assert.ok(
+        actualCodes.has(reqCode),
+        `[${slug}] evaluate_agent_trajectory(${relTrace}) missing violation '${reqCode}'. Actual: [${[...actualCodes].join(', ')}]`
+      );
+    }
+    count += 1;
+  }
+  return count;
 }
 
 async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenarioDir, expected, repoDirs) {
@@ -1344,6 +1394,7 @@ async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenario
   let secChecks = 0;
   let vibeChecks = 0;
   let certifyChecks = 0;
+  let traceChecks = 0;
   for (const [slug, spec] of Object.entries(expected.subprojects ?? {})) {
     const subDir = path.join(scenarioDir, slug);
     if (spec.security_audit_expectations) {
@@ -1359,12 +1410,24 @@ async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenario
       await verifyPolyglotSubprojectCertify(client, subDir, slug, spec.certify_expectations);
       certifyChecks += 1;
     }
+    if (spec.trajectory_expectations) {
+      assert.ok(
+        toolSet.has('evaluate_agent_trajectory'),
+        'evaluate_agent_trajectory must be registered'
+      );
+      traceChecks += await verifyPolyglotSubprojectTrajectories(
+        client,
+        subDir,
+        slug,
+        spec.trajectory_expectations
+      );
+    }
   }
 
   assertGitZeroFootprint(repoDirs);
   return {
     status: 'PASS',
-    detail: `subprojects=${repoDirs.length}, sec=${secChecks}, vibe4Field=${vibeChecks}, certifyParity=${certifyChecks}, zeroFootprint=OK`,
+    detail: `subprojects=${repoDirs.length}, sec=${secChecks}, traces=${traceChecks}, vibe4Field=${vibeChecks}, certifyParity=${certifyChecks}, zeroFootprint=OK`,
   };
 }
 
@@ -1434,6 +1497,13 @@ async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenari
       true,
       `[${slug}] Expected certify_11x_gate gate_passed=true, blockers=${JSON.stringify(cert.blockers)}`
     );
+    for (const reqChk of spec.required_passed_checks ?? []) {
+      assert.equal(
+        cert.check_statuses?.[reqChk],
+        'PASSED',
+        `[${slug}] Expected certify check '${reqChk}'=PASSED, got '${cert.check_statuses?.[reqChk]}'`
+      );
+    }
     passedSlugs.push(slug);
   }
 

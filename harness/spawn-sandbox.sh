@@ -89,6 +89,9 @@ validate_scenario_name() {
 
 init_git_repo() {
   local repo_dir="$1"
+  if [ -f "${repo_dir}/.gitignore.fixture" ]; then
+    mv -f "${repo_dir}/.gitignore.fixture" "${repo_dir}/.gitignore"
+  fi
   rm -rf "${repo_dir}/.git"
   git -C "${repo_dir}" init -q -b main 2>/dev/null || git -C "${repo_dir}" init -q
   git -C "${repo_dir}" config user.email "lab@qa11x.local"
@@ -119,7 +122,7 @@ spawn_single_scenario() {
   rm -rf "${dst_dir}/.git"
 
   case "${scenario_name}" in
-    01-*|02-*|03-*|10-*|11-*|*-ecosystem-*)
+    01-*|02-*|03-*|10-*|11-*|14-*|*-ecosystem-*)
       # Multi-project polyrepo ecosystem: .git strictly inside each sibling child project
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue
@@ -132,7 +135,7 @@ spawn_single_scenario() {
       done
       mkdir -p "${dst_dir}/analisis"
       ;;
-    04-*|06-*|12-*|13-*)
+    04-*|06-*|12-*|13-*|15-*|16-*)
       # Umbrella folder without .git; each child subproject gets its own .git repo
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue
