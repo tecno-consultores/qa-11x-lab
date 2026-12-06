@@ -238,6 +238,18 @@ const IMAGE_SPECS = [
       'echo "rustc=$(rustc --version | awk \'{print $2}\') clippy=OK llvmCov=OK mutants=OK deny=OK"',
     ].join(' && '),
   },
+  {
+    name: 'img:playwright',
+    repo: 'mcr.microsoft.com/playwright',
+    fallbacks: ['mcr.microsoft.com/playwright:v1.65.2-noble'],
+    shell: 'bash',
+    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
+    probe: [
+      'node -v >/dev/null',
+      'test -d /ms-playwright',
+      'echo "node=$(node -v) browsersDir=/ms-playwright"',
+    ].join(' && '),
+  },
 ];
 
 function collectPinnedImageRefs(rootDir) {
@@ -245,8 +257,7 @@ function collectPinnedImageRefs(rootDir) {
   if (!fs.existsSync(rootDir)) return found;
   const ignore = new Set(['.git', 'node_modules', 'dist', '.venv']);
   const stack = [rootDir];
-  const re = /\b(sinfallas\/[a-z0-9._-]+(?::[a-z0-9._-]+)?@sha256:[0-9a-f]{64})/gi;
-
+  const re = /\b((?:sinfallas|mcr\.microsoft\.com)\/[a-z0-9._-]+(?::[a-z0-9._-]+)?@sha256:[0-9a-f]{64})/gi;
   while (stack.length > 0) {
     const cur = stack.pop();
     for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
@@ -254,7 +265,7 @@ function collectPinnedImageRefs(rootDir) {
       const full = path.join(cur, entry.name);
       if (entry.isDirectory()) {
         stack.push(full);
-      } else if (/\.(ya?ml|sh|example|ts|md)$/i.test(entry.name)) {
+      } else if (entry.name === 'Makefile' || /\.(ya?ml|sh|example|ts|md)$/i.test(entry.name)) {
         const txt = fs.readFileSync(full, 'utf8');
         for (const m of txt.matchAll(re)) {
           found.add(m[1]);

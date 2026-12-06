@@ -113,6 +113,13 @@ async function checkBootstrapMerge(ctx) {
   for (const dep of ['"express"', '"zod"', '"@sentry/node"']) {
     assert.ok(pkg.includes(dep), `api-node package.json must preserve ${dep}`);
   }
+  const vitestCfgPath = path.join(apiNodeDir, 'vitest.config.ts');
+  if (fs.existsSync(vitestCfgPath)) {
+    assert.ok(
+      readUtf8(vitestCfgPath).includes('include:'),
+      'bootstrapped node-backend vitest.config.ts must define explicit Vitest 4 coverage.include'
+    );
+  }
   assert.equal(gitDiffForFile(apiNodeDir, 'src/server.ts'), '', 'api-node src/server.ts must stay untouched');
 
   let polyNote = '';

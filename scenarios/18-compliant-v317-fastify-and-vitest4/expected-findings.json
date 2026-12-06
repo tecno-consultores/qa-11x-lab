@@ -1,0 +1,46 @@
+{
+  "scenario": "18-compliant-v317-fastify-and-vitest4",
+  "kind": "compliant-polyglot-reference",
+  "description": "Gold-Standard positive benchmark for v3.17: Fastify with @fastify/helmet + @fastify/swagger + cross-file register/autoPrefix/.route + .inject anti-FP + Vitest 4 explicit coverage.include + ESLint 10, and Vue 3 with Vitest 4 explicit coverage.include + Playwright 1.65.2 pinned to multi-arch digest (zero false positives across security, L1-L3 pyramid, Gate 4/5 parity, and certify_11x_gate PASSED).",
+  "subprojects": {
+    "fastify-vitest4-service": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": [
+        "node-backend/src/billing_plugin.ts",
+        "node-backend/src/server.ts"
+      ],
+      "required_covered_layers": [1, 2, 3],
+      "required_layer_evidence_substrings": {
+        "3": ["Vitest 4+ coverage.include explícito verificado"]
+      },
+      "required_passed_checks": [
+        "zero_orphan_api_endpoints",
+        "zero_ignored_tests"
+      ]
+    },
+    "vue3-vitest4-playwright165": {
+      "expected_stacks": ["vue3"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": [
+        "src/components/StatusCard.vue"
+      ],
+      "required_covered_layers": [1, 2, 3],
+      "required_layer_evidence_substrings": {
+        "3": ["Vitest 4+ coverage.include explícito verificado"]
+      },
+      "required_passed_checks": [
+        "zero_orphan_ui_components",
+        "zero_ignored_tests"
+      ]
+    }
+  }
+}

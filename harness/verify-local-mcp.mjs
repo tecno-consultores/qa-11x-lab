@@ -1387,6 +1387,32 @@ async function verifyPolyglotSubprojectTrajectories(client, subDir, slug, trajEx
   return count;
 }
 
+async function verifyPolyglotSubprojectPyramid(client, subDir, slug, pyrExp) {
+  const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
+    project_path: subDir,
+  });
+  for (const [layerKey, expectedStatus] of Object.entries(pyrExp.expected_layer_statuses ?? {})) {
+    const layerNum = Number(layerKey);
+    const layer = (pyr.layers_audit ?? []).find((l) => l.layer_number === layerNum);
+    assert.equal(
+      layer?.status,
+      expectedStatus,
+      `[${slug}] Expected Layer ${layerNum} status '${expectedStatus}', got '${layer?.status}' (${JSON.stringify(layer)})`
+    );
+  }
+  for (const [layerKey, tokens] of Object.entries(pyrExp.required_layer_missing_substrings ?? {})) {
+    const layerNum = Number(layerKey);
+    const layer = (pyr.layers_audit ?? []).find((l) => l.layer_number === layerNum);
+    const missingText = (layer?.missing_requirements ?? []).join('\n');
+    for (const token of tokens) {
+      assert.ok(
+        missingText.includes(token),
+        `[${slug}] Layer ${layerNum} missing_requirements must mention '${token}'. Actual: ${JSON.stringify(layer?.missing_requirements)}`
+      );
+    }
+  }
+}
+
 async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenarioDir, expected, repoDirs) {
   assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp must be registered');
   assert.ok(toolSet.has('certify_11x_gate'), 'certify_11x_gate must be registered');
@@ -1395,6 +1421,7 @@ async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenario
   let vibeChecks = 0;
   let certifyChecks = 0;
   let traceChecks = 0;
+  let pyrChecks = 0;
   for (const [slug, spec] of Object.entries(expected.subprojects ?? {})) {
     const subDir = path.join(scenarioDir, slug);
     if (spec.security_audit_expectations) {
@@ -1409,6 +1436,11 @@ async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenario
     if (spec.certify_expectations) {
       await verifyPolyglotSubprojectCertify(client, subDir, slug, spec.certify_expectations);
       certifyChecks += 1;
+    }
+    if (spec.pyramid_expectations) {
+      assert.ok(toolSet.has('audit_test_pyramid_gaps'), 'audit_test_pyramid_gaps must be registered');
+      await verifyPolyglotSubprojectPyramid(client, subDir, slug, spec.pyramid_expectations);
+      pyrChecks += 1;
     }
     if (spec.trajectory_expectations) {
       assert.ok(
@@ -1427,7 +1459,7 @@ async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenario
   assertGitZeroFootprint(repoDirs);
   return {
     status: 'PASS',
-    detail: `subprojects=${repoDirs.length}, sec=${secChecks}, traces=${traceChecks}, vibe4Field=${vibeChecks}, certifyParity=${certifyChecks}, zeroFootprint=OK`,
+    detail: `subprojects=${repoDirs.length}, sec=${secChecks}, traces=${traceChecks}, pyr=${pyrChecks}, vibe4Field=${vibeChecks}, certifyParity=${certifyChecks}, zeroFootprint=OK`,
   };
 }
 
@@ -1484,6 +1516,17 @@ async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenari
         'COVERED',
         `[${slug}] Expected Layer ${layerNum} COVERED, got '${layer?.status}' (${JSON.stringify(layer)})`
       );
+    }
+    for (const [layerKey, tokens] of Object.entries(spec.required_layer_evidence_substrings ?? {})) {
+      const layerNum = Number(layerKey);
+      const layer = (pyr.layers_audit ?? []).find((l) => l.layer_number === layerNum);
+      const evidenceText = (layer?.detected_evidence ?? []).join('\n');
+      for (const token of tokens) {
+        assert.ok(
+          evidenceText.includes(token),
+          `[${slug}] Layer ${layerNum} detected_evidence must include '${token}'. Actual: ${JSON.stringify(layer?.detected_evidence)}`
+        );
+      }
     }
 
     const cert = await callToolExpectOk(client, 'certify_11x_gate', {

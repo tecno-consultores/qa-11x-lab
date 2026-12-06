@@ -1,0 +1,8 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "app", "label": "App", "source_file": "src/App.vue" },
+    { "id": "card", "label": "StatusCard", "source_file": "src/components/StatusCard.vue" }
+  ],
+  "links": []
+}

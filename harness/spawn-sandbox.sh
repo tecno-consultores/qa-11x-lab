@@ -135,7 +135,7 @@ spawn_single_scenario() {
       done
       mkdir -p "${dst_dir}/analisis"
       ;;
-    04-*|06-*|12-*|13-*|15-*|16-*)
+    04-*|06-*|12-*|13-*|15-*|16-*|17-*|18-*)
       # Umbrella folder without .git; each child subproject gets its own .git repo
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue

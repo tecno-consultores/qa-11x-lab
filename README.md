@@ -1,6 +1,6 @@
 # `qa-11x-lab` — Laboratorio Local Multi-Stack y Polyrepo para `@sinfallas/mcp-qa-11x`
 
-Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.16.0` — `15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `13/13` subcomandos CLI E2E, `13/13` imágenes base `sinfallas/*`, `39` reglas estáticas, compuerta `QA-GITIGNORE-TEST-01`, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1 y `qa-11x-vibe-rescue`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
+Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.17.2` — `15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `13/13` subcomandos CLI E2E, `13/13` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`, `39` reglas estáticas, auditoría Vitest 4 `coverage.include`, compuerta `QA-GITIGNORE-TEST-01`, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1 y `qa-11x-vibe-rescue`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
 
 ## Requisitos Previos
 
@@ -22,17 +22,17 @@ Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíri
 No se requiere `make` en el host: todos los targets delegan en `./harness/run-lab.sh`.
 
 ```bash
-# 1. Suite completa del laboratorio (33/33 MCP+Resources+PromptGuard+Mutations, 10/10 CLI E2E, grader reverse-specs)
+# 1. Suite completa del laboratorio (35/35 MCP+Resources+PromptGuard+Mutations, 11/11 CLI E2E, grader reverse-specs)
 ./harness/run-lab.sh all        # o: make verify-all
 
 # 2. Suites individuales
 ./harness/run-lab.sh sandbox    # Generar sandboxes desechables en /tmp/qa-11x-sandbox/
-./harness/run-lab.sh local      # 16/16 escenarios en solo-lectura con Huella Cero
-./harness/run-lab.sh scenario 16-compliant-v316-web-and-ai
+./harness/run-lab.sh local      # 18/18 escenarios en solo-lectura con Huella Cero
+./harness/run-lab.sh scenario 18-compliant-v317-fastify-and-vitest4
 ./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks, --toolset=core|auto|full y promptGuard
 ./harness/run-lab.sh mutations  # Escenarios solo-lectura + 12 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN)
-./harness/run-lab.sh cli        # Suite CLI E2E (10/10 checks -> 13/13 subcomandos incl. install-skill, uninstall, --share/--badge y v3.16)
-./harness/run-lab.sh images     # Verificación offline de contratos de las 13 imágenes Docker base (sinfallas/*)
+./harness/run-lab.sh cli        # Suite CLI E2E (11/11 checks -> 13/13 subcomandos incl. install-skill, uninstall, --share/--badge, v3.16 y v3.17)
+./harness/run-lab.sh images     # Verificación offline de contratos de las 13 imágenes sinfallas/* + Playwright v1.65.2-noble
 ./harness/run-lab.sh graphs     # Construcción real de grafos AST Graphify (:ro) y ciclos
 ./harness/run-lab.sh reverse-specs-selftest
 
@@ -43,7 +43,7 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 > Puedes personalizar `QA11X_UPSTREAM_DIR` y `SANDBOX_DIR` mediante variables de entorno:
 > `QA11X_UPSTREAM_DIR=/ruta/a/qa-testing-blueprints SANDBOX_DIR=/tmp/mi-sandbox ./harness/run-lab.sh all`
 
-## Escenarios y Ground Truth (`01`..`16`)
+## Escenarios y Ground Truth (`01`..`18`)
 
 | Escenario | Stacks / Alcance | Defectos / Señales Sembradas (`expected-findings.json`) |
 | --- | --- | --- |
@@ -63,6 +63,8 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 | `14-ecosystem-flask-node-nuxt-ai` | `python` (Flask), `ai-evals` (LangGraph/CrewAI), `node-backend` (NestJS/Koa/Hono HTTP/OpenAPI), `vue3` (Nuxt 3–4 / Nitro) | `404` Nuxt (`/api/v1/hono/nonexistent-manifest`), `405` Nuxt (`DELETE /api/v1/tags`), huérfanos en Flask, NestJS, Koa y Hono, detección `runtime_swagger` (`koa2-swagger-ui`, `@hono/zod-openapi`) vs generación condicional OpenAPI 3.1 (Flask/NestJS), integraciones SDK IA (`LangGraph`, `CrewAI`) y rutas Nitro (`server/api/**`, `server/routes/**`). |
 | `15-v316-ai-traces-security-and-parity` | `python` (Flask), `ai-evals` (5 frameworks IA), `node-backend` (NestJS/Koa/Hono), `vue3` (Nuxt 3–4 / Nitro), `vibe-rescue` | Adaptadores de trazas crudas `rawTrace` para los 5 frameworks de IA (`LangChain`, `LangGraph`, `LlamaIndex`, `CrewAI`, `AutoGen` + passthrough `promptGuard`), SAST `SEC-03` RCE agéntico y `SEC-07` (`Flask debug=True` + LangGraph sin `recursion_limit`, con guardias anti-FP), Nuxt `QA-SSR-HYDRATION-01` + `VIBE-SEC-001` (`NUXT_PUBLIC_*`) + NestJS `VIBE-TYPE-003`, huérfanos Gate 4/5 multi-framework y compuerta `QA-GITIGNORE-TEST-01` (`zero_ignored_tests`). |
 | `16-compliant-v316-web-and-ai` | `python` (Flask), `ai-evals` (LangGraph), `node-backend` (NestJS/Koa/Hono), `vue3` (Nuxt 3–4 / Nitro) | **Benchmark positivo `v3.16` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. `debug` condicional, `recursion_limit`, `onMounted`/`import.meta.client`, exclusión `.nuxt`, exenciones `app.vue`/`error.vue`/`layouts/*.vue` y pragma `# qa-gitignore-test-ok`), pirámide L1–L3 `COVERED` (incl. `nuxi typecheck`), Gate 4/5 y `certify_11x_gate` `PASSED`. |
+| `17-v317-fastify-vitest4-and-db-types` | `node-backend` (Fastify + Vitest 4), `vibe-rescue`, `vue3` (Playwright drift) | **Benchmark negativo `v3.17`:** rutas huérfanas Fastify multi-salto (`autoPrefix`, `register(..., { prefix })`, `.route({ method, url })` con guardia anti-FP `.inject()`), `SEC-08` (`@fastify/helmet` con `contentSecurityPolicy: false`), `VIBE-TYPE-003` en rutas mutantes Fastify, degradación L03 a `PARTIAL` en Vitest 4 sin `coverage.include` y con `coverage.all: true`, y drift `QA-PLAYWRIGHT-PIN-01` (`1.52.0` vs `v1.65.2-noble`). |
+| `18-compliant-v317-fastify-and-vitest4` | `node-backend` (Fastify + `@fastify/helmet`/`@fastify/swagger` + Vitest 4 + ESLint 10), `vue3` (Vitest 4 + Playwright `1.65.2`) | **Benchmark positivo `v3.17` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH, pirámide L1–L3 `COVERED` con evidencia explícita `Vitest 4+ coverage.include explícito verificado`, pin Playwright `1.65.2` alineado al digest multi-arquitectura, Gate 4/5 y `certify_11x_gate` `PASSED`. |
 
 ## Pruebas Interactivas en Antigravity y Grader de `reverse-specs`
 

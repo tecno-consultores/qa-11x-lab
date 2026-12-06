@@ -1,0 +1,54 @@
+{
+  "scenario": "17-v317-fastify-vitest4-and-db-types",
+  "kind": "polyglot-security-and-parity",
+  "description": "Negative v3.17 benchmark covering Fastify multi-hop register/autoPrefix/.route orphan parity (with .inject anti-FP), SEC-08 @fastify/helmet contentSecurityPolicy:false, VIBE-TYPE-003 Fastify mutating routes, Vitest 4+ missing coverage.include & obsolete coverage.all in audit_test_pyramid_gaps L03, and Playwright 1.52.0 vs v1.65.2 QA-PLAYWRIGHT-PIN-01 drift.",
+  "subprojects": {
+    "fastify-parity-and-vibe": {
+      "expected_stacks": ["node-backend", "vibe-rescue"],
+      "security_audit_expectations": {
+        "expected_passed": true,
+        "required_rule_ids": ["SEC-08"]
+      },
+      "vibe_audit_expectations": {
+        "expected_verdict": "RESCUE_REQUIRED",
+        "required_rule_ids": ["VIBE-TYPE-003"],
+        "require_actionable_4_fields": true
+      },
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["zero_orphan_api_endpoints"],
+        "required_blocker_substrings": [
+          "/api/v1/billing/orphan-refund",
+          "/api/v1/reports/orphan-export"
+        ],
+        "forbidden_blocker_substrings": [
+          "/api/v1/billing/invoices",
+          "/api/v1/billing/charges",
+          "/internal/inject-only"
+        ]
+      }
+    },
+    "vitest4-coverage-trap": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "pyramid_expectations": {
+        "expected_layer_statuses": {
+          "3": "PARTIAL"
+        },
+        "required_layer_missing_substrings": {
+          "3": ["coverage.include", "coverage.all"]
+        }
+      }
+    },
+    "playwright-pin-drift": {
+      "expected_stacks": ["vue3"],
+      "security_audit_expectations": {
+        "expected_passed": false,
+        "required_rule_ids": ["QA-PLAYWRIGHT-PIN-01"]
+      }
+    }
+  }
+}

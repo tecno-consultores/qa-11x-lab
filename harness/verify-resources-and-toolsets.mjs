@@ -329,8 +329,28 @@ async function checkToolsets(ctx) {
     extraNote += ', auto(14)=OK';
   }
 
-  // Note: upstream toolsetFilter.ts currently checks deepeval/promptfoo/promptfooconfig.yaml
-  // (not yet M38 tokens langchain/langgraph/llama-index/crewai/autogen alone); probe 16/flask-ai-service.
+  // v3.17.0 M1: verify --toolset=auto enables AI tools from pure LangGraph/CrewAI tokens in pyproject.toml
+  const v317PureAiDir = path.join(
+    ctx.sandboxDir,
+    '14-ecosystem-flask-node-nuxt-ai',
+    'api-flask-ai'
+  );
+  if (fs.existsSync(v317PureAiDir)) {
+    const pureAiTools = await listToolsForServer(ctx, {
+      args: ['--toolset=auto'],
+      cwd: v317PureAiDir,
+    });
+    assert.ok(
+      pureAiTools.has('evaluate_agent_trajectory'),
+      '--toolset=auto on 14/api-flask-ai (langgraph/crewai) must enable evaluate_agent_trajectory'
+    );
+    assert.ok(
+      pureAiTools.has('run_llm_red_team'),
+      '--toolset=auto on 14/api-flask-ai (langgraph/crewai) must enable run_llm_red_team'
+    );
+    extraNote += ', auto(14/ai-m1)=OK';
+  }
+
   const v316AiDir = path.join(
     ctx.sandboxDir,
     '16-compliant-v316-web-and-ai',

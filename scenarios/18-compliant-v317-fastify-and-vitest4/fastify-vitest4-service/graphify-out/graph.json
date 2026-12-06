@@ -1,0 +1,8 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "server", "label": "buildServer", "source_file": "node-backend/src/server.ts" },
+    { "id": "billing", "label": "billingPlugin", "source_file": "node-backend/src/billing_plugin.ts" }
+  ],
+  "links": []
+}

@@ -430,6 +430,84 @@ function checkV316WebAiAndGitignore() {
   return 'qs(flask+ai,nuxtVibe)=OK, sec(SEC-03/07)=BLOCKED, gitignoreTrap=BLOCKED, clean(flask,nuxt)=PASS';
 }
 
+function checkV317FastifyVitest4AndHelp() {
+  const upgradeHelpEn = runCli(['upgrade', '--help', '--lang', 'en']);
+  assert.equal(upgradeHelpEn.status, 0, `upgrade --help exited ${upgradeHelpEn.status}: ${upgradeHelpEn.stderr}`);
+  assert.ok(upgradeHelpEn.stdout.includes('Examples:'), 'upgrade --help --lang en must include Examples:');
+
+  const reconcileHelpEs = runCli(['reconcile-agents', '--help', '--lang', 'es']);
+  assert.equal(
+    reconcileHelpEs.status,
+    0,
+    `reconcile-agents --help exited ${reconcileHelpEs.status}: ${reconcileHelpEs.stderr}`
+  );
+  assert.ok(
+    reconcileHelpEs.stdout.includes('Ejemplos:'),
+    'reconcile-agents --help --lang es must include Ejemplos:'
+  );
+
+  const s17 = path.join(sandboxDir, '17-v317-fastify-vitest4-and-db-types');
+  const s18 = path.join(sandboxDir, '18-compliant-v317-fastify-and-vitest4');
+  const fastifyTrapDir = path.join(s17, 'fastify-parity-and-vibe');
+  const vitest4TrapDir = path.join(s17, 'vitest4-coverage-trap');
+  const pwDriftDir = path.join(s17, 'playwright-pin-drift');
+  const fastifyCleanDir = path.join(s18, 'fastify-vitest4-service');
+  const vueCleanDir = path.join(s18, 'vue3-vitest4-playwright165');
+
+  const pyrTrap = runCli(['audit', '--dir', vitest4TrapDir, '--mode', 'pyramid', '--json']);
+  const pyrTrapJson = parseJsonStdout(pyrTrap, 'audit(17/vitest4-coverage-trap)');
+  const l3 = (pyrTrapJson.pyramid?.layers_audit ?? []).find((l) => l.layer_number === 3);
+  assert.equal(l3?.status, 'PARTIAL', `17/vitest4-coverage-trap L3 expected PARTIAL, got ${l3?.status}`);
+  const l3Missing = (l3?.missing_requirements ?? []).join('\n');
+  assert.ok(
+    l3Missing.includes('coverage.include') && l3Missing.includes('coverage.all'),
+    `17/vitest4-coverage-trap L3 missing Vitest 4 hints: ${l3Missing}`
+  );
+
+  const pwSec = runCli(['audit', '--dir', pwDriftDir, '--mode', 'security', '--json']);
+  const pwSecJson = parseJsonStdout(pwSec, 'audit(17/playwright-pin-drift)');
+  assert.equal(pwSecJson.security?.passed, false, '17/playwright-pin-drift must fail security audit');
+  assert.ok(
+    (pwSecJson.security?.findings ?? []).some((f) => f.rule_id === 'QA-PLAYWRIGHT-PIN-01'),
+    '17/playwright-pin-drift must report QA-PLAYWRIGHT-PIN-01'
+  );
+
+  const fastifyCertFail = runCli(['certify', '--dir', fastifyTrapDir, '--offline', '--json']);
+  assert.notEqual(fastifyCertFail.status, 0, '17/fastify-parity-and-vibe must fail certify');
+  const fastifyCertFailJson = parseJsonStdout(fastifyCertFail, 'certify(17/fastify-parity-and-vibe)');
+  assert.equal(
+    fastifyCertFailJson.certify?.check_statuses?.zero_orphan_api_endpoints,
+    'FAILED',
+    '17/fastify-parity-and-vibe must fail zero_orphan_api_endpoints'
+  );
+
+  const fastifyCleanCert = runCli(['certify', '--dir', fastifyCleanDir, '--offline', '--json']);
+  assert.equal(
+    fastifyCleanCert.status,
+    0,
+    `certify(18/fastify-vitest4-service) exited ${fastifyCleanCert.status}: ${fastifyCleanCert.stdout}`
+  );
+  assert.equal(
+    parseJsonStdout(fastifyCleanCert, 'certify(18/fastify-vitest4-service)').certify?.gate_passed,
+    true,
+    '18/fastify-vitest4-service must pass certify'
+  );
+
+  const vueCleanCert = runCli(['certify', '--dir', vueCleanDir, '--offline', '--json']);
+  assert.equal(
+    vueCleanCert.status,
+    0,
+    `certify(18/vue3-vitest4-playwright165) exited ${vueCleanCert.status}: ${vueCleanCert.stdout}`
+  );
+  assert.equal(
+    parseJsonStdout(vueCleanCert, 'certify(18/vue3-vitest4-playwright165)').certify?.gate_passed,
+    true,
+    '18/vue3-vitest4-playwright165 must pass certify'
+  );
+
+  return 'helpExamples=EN+ES, vitest4L3=PARTIAL, pwDrift=BLOCKED, fastifyTrap=BLOCKED, clean(fastify,vue3)=PASS';
+}
+
 function printSummaryTable(rows) {
   const nameWidth = Math.max(10, ...rows.map((r) => r.scenario.length)) + 2;
   const statusWidth = 10;
@@ -458,6 +536,7 @@ function main() {
     ['cli:uninstall-and-scorecard', checkUninstallScorecardAndLang],
     ['cli:polyglot-audit-and-certify', checkPolyglotAuditAndCertify],
     ['cli:v316-web-ai-and-gitignore', checkV316WebAiAndGitignore],
+    ['cli:v317-fastify-vitest4-and-help', checkV317FastifyVitest4AndHelp],
   ];
 
   const rows = [];
