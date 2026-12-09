@@ -1,0 +1,7 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "app", "label": "formatHealth", "source_file": "src/app.ts" }
+  ],
+  "links": []
+}

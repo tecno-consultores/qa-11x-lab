@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 3,
+  "tier": "standard",
+  "tierConfirmedByUser": true,
+  "lang": "en",
+  "specsDir": "specs/custom",
+  "governanceDocs": {
+    "ROADMAP.md": "legacy_preserved"
+  },
+  "ruleZeroEphemeralDocker": true
+}

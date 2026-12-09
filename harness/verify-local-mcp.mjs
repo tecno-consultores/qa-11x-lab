@@ -1328,6 +1328,15 @@ async function verifyPolyglotSubprojectCertify(client, subDir, slug, certExp) {
       )})`
     );
   }
+  for (const chk of certExp.expected_passed_checks ?? []) {
+    assert.equal(
+      cert.check_statuses?.[chk],
+      'PASSED',
+      `[${slug}] Expected certify check '${chk}'=PASSED, got '${cert.check_statuses?.[chk]}' (blockers=${JSON.stringify(
+        cert.blockers
+      )})`
+    );
+  }
   for (const sub of certExp.required_blocker_substrings ?? []) {
     const hit = (cert.blockers ?? []).some((b) => String(b).includes(sub));
     assert.ok(
@@ -1341,6 +1350,21 @@ async function verifyPolyglotSubprojectCertify(client, subDir, slug, certExp) {
       hit,
       undefined,
       `[${slug}] Unexpected false-positive certify blocker containing '${forbidden}': ${JSON.stringify(hit)}`
+    );
+  }
+  for (const warnSub of certExp.required_warning_substrings ?? []) {
+    const hit = (cert.warnings ?? []).some((w) => String(w).includes(warnSub));
+    assert.ok(
+      hit,
+      `[${slug}] Expected certify warnings to include '${warnSub}', got ${JSON.stringify(cert.warnings)}`
+    );
+  }
+  for (const forbiddenWarn of certExp.forbidden_warning_substrings ?? []) {
+    const hit = (cert.warnings ?? []).find((w) => String(w).includes(forbiddenWarn));
+    assert.equal(
+      hit,
+      undefined,
+      `[${slug}] Unexpected false-positive certify warning containing '${forbiddenWarn}': ${JSON.stringify(hit)}`
     );
   }
 }
@@ -1387,6 +1411,47 @@ async function verifyPolyglotSubprojectTrajectories(client, subDir, slug, trajEx
   return count;
 }
 
+function assertSpecCoverageExpectations(slug, pyr, specCovExp) {
+  if (!specCovExp) return;
+  const cov = pyr.spec_coverage;
+  assert.ok(cov && typeof cov === 'object', `[${slug}] audit_test_pyramid_gaps missing spec_coverage`);
+  if (specCovExp.specs_dir !== undefined) {
+    assert.equal(
+      cov.specs_dir,
+      specCovExp.specs_dir,
+      `[${slug}] spec_coverage.specs_dir expected '${specCovExp.specs_dir}', got '${cov.specs_dir}'`
+    );
+  }
+  for (const key of [
+    'approved_specs_count',
+    'draft_specs_count',
+    'backfill_draft_count',
+    'total_unspecced_modules_count',
+  ]) {
+    if (specCovExp[key] !== undefined) {
+      assert.equal(
+        cov[key],
+        specCovExp[key],
+        `[${slug}] spec_coverage.${key} expected ${specCovExp[key]}, got ${cov[key]} (${JSON.stringify(cov)})`
+      );
+    }
+  }
+  const unspecced = new Set(cov.unspecced_modules ?? []);
+  for (const mod of specCovExp.required_unspecced_modules ?? []) {
+    assert.ok(
+      unspecced.has(mod),
+      `[${slug}] spec_coverage.unspecced_modules missing '${mod}'. Actual: ${JSON.stringify(cov.unspecced_modules)}`
+    );
+  }
+  for (const mod of specCovExp.forbidden_unspecced_modules ?? []) {
+    assert.equal(
+      unspecced.has(mod),
+      false,
+      `[${slug}] spec_coverage.unspecced_modules unexpectedly listed '${mod}': ${JSON.stringify(cov.unspecced_modules)}`
+    );
+  }
+}
+
 async function verifyPolyglotSubprojectPyramid(client, subDir, slug, pyrExp) {
   const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
     project_path: subDir,
@@ -1411,6 +1476,7 @@ async function verifyPolyglotSubprojectPyramid(client, subDir, slug, pyrExp) {
       );
     }
   }
+  assertSpecCoverageExpectations(slug, pyr, pyrExp.spec_coverage_expectations);
 }
 
 async function verifyPolyglotSecurityAndParityScenario(client, toolSet, scenarioDir, expected, repoDirs) {
@@ -1528,6 +1594,7 @@ async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenari
         );
       }
     }
+    assertSpecCoverageExpectations(slug, pyr, spec.spec_coverage_expectations);
 
     const cert = await callToolExpectOk(client, 'certify_11x_gate', {
       project_path: subDir,
@@ -1545,6 +1612,14 @@ async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenari
         cert.check_statuses?.[reqChk],
         'PASSED',
         `[${slug}] Expected certify check '${reqChk}'=PASSED, got '${cert.check_statuses?.[reqChk]}'`
+      );
+    }
+    for (const forbiddenWarn of spec.forbidden_warning_substrings ?? []) {
+      const hit = (cert.warnings ?? []).find((w) => String(w).includes(forbiddenWarn));
+      assert.equal(
+        hit,
+        undefined,
+        `[${slug}] Unexpected false-positive certify warning containing '${forbiddenWarn}': ${JSON.stringify(hit)}`
       );
     }
     passedSlugs.push(slug);

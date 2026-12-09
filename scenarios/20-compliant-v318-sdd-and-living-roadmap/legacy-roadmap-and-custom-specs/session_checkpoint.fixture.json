@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "status": "IN_PROGRESS",
+  "updated_at": "2026-12-09T12:00:00Z",
+  "git_available": true,
+  "branch": "main",
+  "base_sha": "0000000",
+  "task_id": "LAB-SDD-20B",
+  "completed_steps": ["Verify custom specsDir and legacy roadmap"],
+  "active_step": "Certify legacy_preserved exemption",
+  "planned_steps": [],
+  "allowed_globs": ["src/inventory/**"],
+  "forbidden_globs": [],
+  "intent_140chars": "Gold-standard custom specsDir with legacy_preserved ROADMAP exemption",
+  "last_script_run": null,
+  "spec_path": "specs/custom/inventory-stock.spec.md"
+}

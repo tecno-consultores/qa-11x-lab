@@ -92,6 +92,10 @@ init_git_repo() {
   if [ -f "${repo_dir}/.gitignore.fixture" ]; then
     mv -f "${repo_dir}/.gitignore.fixture" "${repo_dir}/.gitignore"
   fi
+  if [ -f "${repo_dir}/session_checkpoint.fixture.json" ]; then
+    mkdir -p "${repo_dir}/.agents/.cache"
+    mv -f "${repo_dir}/session_checkpoint.fixture.json" "${repo_dir}/.agents/.cache/session_checkpoint.json"
+  fi
   rm -rf "${repo_dir}/.git"
   git -C "${repo_dir}" init -q -b main 2>/dev/null || git -C "${repo_dir}" init -q
   git -C "${repo_dir}" config user.email "lab@qa11x.local"
@@ -135,7 +139,7 @@ spawn_single_scenario() {
       done
       mkdir -p "${dst_dir}/analisis"
       ;;
-    04-*|06-*|12-*|13-*|15-*|16-*|17-*|18-*)
+    04-*|06-*|12-*|13-*|15-*|16-*|17-*|18-*|19-*|20-*)
       # Umbrella folder without .git; each child subproject gets its own .git repo
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue

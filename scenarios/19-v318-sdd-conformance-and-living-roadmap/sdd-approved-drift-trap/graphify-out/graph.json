@@ -1,0 +1,7 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "discount", "label": "applyDiscount", "source_file": "src/orders/discount.ts" }
+  ],
+  "links": []
+}

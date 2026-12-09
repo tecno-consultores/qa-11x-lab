@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "status": "IN_PROGRESS",
+  "updated_at": "2026-12-09T12:00:00Z",
+  "git_available": true,
+  "branch": "main",
+  "base_sha": "0000000",
+  "task_id": "LAB-SDD-19B",
+  "completed_steps": [],
+  "active_step": "Audit APPROVED spec drift traps",
+  "planned_steps": ["Fix all 7 conformance blockers"],
+  "allowed_globs": ["src/orders/**"],
+  "forbidden_globs": [],
+  "intent_140chars": "Verify APPROVED spec anti-spoofing and drift blockers",
+  "last_script_run": null,
+  "spec_path": "docs/specs/features/order-discount.spec.md"
+}

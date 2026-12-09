@@ -43,6 +43,17 @@ const ALL_13_RESOURCE_CHECKS = [
         Array.isArray(parsed.agent_governance_files),
         'manifest missing agent_governance_files'
       );
+      const govPaths = new Set(parsed.agent_governance_files.map((entry) => entry.path));
+      for (const reqGov of [
+        '.agents/skills/qa-11x-spec-driven/SKILL.md',
+        '.agents/skills/qa-11x-spec-driven/references/spec-template-and-matrix.md',
+        '.agents/scripts/verify_spec_conformance.py',
+      ]) {
+        assert.ok(
+          govPaths.has(reqGov),
+          `manifest.agent_governance_files missing v3.18 artifact '${reqGov}'`
+        );
+      }
     },
   },
   {
@@ -89,8 +100,13 @@ const ALL_13_RESOURCE_CHECKS = [
   {
     name: 'roadmap-validator',
     uris: ['blueprint://core/roadmap-validator', 'blueprint://core/roadmap-validator?lang=es'],
-    validate: (text) =>
-      assert.ok(/python|def\s+/i.test(text), 'roadmap-validator must contain python code'),
+    validate: (text) => {
+      assert.ok(/python|def\s+/i.test(text), 'roadmap-validator must contain python code');
+      assert.ok(
+        text.includes('--graduate') && text.includes('roadmapPolicy'),
+        'roadmap-validator must expose v3.18 Living Roadmap (--graduate & roadmapPolicy)'
+      );
+    },
   },
   {
     name: 'ai-evals-redteam',

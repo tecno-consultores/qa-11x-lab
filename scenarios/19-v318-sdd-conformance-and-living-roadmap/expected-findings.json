@@ -1,0 +1,99 @@
+{
+  "scenario": "19-v318-sdd-conformance-and-living-roadmap",
+  "kind": "polyglot-security-and-parity",
+  "description": "Negative v3.18 benchmark covering SDD/EARS conformance traps (DRAFT BACKFILL_AS_BUILT blocking code certification, APPROVED spec drift across hallucinated file:line, missing literal REQ-NNN in test, [MUST] priority downgrade anti-spoofing, self-citation of .spec.md as test, unapproved DEVIATION, DELTA_PENDING, and RETIRED ID reuse), Living Roadmap (roadmapPolicy=living) blocking 100% milestones, and Cumulative Roadmap (roadmapPolicy=cumulative) emitting non-blocking [ROADMAP-GRADUATE-01] warnings + informational spec_coverage with zero pyramid score penalty.",
+  "subprojects": {
+    "sdd-draft-backfill-trap": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "pyramid_expectations": {
+        "expected_layer_statuses": {
+          "1": "COVERED",
+          "2": "COVERED",
+          "3": "COVERED"
+        },
+        "spec_coverage_expectations": {
+          "specs_dir": "docs/specs/features",
+          "approved_specs_count": 0,
+          "draft_specs_count": 1,
+          "backfill_draft_count": 1,
+          "required_unspecced_modules": ["src/billing"]
+        }
+      },
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["documentation_synced"],
+        "required_blocker_substrings": [
+          "Origin=BACKFILL_AS_BUILT",
+          "Status: APPROVED"
+        ]
+      }
+    },
+    "sdd-approved-drift-trap": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["documentation_synced"],
+        "required_blocker_substrings": [
+          "DELTA_PENDING",
+          "fuera de rango",
+          "no contiene token literal 'REQ-002'",
+          "requisito MUST 'REQ-003' incompleto",
+          "no puede ser la propia especificación",
+          "deriva sin aprobar en 'REQ-005'",
+          "ID retirado 'REQ-006'"
+        ]
+      }
+    },
+    "living-roadmap-ungraduated-trap": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["documentation_synced"],
+        "required_blocker_substrings": [
+          "[ROADMAP-GRADUATE-01]",
+          "Milestone/Hito 1"
+        ]
+      }
+    },
+    "cumulative-roadmap-warnings-trap": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "pyramid_expectations": {
+        "expected_layer_statuses": {
+          "1": "COVERED",
+          "2": "COVERED",
+          "3": "COVERED"
+        },
+        "spec_coverage_expectations": {
+          "specs_dir": "docs/specs/features",
+          "approved_specs_count": 0,
+          "draft_specs_count": 0,
+          "backfill_draft_count": 0,
+          "required_unspecced_modules": ["src/reports"]
+        }
+      },
+      "certify_expectations": {
+        "expected_gate_passed": true,
+        "expected_passed_checks": ["documentation_synced"],
+        "required_warning_substrings": [
+          "[ROADMAP-GRADUATE-01]"
+        ]
+      }
+    }
+  }
+}

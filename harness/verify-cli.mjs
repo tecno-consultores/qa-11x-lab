@@ -222,7 +222,15 @@ function checkInstallSkill() {
       hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'),
       'install-skill must install qa-11x-architect/SKILL.md inside HOME'
     );
-    return 'installSkillDry=OK, antigravity=INSTALLED';
+    assert.ok(
+      hasFileNamed(fakeHome, 'qa-11x-spec-driven/SKILL.md'),
+      'install-skill must install v3.18 skill #13 qa-11x-spec-driven/SKILL.md inside HOME'
+    );
+    assert.ok(
+      hasFileNamed(fakeHome, 'qa-11x-spec-driven/references/spec-template-and-matrix.md'),
+      'install-skill must install qa-11x-spec-driven/references/spec-template-and-matrix.md'
+    );
+    return 'installSkillDry=OK, antigravity=INSTALLED(13skills+spec-driven)';
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
@@ -256,6 +264,10 @@ function checkUninstallScorecardAndLang() {
     );
     assert.equal(instRes.status, 0, `install-skill --lang en failed: ${instRes.stderr}`);
     assert.ok(hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'), 'Expected SKILL.md installed before uninstall');
+    assert.ok(
+      hasFileNamed(fakeHome, 'qa-11x-spec-driven/SKILL.md'),
+      'Expected qa-11x-spec-driven/SKILL.md installed before uninstall'
+    );
 
     const unGlobal = runCli(
       ['uninstall', '--scope', 'global', '--json'],
@@ -268,6 +280,11 @@ function checkUninstallScorecardAndLang() {
       hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'),
       false,
       'uninstall global must remove qa-11x-architect/SKILL.md'
+    );
+    assert.equal(
+      hasFileNamed(fakeHome, 'qa-11x-spec-driven/SKILL.md'),
+      false,
+      'uninstall global must remove qa-11x-spec-driven/SKILL.md'
     );
 
     // Scorecard --share and --badge flags on audit + mutual exclusion check
@@ -508,6 +525,64 @@ function checkV317FastifyVitest4AndHelp() {
   return 'helpExamples=EN+ES, vitest4L3=PARTIAL, pwDrift=BLOCKED, fastifyTrap=BLOCKED, clean(fastify,vue3)=PASS';
 }
 
+function checkV318SddAndLivingRoadmap() {
+  const s19 = path.join(sandboxDir, '19-v318-sdd-conformance-and-living-roadmap');
+  const s20 = path.join(sandboxDir, '20-compliant-v318-sdd-and-living-roadmap');
+  const draftTrapDir = path.join(s19, 'sdd-draft-backfill-trap');
+  const driftTrapDir = path.join(s19, 'sdd-approved-drift-trap');
+  const livingTrapDir = path.join(s19, 'living-roadmap-ungraduated-trap');
+  const cumWarnDir = path.join(s19, 'cumulative-roadmap-warnings-trap');
+  const approvedCleanDir = path.join(s20, 'sdd-approved-service');
+  const legacyCleanDir = path.join(s20, 'legacy-roadmap-and-custom-specs');
+
+  const pyrDraft = runCli(['audit', '--dir', draftTrapDir, '--mode', 'pyramid', '--json']);
+  const pyrDraftJson = parseJsonStdout(pyrDraft, 'audit(19/sdd-draft-backfill-trap)');
+  const specCov = pyrDraftJson.pyramid?.spec_coverage;
+  assert.equal(specCov?.draft_specs_count, 1, `Expected draft_specs_count=1, got ${JSON.stringify(specCov)}`);
+  assert.equal(specCov?.backfill_draft_count, 1, `Expected backfill_draft_count=1, got ${JSON.stringify(specCov)}`);
+  assert.ok(
+    (specCov?.unspecced_modules ?? []).includes('src/billing'),
+    `Expected src/billing in unspecced_modules, got ${JSON.stringify(specCov)}`
+  );
+
+  const driftCert = runCli(['certify', '--dir', driftTrapDir, '--offline', '--json']);
+  assert.notEqual(driftCert.status, 0, '19/sdd-approved-drift-trap must fail certify');
+  const driftJson = parseJsonStdout(driftCert, 'certify(19/sdd-approved-drift-trap)');
+  assert.equal(driftJson.certify?.gate_passed, false, '19/sdd-approved-drift-trap gate_passed must be false');
+  assert.equal(driftJson.certify?.check_statuses?.documentation_synced, 'FAILED');
+
+  const livingCert = runCli(['certify', '--dir', livingTrapDir, '--offline', '--json']);
+  assert.notEqual(livingCert.status, 0, '19/living-roadmap-ungraduated-trap must fail certify');
+  const livingJson = parseJsonStdout(livingCert, 'certify(19/living-roadmap-ungraduated-trap)');
+  assert.ok(
+    (livingJson.certify?.blockers ?? []).some((b) => String(b).includes('[ROADMAP-GRADUATE-01]')),
+    `Expected [ROADMAP-GRADUATE-01] blocker, got ${JSON.stringify(livingJson.certify?.blockers)}`
+  );
+
+  const cumCert = runCli(['certify', '--dir', cumWarnDir, '--offline', '--json']);
+  assert.equal(cumCert.status, 0, `19/cumulative-roadmap-warnings-trap must exit 0: ${cumCert.stdout}`);
+  const cumJson = parseJsonStdout(cumCert, 'certify(19/cumulative-roadmap-warnings-trap)');
+  assert.equal(cumJson.certify?.gate_passed, true, 'cumulative roadmap must pass certify');
+  assert.ok(
+    (cumJson.certify?.warnings ?? []).some((w) => String(w).includes('[ROADMAP-GRADUATE-01]')),
+    `Expected [ROADMAP-GRADUATE-01] warning, got ${JSON.stringify(cumJson.certify?.warnings)}`
+  );
+
+  const approvedCert = runCli(['certify', '--dir', approvedCleanDir, '--offline', '--json']);
+  assert.equal(approvedCert.status, 0, `20/sdd-approved-service failed certify: ${approvedCert.stdout}`);
+  const approvedJson = parseJsonStdout(approvedCert, 'certify(20/sdd-approved-service)');
+  assert.equal(approvedJson.certify?.gate_passed, true, '20/sdd-approved-service must pass');
+  assert.equal((approvedJson.certify?.warnings ?? []).length, 0, '20/sdd-approved-service must emit 0 warnings');
+
+  const legacyCert = runCli(['certify', '--dir', legacyCleanDir, '--offline', '--json']);
+  assert.equal(legacyCert.status, 0, `20/legacy-roadmap-and-custom-specs failed certify: ${legacyCert.stdout}`);
+  const legacyJson = parseJsonStdout(legacyCert, 'certify(20/legacy-roadmap-and-custom-specs)');
+  assert.equal(legacyJson.certify?.gate_passed, true, '20/legacy-roadmap-and-custom-specs must pass');
+  assert.equal((legacyJson.certify?.warnings ?? []).length, 0, '20/legacy-roadmap-and-custom-specs must emit 0 warnings');
+
+  return 'specCoverage=OK, drift=BLOCKED, living=BLOCKED, cumulative=WARN+PASS, clean(approved,legacy)=PASS';
+}
+
 function printSummaryTable(rows) {
   const nameWidth = Math.max(10, ...rows.map((r) => r.scenario.length)) + 2;
   const statusWidth = 10;
@@ -537,6 +612,7 @@ function main() {
     ['cli:polyglot-audit-and-certify', checkPolyglotAuditAndCertify],
     ['cli:v316-web-ai-and-gitignore', checkV316WebAiAndGitignore],
     ['cli:v317-fastify-vitest4-and-help', checkV317FastifyVitest4AndHelp],
+    ['cli:v318-sdd-and-living-roadmap', checkV318SddAndLivingRoadmap],
   ];
 
   const rows = [];

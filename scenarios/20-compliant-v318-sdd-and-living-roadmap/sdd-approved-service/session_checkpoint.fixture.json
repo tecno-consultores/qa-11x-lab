@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "status": "IN_PROGRESS",
+  "updated_at": "2026-12-09T12:00:00Z",
+  "git_available": true,
+  "branch": "main",
+  "base_sha": "0000000",
+  "task_id": "LAB-SDD-20A",
+  "completed_steps": ["Implement pricing", "Verify REQ-001/REQ-002"],
+  "active_step": "Certify approved spec conformance",
+  "planned_steps": [],
+  "allowed_globs": ["src/checkout/**"],
+  "forbidden_globs": [],
+  "intent_140chars": "Gold-standard approved EARS spec with clean living roadmap",
+  "last_script_run": null,
+  "spec_path": "docs/specs/features/checkout-pricing.spec.md"
+}

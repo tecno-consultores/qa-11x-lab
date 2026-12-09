@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 3,
+  "tier": "standard",
+  "tierConfirmedByUser": true,
+  "lang": "en",
+  "specsDir": "docs/specs/features",
+  "requireFeatureSpecs": true,
+  "roadmapPolicy": "living",
+  "ruleZeroEphemeralDocker": true
+}

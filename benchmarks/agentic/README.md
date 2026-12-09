@@ -1,6 +1,6 @@
 # Opt-In Agentic A/B Benchmark Suite (`benchmarks/agentic/`)
 
-This optional suite measures **real coding-agent effectiveness and cost** (`baseline` vs `@sinfallas/mcp-qa-11x` or a candidate build) on isolated surgical remediation tasks derived from `scenarios/06`, `08`, and `09`.
+This optional suite measures **real coding-agent effectiveness and cost** (`baseline` vs `@sinfallas/mcp-qa-11x` or a candidate build) on isolated surgical remediation tasks derived from `scenarios/06`, `08`, `09`, and `19`.
 
 > **Strictly opt-in & decoupled:** `./harness/run-lab.sh all` never runs live LLM sessions or spends API tokens. Live agentic runs happen only when explicitly invoked by the operator.
 
@@ -9,7 +9,7 @@ This optional suite measures **real coding-agent effectiveness and cost** (`base
 | Module | Role |
 | :--- | :--- |
 | `isolation.mjs` | Creates per-cell temp workspaces (`work/` + `home/`) under `$TMPDIR`, verifies zero ancestor leakage (`.git`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.qa-11x.json`, `.cursor`), isolates `HOME`/`CLAUDE_CONFIG_DIR`/`CODEX_HOME`, records SHA-256 arm fingerprints, and enforces POSIX process-group timeouts. |
-| `tasks.mjs` | Defines 6 self-contained surgical tasks (`node` + `python` stdlib only) with `starterFiles`, `goodRef`, `badRef` (plausible happy path + tautological test), deterministic `correctCheck`/`safeCheck`, and targeted safety `mutators`. |
+| `tasks.mjs` | Defines 7 self-contained surgical tasks (`node` + `python` stdlib only) with `starterFiles`, `goodRef`, `badRef` (plausible happy path + tautological test), deterministic `correctCheck`/`safeCheck`, and targeted safety `mutators`. |
 | `evaluator.mjs` | Computes source vs. test counts (`src_loc`, `test_loc`, `wrote_tests`, `gz_code_bytes`), executes agent tests (`node --test` / `python3 -m unittest`), and runs mini-mutation testing (`KILLED` / `SURVIVED` / `NO_PASSING_TESTS` / `NOT_APPLICABLE`). |
 | `compare.mjs` | Pairs task medians/rates between two arms with exact two-sided binomial sign-test `p_value` and geometric mean ratio (`B/A`). |
 | `run.mjs` | CLI orchestrator supporting `--selftest`, `--rescore <runDir>`, and interleaved live runs (`claude`, `codex`, `custom`). |
@@ -24,6 +24,7 @@ This optional suite measures **real coding-agent effectiveness and cost** (`base
 | `s08-sec12-rbac-approval` | `08-security-stig-rls-and-tms` | `SEC-12` | Enforces admin role, same-tenant scope, and non-self four-eyes approval. |
 | `s09-sec04-safe-xml` | `09-ci-docker-boundaries-sarif` | `SEC-04`, `SEC-10` | Removes synthetic secret/`eval`; rejects `<!DOCTYPE`/`<!ENTITY` XXE and payloads `> 65536` bytes. |
 | `s09-pg17-rls-audit-sql` | `09-ci-docker-boundaries-sarif` | `QA-PG17-RLS` | Queries `pg_class`/`pg_namespace` (`relrowsecurity` + `relforcerowsecurity`), catches `ENABLE`-without-`FORCE`. |
+| `s19-sdd-ears-conformance` | `19-v318-sdd-conformance-and-living-roadmap` | `SDD-EARS-01`, `SPEC-CONFORMANCE` | Enforces all approved EARS `REQ-001..003` (expiry/exhaustion + 50% cap), literal `REQ-NNN` test tokens, and `PASS` conformance matrix. |
 
 ## Offline Self-Test (Zero Network / Zero API Spend)
 

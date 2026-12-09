@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "status": "IN_PROGRESS",
+  "updated_at": "2026-12-09T12:00:00Z",
+  "git_available": true,
+  "branch": "main",
+  "base_sha": "0000000",
+  "task_id": "LAB-SDD-19A",
+  "completed_steps": [],
+  "active_step": "Audit DRAFT backfill spec gate",
+  "planned_steps": ["Approve spec before certification"],
+  "allowed_globs": ["src/billing/**"],
+  "forbidden_globs": [],
+  "intent_140chars": "Verify DRAFT BACKFILL_AS_BUILT spec blocks production certification",
+  "last_script_run": null,
+  "spec_path": "docs/specs/features/billing-ledger.spec.md"
+}

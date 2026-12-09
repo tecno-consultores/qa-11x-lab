@@ -1,0 +1,7 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "stock", "label": "reserveStock", "source_file": "src/inventory/stock.ts" }
+  ],
+  "links": []
+}

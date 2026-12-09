@@ -1,0 +1,19 @@
+{
+  "name": "sdd-approved-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "eslint-plugin-security": "^4.2.1",
+    "vitest": "^4.1.12",
+    "@vitest/coverage-v8": "^4.1.12"
+  }
+}

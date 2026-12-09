@@ -1,0 +1,63 @@
+{
+  "scenario": "20-compliant-v318-sdd-and-living-roadmap",
+  "kind": "compliant-polyglot-reference",
+  "description": "Gold-Standard positive benchmark for v3.18: approved EARS feature spec with verified file:line citations and literal REQ-NNN tokens in tests, clean empty Living Roadmap (roadmapPolicy=living), custom specsDir + legacy_preserved ROADMAP.md exemption, L1-L3 COVERED, full spec_coverage with zero unspecced modules, and certify_11x_gate PASSED with zero spurious warnings.",
+  "subprojects": {
+    "sdd-approved-service": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": [
+        "src/checkout/pricing.ts"
+      ],
+      "required_covered_layers": [1, 2, 3],
+      "spec_coverage_expectations": {
+        "specs_dir": "docs/specs/features",
+        "approved_specs_count": 1,
+        "draft_specs_count": 0,
+        "backfill_draft_count": 0,
+        "total_unspecced_modules_count": 0
+      },
+      "required_passed_checks": [
+        "documentation_synced",
+        "zero_ignored_tests"
+      ],
+      "forbidden_warning_substrings": [
+        "[ROADMAP-GRADUATE-01]",
+        "[SPEC-MISSING-01]",
+        "[DRAFT_PENDING_HUMAN_REVIEW]"
+      ]
+    },
+    "legacy-roadmap-and-custom-specs": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": [
+        "src/inventory/stock.ts"
+      ],
+      "required_covered_layers": [1, 2, 3],
+      "spec_coverage_expectations": {
+        "specs_dir": "specs/custom",
+        "approved_specs_count": 1,
+        "draft_specs_count": 0,
+        "backfill_draft_count": 0,
+        "total_unspecced_modules_count": 0
+      },
+      "required_passed_checks": [
+        "documentation_synced",
+        "zero_ignored_tests"
+      ],
+      "forbidden_warning_substrings": [
+        "[ROADMAP-GRADUATE-01]",
+        "[SPEC-MISSING-01]",
+        "[DRAFT_PENDING_HUMAN_REVIEW]"
+      ]
+    }
+  }
+}

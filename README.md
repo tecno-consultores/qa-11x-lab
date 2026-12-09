@@ -1,6 +1,6 @@
 # `qa-11x-lab` — Laboratorio Local Multi-Stack y Polyrepo para `@sinfallas/mcp-qa-11x`
 
-Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.17.2` — `15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `13/13` subcomandos CLI E2E, `13/13` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`, `39` reglas estáticas, auditoría Vitest 4 `coverage.include`, compuerta `QA-GITIGNORE-TEST-01`, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1 y `qa-11x-vibe-rescue`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
+Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.18.0` — `15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `13/13` subcomandos CLI E2E, `13/13` skills modulares incl. `qa-11x-spec-driven`, compuerta SDD/EARS + `spec_coverage` + Living Roadmap Patrón A, `13/13` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`, `39` reglas estáticas, auditoría Vitest 4 `coverage.include`, compuerta `QA-GITIGNORE-TEST-01`, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1, `qa-11x-vibe-rescue` y `qa-11x-spec-driven`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
 
 ## Requisitos Previos
 
@@ -22,16 +22,16 @@ Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíri
 No se requiere `make` en el host: todos los targets delegan en `./harness/run-lab.sh`.
 
 ```bash
-# 1. Suite completa del laboratorio (35/35 MCP+Resources+PromptGuard+Mutations, 11/11 CLI E2E, grader reverse-specs)
+# 1. Suite completa del laboratorio (38/38 MCP+Resources+PromptGuard+Mutations, 12/12 CLI E2E, grader reverse-specs)
 ./harness/run-lab.sh all        # o: make verify-all
 
 # 2. Suites individuales
 ./harness/run-lab.sh sandbox    # Generar sandboxes desechables en /tmp/qa-11x-sandbox/
-./harness/run-lab.sh local      # 18/18 escenarios en solo-lectura con Huella Cero
-./harness/run-lab.sh scenario 18-compliant-v317-fastify-and-vitest4
-./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks, --toolset=core|auto|full y promptGuard
-./harness/run-lab.sh mutations  # Escenarios solo-lectura + 12 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN)
-./harness/run-lab.sh cli        # Suite CLI E2E (11/11 checks -> 13/13 subcomandos incl. install-skill, uninstall, --share/--badge, v3.16 y v3.17)
+./harness/run-lab.sh local      # 20/20 escenarios en solo-lectura con Huella Cero
+./harness/run-lab.sh scenario 20-compliant-v318-sdd-and-living-roadmap
+./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks + v3.18 manifest, --toolset=core|auto|full y promptGuard
+./harness/run-lab.sh mutations  # Escenarios solo-lectura + 13 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN, SDD/Living Roadmap)
+./harness/run-lab.sh cli        # Suite CLI E2E (12/12 checks -> 13/13 subcomandos incl. 13 skills, uninstall, --share/--badge, v3.16, v3.17 y v3.18)
 ./harness/run-lab.sh images     # Verificación offline de contratos de las 13 imágenes sinfallas/* + Playwright v1.65.2-noble
 ./harness/run-lab.sh graphs     # Construcción real de grafos AST Graphify (:ro) y ciclos
 ./harness/run-lab.sh reverse-specs-selftest
@@ -43,7 +43,7 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 > Puedes personalizar `QA11X_UPSTREAM_DIR` y `SANDBOX_DIR` mediante variables de entorno:
 > `QA11X_UPSTREAM_DIR=/ruta/a/qa-testing-blueprints SANDBOX_DIR=/tmp/mi-sandbox ./harness/run-lab.sh all`
 
-## Escenarios y Ground Truth (`01`..`18`)
+## Escenarios y Ground Truth (`01`..`20`)
 
 | Escenario | Stacks / Alcance | Defectos / Señales Sembradas (`expected-findings.json`) |
 | --- | --- | --- |
@@ -65,6 +65,8 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 | `16-compliant-v316-web-and-ai` | `python` (Flask), `ai-evals` (LangGraph), `node-backend` (NestJS/Koa/Hono), `vue3` (Nuxt 3–4 / Nitro) | **Benchmark positivo `v3.16` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. `debug` condicional, `recursion_limit`, `onMounted`/`import.meta.client`, exclusión `.nuxt`, exenciones `app.vue`/`error.vue`/`layouts/*.vue` y pragma `# qa-gitignore-test-ok`), pirámide L1–L3 `COVERED` (incl. `nuxi typecheck`), Gate 4/5 y `certify_11x_gate` `PASSED`. |
 | `17-v317-fastify-vitest4-and-db-types` | `node-backend` (Fastify + Vitest 4), `vibe-rescue`, `vue3` (Playwright drift) | **Benchmark negativo `v3.17`:** rutas huérfanas Fastify multi-salto (`autoPrefix`, `register(..., { prefix })`, `.route({ method, url })` con guardia anti-FP `.inject()`), `SEC-08` (`@fastify/helmet` con `contentSecurityPolicy: false`), `VIBE-TYPE-003` en rutas mutantes Fastify, degradación L03 a `PARTIAL` en Vitest 4 sin `coverage.include` y con `coverage.all: true`, y drift `QA-PLAYWRIGHT-PIN-01` (`1.52.0` vs `v1.65.2-noble`). |
 | `18-compliant-v317-fastify-and-vitest4` | `node-backend` (Fastify + `@fastify/helmet`/`@fastify/swagger` + Vitest 4 + ESLint 10), `vue3` (Vitest 4 + Playwright `1.65.2`) | **Benchmark positivo `v3.17` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH, pirámide L1–L3 `COVERED` con evidencia explícita `Vitest 4+ coverage.include explícito verificado`, pin Playwright `1.65.2` alineado al digest multi-arquitectura, Gate 4/5 y `certify_11x_gate` `PASSED`. |
+| `19-v318-sdd-conformance-and-living-roadmap` | `node-backend` (SDD/EARS + Living/Cumulative Roadmap) | **Benchmark negativo `v3.18`:** `DRAFT` (`Origin: BACKFILL_AS_BUILT`) bloqueando certificación de código, 7 trampas de deriva en spec `APPROVED` (`DELTA_PENDING`, `file:line` fuera de rango `L999`, token literal `REQ-002` ausente en test, downgrade de `[MUST]`, autocita `.spec.md` como test, `DEVIATION` sin `DELTA-APPROVED`, reutilización `RETIRED`), Living Roadmap (`roadmapPolicy: "living"`) bloqueando hito `100%` (`[ROADMAP-GRADUATE-01]`) y Cumulative Roadmap emitiendo warning no-bloqueante `[ROADMAP-GRADUATE-01]` + `spec_coverage` informativo sin penalizar `pyramid_score_pct`. |
+| `20-compliant-v318-sdd-and-living-roadmap` | `node-backend` (SDD/EARS `APPROVED` + Living Roadmap vacío + `specsDir` personalizado + `legacy_preserved`) | **Benchmark positivo `v3.18` (Gold Standard anti falsos positivos):** spec `APPROVED` con citas `file:line` reales y tokens `REQ-NNN` en tests, Living Roadmap vacío válido, `specsDir: "specs/custom"` + exención `governanceDocs["ROADMAP.md"]: "legacy_preserved"`, L1–L3 `COVERED`, `0` módulos sin spec y `certify_11x_gate` `PASSED` con `0` warnings. |
 
 ## Pruebas Interactivas en Antigravity y Grader de `reverse-specs`
 
@@ -84,6 +86,7 @@ Los escenarios fuente bajo `scenarios/` son inmutables. Para probar flujos inter
      ```
    - **Bootstrap / Merge (`quickstart` / `bootstrap_or_merge_11x`):** abre `/tmp/qa-11x-sandbox/04-python-cli-and-bash/py-core-lib` o `/tmp/qa-11x-sandbox/02-ecosystem-node-react-rn/api-node`.
    - **Rescate Vibe (`qa-11x-vibe-rescue`):** abre `/tmp/qa-11x-sandbox/06-vibe-dirty-prototype/app`.
+   - **SDD/EARS y Living Roadmap (`qa-11x-spec-driven`):** abre `/tmp/qa-11x-sandbox/19-v318-sdd-conformance-and-living-roadmap/sdd-approved-drift-trap` o `living-roadmap-ungraduated-trap`.
 3. Al finalizar, ejecuta `./harness/run-lab.sh clean`.
 
 ## Suite Opcional de Benchmark Agéntico A/B (`benchmarks/agentic/`)
@@ -96,7 +99,7 @@ Para medir comparativamente tasas de remediación segura (`safe_pass`), cobertur
 
 ## Aviso sobre Fixtures y Seguridad
 
-- Los directorios bajo `scenarios/` (excepto los benchmarks positivos `07-compliant-enterprise-11x`, `13-compliant-polyglot-stacks` y `16-compliant-v316-web-and-ai`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables o de CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
+- Los directorios bajo `scenarios/` (excepto los benchmarks positivos `07-compliant-enterprise-11x`, `13-compliant-polyglot-stacks`, `16-compliant-v316-web-and-ai`, `18-compliant-v317-fastify-and-vitest4` y `20-compliant-v318-sdd-and-living-roadmap`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables o de CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
 - Consulta [SECURITY.md](SECURITY.md) y [TESTING.md](TESTING.md) para más detalles.
 
 ## Licencia

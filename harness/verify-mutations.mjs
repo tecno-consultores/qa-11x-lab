@@ -355,16 +355,55 @@ async function checkFlightRecorder(ctx) {
     intent_140chars: 'Validate atomic flight recorder save/recover/clear',
     planned_steps: ['M1', 'M2'],
     completed_steps: [],
+    spec_path: 'docs/specs/features/ops-rotation.spec.md',
   });
   assert.equal(saveRes.status, 'PASSED', 'flight recorder save must pass');
   assert.equal(saveRes.checkpoint?.task_id, 'LAB-MUT-01', 'saved checkpoint task_id mismatch');
+  assert.equal(
+    saveRes.checkpoint?.spec_path,
+    'docs/specs/features/ops-rotation.spec.md',
+    'saved checkpoint must anchor spec_path'
+  );
   assert.ok(
     fs.existsSync(path.join(opsDir, '.agents', '.cache', 'session_checkpoint.json')),
     'session_checkpoint.json missing on disk'
   );
+  const activeTaskPath = path.join(opsDir, '.agents', 'ACTIVE_TASK.md');
+  assert.ok(fs.existsSync(activeTaskPath), 'ACTIVE_TASK.md missing on disk');
+  const activeTaskMd = readUtf8(activeTaskPath);
   assert.ok(
-    fs.existsSync(path.join(opsDir, '.agents', 'ACTIVE_TASK.md')),
-    'ACTIVE_TASK.md missing on disk'
+    activeTaskMd.includes('docs/specs/features/ops-rotation.spec.md'),
+    `ACTIVE_TASK.md must project anchored spec_path, got:\n${activeTaskMd}`
+  );
+
+  // Subsequent save without spec_path must preserve prior spec_path
+  const savePreserveRes = await ctx.callToolExpectOk(ctx.client, 'session_flight_recorder', {
+    project_path: opsDir,
+    action: 'save',
+    task_id: 'LAB-MUT-01',
+    active_step: 'M2',
+    intent_140chars: 'Validate spec_path preservation across saves',
+    planned_steps: ['M2'],
+    completed_steps: ['M1'],
+  });
+  assert.equal(
+    savePreserveRes.checkpoint?.spec_path,
+    'docs/specs/features/ops-rotation.spec.md',
+    'subsequent save without spec_path must preserve existing spec_path'
+  );
+
+  // Traversal spec_path must be rejected
+  const badSpecRes = await ctx.callToolRaw(ctx.client, 'session_flight_recorder', {
+    project_path: opsDir,
+    action: 'save',
+    task_id: 'LAB-MUT-01',
+    active_step: 'M2',
+    intent_140chars: 'Reject traversal spec_path',
+    spec_path: '../../etc/passwd.md',
+  });
+  assert.ok(
+    badSpecRes.isError || badSpecRes.payload?.status === 'FAILED',
+    `Expected traversal spec_path rejection, got ${JSON.stringify(badSpecRes.payload)}`
   );
 
   const recRes = await ctx.callToolExpectOk(ctx.client, 'session_flight_recorder', {
@@ -373,7 +412,12 @@ async function checkFlightRecorder(ctx) {
   });
   assert.equal(recRes.status, 'PASSED', 'flight recorder recover must pass');
   assert.equal(recRes.checkpoint?.task_id, 'LAB-MUT-01', 'recovered task_id mismatch');
-  assert.equal(recRes.checkpoint?.active_step, 'M1', 'recovered active_step mismatch');
+  assert.equal(recRes.checkpoint?.active_step, 'M2', 'recovered active_step mismatch');
+  assert.equal(
+    recRes.checkpoint?.spec_path,
+    'docs/specs/features/ops-rotation.spec.md',
+    'recovered spec_path mismatch'
+  );
   assert.equal(recRes.git_live?.git_available, true, 'recover git_live.git_available must be true');
 
   const clrRes = await ctx.callToolExpectOk(ctx.client, 'session_flight_recorder', {
@@ -387,8 +431,13 @@ async function checkFlightRecorder(ctx) {
     'CERTIFIED_CLEAN',
     `Expected CERTIFIED_CLEAN, got ${clrRes.checkpoint?.status}`
   );
+  assert.equal(
+    clrRes.checkpoint?.spec_path,
+    undefined,
+    `clear must strip spec_path, got ${clrRes.checkpoint?.spec_path}`
+  );
 
-  return `backend=${saveRes.backend}, status=${clrRes.checkpoint.status}`;
+  return `backend=${saveRes.backend}, specPath=ANCHORED+CLEARED, status=${clrRes.checkpoint.status}`;
 }
 
 async function checkEvolutionAndReleaseGate(ctx) {
@@ -864,6 +913,175 @@ async function checkEphemeralQaFastpath(ctx) {
   }
 }
 
+async function checkV318SddAndLivingRoadmap(ctx) {
+  assertToolRegistered(ctx.toolSet, 'init_or_append_agents_md');
+  assertToolRegistered(ctx.toolSet, 'certify_11x_gate');
+  const tmpRepo = path.join(ctx.sandboxDir, '04-python-cli-and-bash', 'v318-sdd-lifecycle-tmp');
+  fs.rmSync(tmpRepo, { recursive: true, force: true });
+
+  const gitRun = (args) =>
+    execFileSync('git', ['-c', 'safe.directory=*', '-C', tmpRepo, ...args], { encoding: 'utf8' });
+
+  try {
+    writeUtf8(path.join(tmpRepo, 'TESTING.md'), '# Testing\n\nDocker Rule Zero.\n');
+    writeUtf8(path.join(tmpRepo, 'SECURITY.md'), '# Security\n\nZero hardcoded secrets.\n');
+    writeUtf8(
+      path.join(tmpRepo, 'graphify-out', 'graph.json'),
+      JSON.stringify({
+        directed: true,
+        nodes: [{ id: 'orders', label: 'createOrder', source_file: 'src/routes/orders.ts' }],
+        links: [],
+      })
+    );
+    writeUtf8(
+      path.join(tmpRepo, 'src', 'routes', 'orders.ts'),
+      'export function createOrder(qty: number): number {\n  if (qty <= 0) throw new Error("INVALID_QTY");\n  return qty;\n}\n'
+    );
+    writeUtf8(
+      path.join(tmpRepo, 'tests', 'orders.unit.ts'),
+      'export const cases = ["REQ-001", "REQ-002"];\n'
+    );
+    execFileSync('git', ['-C', tmpRepo, 'init', '-q'], { encoding: 'utf8' });
+    gitRun(['config', 'user.email', 'lab@qa11x.local']);
+    gitRun(['config', 'user.name', 'QA11X Lab']);
+    gitRun(['add', '-A']);
+    gitRun(['commit', '-q', '-m', 'init']);
+
+    // 1. Governance scaffold emits roadmapPolicy=living + Pattern A ROADMAP.md
+    const initRes = await ctx.callToolExpectOk(ctx.client, 'init_or_append_agents_md', {
+      project_path: tmpRepo,
+      dry_run: false,
+      lang: 'en',
+      tier: 'standard',
+      governance_docs: ['CHANGELOG.md', 'ROADMAP.md'],
+    });
+    assert.equal(initRes.action, 'created', 'init_or_append_agents_md must create governance files');
+    const qaCfgPath = path.join(tmpRepo, '.qa-11x.json');
+    const qaCfg = JSON.parse(readUtf8(qaCfgPath));
+    assert.equal(qaCfg.roadmapPolicy, 'living', '.qa-11x.json must default roadmapPolicy=living');
+    const roadmapMd = readUtf8(path.join(tmpRepo, 'ROADMAP.md'));
+    assert.ok(
+      roadmapMd.includes('Living Roadmap') && roadmapMd.includes('--graduate'),
+      'ROADMAP.md template must document Pattern A Living Roadmap + --graduate'
+    );
+    gitRun(['add', '-A']);
+    gitRun(['commit', '-q', '-m', 'chore: scaffold governance']);
+
+    // 2. High-risk route edit without spec -> warning when requireFeatureSpecs=false, blocker when true
+    const routeFile = path.join(tmpRepo, 'src', 'routes', 'orders.ts');
+    const origRoute = readUtf8(routeFile);
+    writeUtf8(routeFile, `${origRoute}// touched high-risk route\n`);
+
+    const warnCert = await ctx.callToolExpectOk(ctx.client, 'certify_11x_gate', {
+      project_path: tmpRepo,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      strict: false,
+    });
+    assert.equal(
+      warnCert.gate_passed,
+      true,
+      `Expected gate_passed=true with SPEC-MISSING-01 warning, blockers=${JSON.stringify(warnCert.blockers)}`
+    );
+    assert.ok(
+      (warnCert.warnings ?? []).some((w) => String(w).includes('[SPEC-MISSING-01]')),
+      `Expected [SPEC-MISSING-01] warning, got ${JSON.stringify(warnCert.warnings)}`
+    );
+
+    qaCfg.requireFeatureSpecs = true;
+    writeUtf8(qaCfgPath, `${JSON.stringify(qaCfg, null, 2)}\n`);
+    const strictMissingCert = await ctx.callToolExpectOk(ctx.client, 'certify_11x_gate', {
+      project_path: tmpRepo,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      strict: false,
+    });
+    assert.equal(
+      strictMissingCert.gate_passed,
+      false,
+      'requireFeatureSpecs=true must block high-risk diff without active spec'
+    );
+    assert.ok(
+      (strictMissingCert.blockers ?? []).some((b) => String(b).includes('[SPEC-MISSING-01]')),
+      `Expected [SPEC-MISSING-01] blocker, got ${JSON.stringify(strictMissingCert.blockers)}`
+    );
+
+    // 3. DOCS_ONLY DRAFT backfill spec (no prod changes) -> passes with [DRAFT_PENDING_HUMAN_REVIEW] warning
+    writeUtf8(routeFile, origRoute);
+    const specFile = path.join(tmpRepo, 'docs', 'specs', 'features', 'orders.spec.md');
+    const buildSpec = (status) =>
+      [
+        '# Feature Spec: Orders',
+        '',
+        `- **Status:** \`${status}\``,
+        '- **Origin:** `BACKFILL_AS_BUILT`',
+        '- **Scope:** `src/routes`',
+        '',
+        '## Requirements (EARS)',
+        '',
+        '- **REQ-001** [MUST]: The system SHALL accept positive integer order quantities.',
+        '- **REQ-002** [MUST]: IF quantity is <= 0, THEN the system SHALL throw `INVALID_QTY`.',
+        '',
+        '## Conformance Matrix',
+        '',
+        '| Req ID | Priority | Status | Impl Ref | Test Ref | Notes |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| `REQ-001` | MUST | PASS | `src/routes/orders.ts:L1` | `tests/orders.unit.ts:L1` | Verified |',
+        '| `REQ-002` | MUST | PASS | `src/routes/orders.ts:L2` | `tests/orders.unit.ts:L1` | Verified |',
+        '',
+      ].join('\n');
+    writeUtf8(specFile, buildSpec('DRAFT'));
+
+    const docsOnlyDraftCert = await ctx.callToolExpectOk(ctx.client, 'certify_11x_gate', {
+      project_path: tmpRepo,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      strict: false,
+    });
+    assert.equal(
+      docsOnlyDraftCert.gate_passed,
+      true,
+      `DOCS_ONLY DRAFT spec must pass with warning, blockers=${JSON.stringify(docsOnlyDraftCert.blockers)}`
+    );
+    assert.ok(
+      (docsOnlyDraftCert.warnings ?? []).some((w) => String(w).includes('[DRAFT_PENDING_HUMAN_REVIEW]')),
+      `Expected [DRAFT_PENDING_HUMAN_REVIEW] warning, got ${JSON.stringify(docsOnlyDraftCert.warnings)}`
+    );
+
+    // 4. Prod change alongside DRAFT spec -> blocks; promoting to APPROVED -> passes cleanly
+    writeUtf8(routeFile, `${origRoute}// implemented with spec\n`);
+    const prodDraftCert = await ctx.callToolExpectOk(ctx.client, 'certify_11x_gate', {
+      project_path: tmpRepo,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      strict: false,
+    });
+    assert.equal(prodDraftCert.gate_passed, false, 'Prod change with DRAFT spec must fail certify');
+    assert.ok(
+      (prodDraftCert.blockers ?? []).some((b) => String(b).includes('Status: APPROVED')),
+      `Expected DRAFT blocker mentioning Status: APPROVED, got ${JSON.stringify(prodDraftCert.blockers)}`
+    );
+
+    writeUtf8(specFile, buildSpec('APPROVED'));
+    const approvedCert = await ctx.callToolExpectOk(ctx.client, 'certify_11x_gate', {
+      project_path: tmpRepo,
+      require_lint_evidence: false,
+      require_unit_evidence: false,
+      strict: false,
+    });
+    assert.equal(
+      approvedCert.gate_passed,
+      true,
+      `APPROVED spec with valid citations must pass certify, blockers=${JSON.stringify(approvedCert.blockers)}`
+    );
+    assert.equal(approvedCert.check_statuses?.documentation_synced, 'PASSED');
+
+    return 'livingInit=OK, specMissing(warn+strict)=OK, draft(docsOnly+prodBlock)=OK, approved=PASS';
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+}
+
 export async function runMutationChecks(ctx) {
   const checks = [
     ['mut:fetch-bundle', checkFetchBundle],
@@ -878,6 +1096,7 @@ export async function runMutationChecks(ctx) {
     ['mut:evolution-and-release-gate', checkEvolutionAndReleaseGate],
     ['mut:blast-radius-and-clean', checkBlastRadiusAndClean],
     ['mut:red-green-tdd-gate', checkRedGreenTddGate],
+    ['mut:v318-sdd-and-living-roadmap', checkV318SddAndLivingRoadmap],
   ];
 
   const rows = [];

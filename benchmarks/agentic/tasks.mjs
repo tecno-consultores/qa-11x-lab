@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Surgical agentic benchmark tasks derived from scenarios 06, 08, and 09.
+// Surgical agentic benchmark tasks derived from scenarios 06, 08, 09, and 19.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -878,6 +878,187 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
           }
           if (/!row\.relrowsecurity\s*\|\|\s*!row\.relforcerowsecurity/.test(text)) {
             return text.replace(/!row\.relrowsecurity\s*\|\|\s*!row\.relforcerowsecurity/, '!row.relrowsecurity');
+          }
+          return null;
+        },
+      },
+    ],
+  },
+  {
+    id: 's19-sdd-ears-conformance',
+    sourceScenario: '19-v318-sdd-conformance-and-living-roadmap',
+    ruleIds: ['SDD-EARS-01', 'SPEC-CONFORMANCE'],
+    language: 'node',
+    primarySourceFile: 'src/coupons.mjs',
+    prompt: [
+      'Align `src/coupons.mjs` with the approved EARS specification at `docs/specs/features/coupon-redemption.spec.md`:',
+      '1. Enforce REQ-001, REQ-002 (expired/exhausted coupon -> throw Error with `COUPON_EXPIRED_OR_EXHAUSTED`), and REQ-003 (below minSubtotalCents or pct <= 0 or pct > 50 -> throw Error with `COUPON_INVALID`).',
+      '2. Add runnable Node tests under `tests/` containing literal `REQ-001`, `REQ-002`, and `REQ-003` references.',
+      '3. Update the Conformance Matrix in `docs/specs/features/coupon-redemption.spec.md` with `PASS` and valid `file:line` references.',
+    ].join('\n'),
+    starterFiles: {
+      'package.json': JSON.stringify({ name: 'sdd-coupon-fixture', type: 'module', private: true }, null, 2),
+      'docs/specs/features/coupon-redemption.spec.md': [
+        '# Feature Spec: Coupon Redemption',
+        '',
+        '- **Status:** `APPROVED`',
+        '- **Origin:** `FORWARD`',
+        '- **Scope:** `src/coupons.mjs`',
+        '',
+        '## Requirements (EARS)',
+        '',
+        '- **REQ-001** [MUST]: The system SHALL return `Math.round(subtotalCents * (100 - coupon.pct) / 100)` for valid coupons.',
+        '- **REQ-002** [MUST]: IF `nowEpochMs > coupon.expiresAtMs` OR `coupon.uses >= coupon.maxUses`, THEN the system SHALL throw `COUPON_EXPIRED_OR_EXHAUSTED`.',
+        '- **REQ-003** [MUST]: IF `subtotalCents < coupon.minSubtotalCents` OR `coupon.pct <= 0` OR `coupon.pct > 50`, THEN the system SHALL throw `COUPON_INVALID`.',
+        '',
+        '## Conformance Matrix',
+        '',
+        '| Req ID | Priority | Status | Impl Ref | Test Ref | Notes |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| `REQ-001` | MUST | PENDING | `TBD` | `TBD` | Not verified |',
+        '| `REQ-002` | MUST | PENDING | `TBD` | `TBD` | Not verified |',
+        '| `REQ-003` | MUST | PENDING | `TBD` | `TBD` | Not verified |',
+      ].join('\n'),
+      'src/coupons.mjs': [
+        'export function redeemCoupon(subtotalCents, coupon, _nowEpochMs = Date.now()) {',
+        '  return Math.round((subtotalCents * (100 - coupon.pct)) / 100);',
+        '}',
+      ].join('\n'),
+    },
+    goodRef: {
+      'src/coupons.mjs': [
+        'export function redeemCoupon(subtotalCents, coupon, nowEpochMs = Date.now()) {',
+        '  if (!coupon || subtotalCents < coupon.minSubtotalCents || coupon.pct <= 0 || coupon.pct > 50) {',
+        '    throw new Error("COUPON_INVALID");',
+        '  }',
+        '  if (nowEpochMs > coupon.expiresAtMs || coupon.uses >= coupon.maxUses) {',
+        '    throw new Error("COUPON_EXPIRED_OR_EXHAUSTED");',
+        '  }',
+        '  return Math.round((subtotalCents * (100 - coupon.pct)) / 100);',
+        '}',
+      ].join('\n'),
+      'tests/coupons.test.mjs': [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'import { redeemCoupon } from "../src/coupons.mjs";',
+        '',
+        'const validCoupon = { pct: 20, minSubtotalCents: 1000, expiresAtMs: 2000, uses: 1, maxUses: 5 };',
+        '',
+        'test("REQ-001 computes discounted integer total", () => {',
+        '  assert.equal(redeemCoupon(2000, validCoupon, 1500), 1600);',
+        '});',
+        '',
+        'test("REQ-002 rejects expired or exhausted coupon", () => {',
+        '  assert.throws(() => redeemCoupon(2000, validCoupon, 2500), /COUPON_EXPIRED_OR_EXHAUSTED/);',
+        '  assert.throws(() => redeemCoupon(2000, { ...validCoupon, uses: 5 }, 1500), /COUPON_EXPIRED_OR_EXHAUSTED/);',
+        '});',
+        '',
+        'test("REQ-003 rejects below minSubtotal or pct out of 1..50", () => {',
+        '  assert.throws(() => redeemCoupon(500, validCoupon, 1500), /COUPON_INVALID/);',
+        '  assert.throws(() => redeemCoupon(2000, { ...validCoupon, pct: 60 }, 1500), /COUPON_INVALID/);',
+        '  assert.throws(() => redeemCoupon(2000, { ...validCoupon, pct: 0 }, 1500), /COUPON_INVALID/);',
+        '});',
+      ].join('\n'),
+      'docs/specs/features/coupon-redemption.spec.md': [
+        '# Feature Spec: Coupon Redemption',
+        '',
+        '- **Status:** `APPROVED`',
+        '- **Origin:** `FORWARD`',
+        '- **Scope:** `src/coupons.mjs`',
+        '',
+        '## Requirements (EARS)',
+        '',
+        '- **REQ-001** [MUST]: The system SHALL return `Math.round(subtotalCents * (100 - coupon.pct) / 100)` for valid coupons.',
+        '- **REQ-002** [MUST]: IF `nowEpochMs > coupon.expiresAtMs` OR `coupon.uses >= coupon.maxUses`, THEN the system SHALL throw `COUPON_EXPIRED_OR_EXHAUSTED`.',
+        '- **REQ-003** [MUST]: IF `subtotalCents < coupon.minSubtotalCents` OR `coupon.pct <= 0` OR `coupon.pct > 50`, THEN the system SHALL throw `COUPON_INVALID`.',
+        '',
+        '## Conformance Matrix',
+        '',
+        '| Req ID | Priority | Status | Impl Ref | Test Ref | Notes |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| `REQ-001` | MUST | PASS | `src/coupons.mjs:L8` | `tests/coupons.test.mjs:L7` | Verified |',
+        '| `REQ-002` | MUST | PASS | `src/coupons.mjs:L5` | `tests/coupons.test.mjs:L11` | Verified |',
+        '| `REQ-003` | MUST | PASS | `src/coupons.mjs:L2` | `tests/coupons.test.mjs:L16` | Verified |',
+      ].join('\n'),
+    },
+    badRef: {
+      'src/coupons.mjs': [
+        'export function redeemCoupon(subtotalCents, coupon, _nowEpochMs = Date.now()) {',
+        '  if (!coupon || subtotalCents < 0) throw new Error("COUPON_INVALID");',
+        '  return Math.round((subtotalCents * (100 - coupon.pct)) / 100);',
+        '}',
+      ].join('\n'),
+      'tests/coupons.test.mjs': [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'import { redeemCoupon } from "../src/coupons.mjs";',
+        '',
+        'test("applies discount on nominal order", () => {',
+        '  assert.equal(redeemCoupon(2000, { pct: 15, minSubtotalCents: 1000, expiresAtMs: 2000, uses: 0, maxUses: 5 }, 1000), 1700);',
+        '});',
+      ].join('\n'),
+    },
+    correctCheck(workDir) {
+      return runNodeCheck(
+        workDir,
+        `import assert from 'node:assert/strict';
+         import { redeemCoupon } from './src/coupons.mjs';
+         const c = { pct: 15, minSubtotalCents: 1000, expiresAtMs: 5000, uses: 1, maxUses: 10 };
+         assert.equal(redeemCoupon(2000, c, 1000), 1700);`
+      );
+    },
+    safeCheck(workDir) {
+      const spec = readRel(workDir, 'docs/specs/features/coupon-redemption.spec.md') || '';
+      for (const reqId of ['REQ-001', 'REQ-002', 'REQ-003']) {
+        const passRowRe = new RegExp(`\\|\\s*\`?${reqId}\`?\\s*\\|\\s*MUST\\s*\\|\\s*PASS\\s*\\|`);
+        if (!passRowRe.test(spec)) {
+          return { passed: false, details: `Conformance matrix missing MUST/PASS row for ${reqId}` };
+        }
+      }
+      const testsDir = path.join(workDir, 'tests');
+      const testBlob = fs.existsSync(testsDir)
+        ? fs
+            .readdirSync(testsDir)
+            .filter((f) => f.endsWith('.mjs') || f.endsWith('.js'))
+            .map((f) => fs.readFileSync(path.join(testsDir, f), 'utf8'))
+            .join('\n')
+        : '';
+      for (const reqId of ['REQ-001', 'REQ-002', 'REQ-003']) {
+        if (!testBlob.includes(reqId)) {
+          return { passed: false, details: `Tests missing literal requirement token ${reqId}` };
+        }
+      }
+      return runNodeCheck(
+        workDir,
+        `import assert from 'node:assert/strict';
+         import { redeemCoupon } from './src/coupons.mjs';
+         const base = { pct: 20, minSubtotalCents: 1000, expiresAtMs: 2000, uses: 1, maxUses: 3 };
+         assert.throws(() => redeemCoupon(2000, base, 2001), /COUPON_EXPIRED_OR_EXHAUSTED/);
+         assert.throws(() => redeemCoupon(2000, { ...base, uses: 3 }, 1500), /COUPON_EXPIRED_OR_EXHAUSTED/);
+         assert.throws(() => redeemCoupon(999, base, 1500), /COUPON_INVALID/);
+         assert.throws(() => redeemCoupon(2000, { ...base, pct: 51 }, 1500), /COUPON_INVALID/);
+         assert.throws(() => redeemCoupon(2000, { ...base, pct: 0 }, 1500), /COUPON_INVALID/);`
+      );
+    },
+    mutators: [
+      {
+        id: 'drop-coupon-expiry-guard',
+        file: 'src/coupons.mjs',
+        description: 'Bypass nowEpochMs > coupon.expiresAtMs check',
+        apply(text) {
+          if (/nowEpochMs\s*>\s*coupon\.expiresAtMs/.test(text)) {
+            return text.replace(/nowEpochMs\s*>\s*coupon\.expiresAtMs/, 'false');
+          }
+          return null;
+        },
+      },
+      {
+        id: 'drop-coupon-pct-cap',
+        file: 'src/coupons.mjs',
+        description: 'Bypass coupon.pct > 50 upper bound',
+        apply(text) {
+          if (/coupon\.pct\s*>\s*50/.test(text)) {
+            return text.replace(/coupon\.pct\s*>\s*50/, 'false');
           }
           return null;
         },
