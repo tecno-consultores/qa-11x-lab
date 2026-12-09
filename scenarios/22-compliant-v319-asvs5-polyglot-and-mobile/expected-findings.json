@@ -1,0 +1,46 @@
+{
+  "scenario": "22-compliant-v319-asvs5-polyglot-and-mobile",
+  "kind": "compliant-polyglot-reference",
+  "description": "Gold-Standard positive benchmark for v3.19: zero false positives across SEC-17 (standard emojis U+FE0F, valid Scotland ISO flag, pinned .mcp.json), SEC-CI-* (hardened workflow with env: indirection & persist-credentials: false), QA-PG17-RLS (security_invoker = true views + MATERIALIZED VIEW + qa-11x-ignore), SEC-RSC-01 (pre-auth loginAction + guarded updateProfile with Zod), SEC-07 (restricted Spring Actuator + local profile exemption + Go http.Server ReadHeaderTimeout), and SEC-MOB-01 (HTTPS-only Android/iOS/Capacitor + non-sensitive theme AsyncStorage), with L1-L3 COVERED and certify_11x_gate PASSED.",
+  "subprojects": {
+    "asvs5-web-pg17-and-ci-service": {
+      "expected_stacks": ["node-backend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "forbidden_orphan_source_files": [
+        "src/actions/auth.ts",
+        "src/webhooks/stripe.ts",
+        "src/prefs.ts"
+      ],
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": [
+        "security_stig_owasp_clean",
+        "documentation_synced",
+        "zero_ignored_tests"
+      ]
+    },
+    "asvs5-java-and-mobile-service": {
+      "expected_stacks": ["java"],
+      "max_orphan_source_files": 0,
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": [
+        "security_stig_owasp_clean",
+        "documentation_synced",
+        "zero_ignored_tests"
+      ]
+    },
+    "asvs5-go-service": {
+      "expected_stacks": ["go"],
+      "max_orphan_source_files": 0,
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": [
+        "security_stig_owasp_clean",
+        "documentation_synced",
+        "zero_ignored_tests"
+      ]
+    }
+  }
+}

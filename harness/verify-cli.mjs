@@ -583,6 +583,63 @@ function checkV318SddAndLivingRoadmap() {
   return 'specCoverage=OK, drift=BLOCKED, living=BLOCKED, cumulative=WARN+PASS, clean(approved,legacy)=PASS';
 }
 
+function checkV319MultiStackSecurity() {
+  const s21 = path.join(sandboxDir, '21-v319-unicode-ci-rls-rsc-and-mobile');
+  const s22 = path.join(sandboxDir, '22-compliant-v319-asvs5-polyglot-and-mobile');
+  const unicodeCiDir = path.join(s21, 'unicode-mcp-and-ci-trap');
+  const pgRscVibeDir = path.join(s21, 'pg17-rsc-ssr-and-vibe-trap');
+  const polyMobDir = path.join(s21, 'polyglot-actuator-go-and-mobile-trap');
+
+  const secUniCi = runCli(['audit', '--dir', unicodeCiDir, '--mode', 'security', '--fail-on', 'none', '--json']);
+  const secUniCiJson = parseJsonStdout(secUniCi, 'audit(21/unicode-mcp-and-ci-trap)');
+  const uniRuleIds = new Set((secUniCiJson.security?.findings ?? []).map((f) => f.rule_id));
+  for (const r of ['SEC-17', 'SEC-CI-INJECT-01', 'SEC-CI-PR-TARGET-01', 'SEC-CI-ARTIPACKED-01']) {
+    assert.ok(uniRuleIds.has(r), `21/unicode-mcp-and-ci-trap missing ${r}; got [${[...uniRuleIds].join(',')}]`);
+  }
+
+  const certEnt = runCli(['certify', '--dir', unicodeCiDir, '--offline', '--json']);
+  assert.notEqual(certEnt.status, 0, '21/unicode-mcp-and-ci-trap must fail certify under enterprise tier');
+  const certEntJson = parseJsonStdout(certEnt, 'certify(21/unicode-mcp-and-ci-trap)');
+  assert.ok(
+    (certEntJson.certify?.blockers ?? []).some((b) => String(b).includes('SEC-CI-ARTIPACKED-01')),
+    `Expected enterprise SEC-CI-ARTIPACKED-01 blocker, got ${JSON.stringify(certEntJson.certify?.blockers)}`
+  );
+
+  const vibeRes = runCli(['audit', '--dir', pgRscVibeDir, '--mode', 'vibe', '--fail-on', 'none', '--json']);
+  const vibeJson = parseJsonStdout(vibeRes, 'audit(21/pg17-rsc-ssr-and-vibe-trap)');
+  const vibeRuleIds = new Set((vibeJson.vibe?.findings ?? []).map((f) => f.ruleId));
+  for (const r of ['VIBE-RLS-002', 'VIBE-TYPE-003', 'VIBE-SEC-001', 'VIBE-QA-005']) {
+    assert.ok(vibeRuleIds.has(r), `21/pg17-rsc-ssr-and-vibe-trap missing ${r}; got [${[...vibeRuleIds].join(',')}]`);
+  }
+
+  const polyRes = runCli(['audit', '--dir', polyMobDir, '--mode', 'security', '--fail-on', 'none', '--json']);
+  const polyJson = parseJsonStdout(polyRes, 'audit(21/polyglot-actuator-go-and-mobile-trap)');
+  const polyRuleIds = new Set((polyJson.security?.findings ?? []).map((f) => f.rule_id));
+  assert.ok(polyRuleIds.has('SEC-07'), '21/polyglot-actuator-go-and-mobile-trap missing SEC-07');
+  assert.ok(polyRuleIds.has('SEC-MOB-01'), '21/polyglot-actuator-go-and-mobile-trap missing SEC-MOB-01');
+
+  const docUp = runCli(['doctor', '--dir', upstreamDir, '--offline', '--json'], {
+    env: { QA11X_WORKSPACE_ROOTS: `${sandboxDir}${path.delimiter}${upstreamDir}` },
+  });
+  const docUpJson = parseJsonStdout(docUp, 'doctor(upstream)');
+  assert.equal(
+    docUpJson.mcp_tools_catalog?.status,
+    'VERIFIED',
+    `Expected upstream mcp_tools_catalog.status=VERIFIED, got ${JSON.stringify(docUpJson.mcp_tools_catalog)}`
+  );
+  assert.equal(docUpJson.mcp_tools_catalog?.tool_count, 20);
+
+  for (const cleanSlug of ['asvs5-web-pg17-and-ci-service', 'asvs5-java-and-mobile-service', 'asvs5-go-service']) {
+    const cleanDir = path.join(s22, cleanSlug);
+    const certClean = runCli(['certify', '--dir', cleanDir, '--offline', '--json']);
+    assert.equal(certClean.status, 0, `22/${cleanSlug} failed certify: ${certClean.stdout}`);
+    const certCleanJson = parseJsonStdout(certClean, `certify(22/${cleanSlug})`);
+    assert.equal(certCleanJson.certify?.gate_passed, true, `22/${cleanSlug} must pass certify`);
+  }
+
+  return 'sec17+ci=OK, enterpriseArtipacked=BLOCKED, vibeV319=OK, polyglotSec07+Mob01=OK, catalogPin=VERIFIED, clean22(3/3)=PASS';
+}
+
 function printSummaryTable(rows) {
   const nameWidth = Math.max(10, ...rows.map((r) => r.scenario.length)) + 2;
   const statusWidth = 10;
@@ -613,6 +670,7 @@ function main() {
     ['cli:v316-web-ai-and-gitignore', checkV316WebAiAndGitignore],
     ['cli:v317-fastify-vitest4-and-help', checkV317FastifyVitest4AndHelp],
     ['cli:v318-sdd-and-living-roadmap', checkV318SddAndLivingRoadmap],
+    ['cli:v319-multi-stack-security', checkV319MultiStackSecurity],
   ];
 
   const rows = [];

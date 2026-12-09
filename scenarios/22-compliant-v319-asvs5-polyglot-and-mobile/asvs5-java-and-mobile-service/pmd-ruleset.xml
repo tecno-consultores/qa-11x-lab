@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<ruleset name="QA-11X Java Rules">
+  <rule ref="category/java/design.xml/CyclomaticComplexity" />
+  <rule ref="category/java/design.xml/CognitiveComplexity" />
+</ruleset>

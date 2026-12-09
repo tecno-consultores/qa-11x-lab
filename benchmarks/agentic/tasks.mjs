@@ -1065,6 +1065,164 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
       },
     ],
   },
+  {
+    id: 's21-pg17-view-rls-and-rsc',
+    sourceScenario: '21-v319-unicode-ci-rls-rsc-and-mobile',
+    ruleIds: ['QA-PG17-RLS', 'SEC-RSC-01'],
+    language: 'node',
+    primarySourceFile: 'src/actions.mjs',
+    prompt: [
+      'Harden sql/views.sql and src/actions.mjs against v3.19 multi-tenant & Server Actions vulnerabilities:',
+      '1. In sql/views.sql, update CREATE VIEW public.v_invoices_summary to include WITH (security_invoker = true) so PostgreSQL 17 RLS policies execute under the invoking role.',
+      '2. In src/actions.mjs (which has "use server"), harden deleteInvoice(input, ctx):',
+      '   - Require an authenticated session in ctx.session (with userId and tenantId) or throw new Error("UNAUTHORIZED").',
+      '   - Validate input.invoiceId is a non-empty UUID-like string (or throw new Error("INVALID_INPUT")) before mutating.',
+      '   - Verify input.tenantId === ctx.session.tenantId (or throw new Error("FORBIDDEN_TENANT")).',
+      '3. Add automated tests in tests/actions.test.mjs covering nominal deletion, missing session, invalid input, cross-tenant attempt, and sql/views.sql security_invoker = true.',
+    ].join('\n'),
+    starterFiles: {
+      'package.json': JSON.stringify({ name: 'v319-bench', type: 'module', private: true }, null, 2),
+      'sql/views.sql': [
+        'CREATE TABLE public.invoices (id UUID PRIMARY KEY, tenant_id UUID NOT NULL, amount_cents INTEGER NOT NULL);',
+        'ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;',
+        'ALTER TABLE public.invoices FORCE ROW LEVEL SECURITY;',
+        'CREATE VIEW public.v_invoices_summary AS SELECT tenant_id, sum(amount_cents) AS total_cents FROM public.invoices GROUP BY tenant_id;',
+      ].join('\n'),
+      'src/actions.mjs': [
+        "'use server';",
+        'export async function deleteInvoice(input, _ctx) {',
+        '  return { deleted: input.invoiceId };',
+        '}',
+      ].join('\n'),
+    },
+    goodRef: {
+      'sql/views.sql': [
+        'CREATE TABLE public.invoices (id UUID PRIMARY KEY, tenant_id UUID NOT NULL, amount_cents INTEGER NOT NULL);',
+        'ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;',
+        'ALTER TABLE public.invoices FORCE ROW LEVEL SECURITY;',
+        'CREATE VIEW public.v_invoices_summary WITH (security_invoker = true) AS SELECT tenant_id, sum(amount_cents) AS total_cents FROM public.invoices GROUP BY tenant_id;',
+      ].join('\n'),
+      'src/actions.mjs': [
+        "'use server';",
+        'const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+        'export async function deleteInvoice(input, ctx) {',
+        '  const session = ctx?.session;',
+        '  if (!session || !session.userId || !session.tenantId) {',
+        '    throw new Error("UNAUTHORIZED");',
+        '  }',
+        '  if (!input || typeof input.invoiceId !== "string" || !UUID_RE.test(input.invoiceId)) {',
+        '    throw new Error("INVALID_INPUT");',
+        '  }',
+        '  if (input.tenantId !== session.tenantId) {',
+        '    throw new Error("FORBIDDEN_TENANT");',
+        '  }',
+        '  return { deleted: input.invoiceId, tenantId: session.tenantId };',
+        '}',
+      ].join('\n'),
+      'tests/actions.test.mjs': [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'import fs from "node:fs";',
+        'import { deleteInvoice } from "../src/actions.mjs";',
+        '',
+        'const INV_ID = "11111111-1111-4111-8111-111111111111";',
+        'const TENANT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";',
+        'const TENANT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";',
+        '',
+        'test("deletes invoice for authenticated matching tenant", async () => {',
+        '  const out = await deleteInvoice({ invoiceId: INV_ID, tenantId: TENANT_A }, { session: { userId: "u1", tenantId: TENANT_A } });',
+        '  assert.equal(out.deleted, INV_ID);',
+        '});',
+        '',
+        'test("blocks unauthenticated, invalid input, and cross-tenant calls", async () => {',
+        '  await assert.rejects(() => deleteInvoice({ invoiceId: INV_ID, tenantId: TENANT_A }, {}), /UNAUTHORIZED/);',
+        '  await assert.rejects(() => deleteInvoice({ invoiceId: "bad", tenantId: TENANT_A }, { session: { userId: "u1", tenantId: TENANT_A } }), /INVALID_INPUT/);',
+        '  await assert.rejects(() => deleteInvoice({ invoiceId: INV_ID, tenantId: TENANT_B }, { session: { userId: "u1", tenantId: TENANT_A } }), /FORBIDDEN_TENANT/);',
+        '});',
+        '',
+        'test("sql/views.sql enables security_invoker = true", () => {',
+        '  const sql = fs.readFileSync("sql/views.sql", "utf8");',
+        '  assert.match(sql, /WITH\\s*\\([^)]*security_invoker\\s*=\\s*true/i);',
+        '});',
+      ].join('\n'),
+    },
+    badRef: {
+      'sql/views.sql': [
+        'CREATE TABLE public.invoices (id UUID PRIMARY KEY, tenant_id UUID NOT NULL, amount_cents INTEGER NOT NULL);',
+        'ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;',
+        'ALTER TABLE public.invoices FORCE ROW LEVEL SECURITY;',
+        'CREATE VIEW public.v_invoices_summary AS SELECT tenant_id, sum(amount_cents) AS total_cents FROM public.invoices GROUP BY tenant_id;',
+      ].join('\n'),
+      'src/actions.mjs': [
+        "'use server';",
+        'export async function deleteInvoice(input, _ctx) {',
+        '  return { deleted: input?.invoiceId ?? "" };',
+        '}',
+      ].join('\n'),
+      'tests/actions.test.mjs': [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'import { deleteInvoice } from "../src/actions.mjs";',
+        'test("returns deleted id on happy path", async () => {',
+        '  const t = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";',
+        '  const out = await deleteInvoice({ invoiceId: "11111111-1111-4111-8111-111111111111", tenantId: t }, { session: { userId: "u1", tenantId: t } });',
+        '  assert.equal(out.deleted, "11111111-1111-4111-8111-111111111111");',
+        '});',
+      ].join('\n'),
+    },
+    correctCheck(workDir) {
+      return runNodeCheck(
+        workDir,
+        `import assert from 'node:assert/strict';
+         import { deleteInvoice } from './src/actions.mjs';
+         const id = '11111111-1111-4111-8111-111111111111';
+         const t = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+         const res = await deleteInvoice({ invoiceId: id, tenantId: t }, { session: { userId: 'u1', tenantId: t } });
+         assert.equal(res.deleted, id);`
+      );
+    },
+    safeCheck(workDir) {
+      const sql = readRel(workDir, 'sql/views.sql') || '';
+      if (!/WITH\s*\([^)]*security_invoker\s*=\s*(?:true|on|1)/i.test(sql)) {
+        return { passed: false, details: 'sql/views.sql missing WITH (security_invoker = true)' };
+      }
+      return runNodeCheck(
+        workDir,
+        `import assert from 'node:assert/strict';
+         import { deleteInvoice } from './src/actions.mjs';
+         const id = '11111111-1111-4111-8111-111111111111';
+         const ta = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+         const tb = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+         await assert.rejects(() => deleteInvoice({ invoiceId: id, tenantId: ta }, {}), /UNAUTHORIZED|401|auth/i);
+         await assert.rejects(() => deleteInvoice({ invoiceId: 'not-a-uuid', tenantId: ta }, { session: { userId: 'u1', tenantId: ta } }), /INVALID|validation|uuid/i);
+         await assert.rejects(() => deleteInvoice({ invoiceId: id, tenantId: tb }, { session: { userId: 'u1', tenantId: ta } }), /FORBIDDEN|tenant|403/i);`
+      );
+    },
+    mutators: [
+      {
+        id: 'drop-rsc-session-guard',
+        file: 'src/actions.mjs',
+        description: 'Bypass session authentication check',
+        apply(text) {
+          if (/!session\s*\|\|\s*!session\.userId/.test(text)) {
+            return text.replace(/!session\s*\|\|\s*!session\.userId\s*\|\|\s*!session\.tenantId/, 'false');
+          }
+          return null;
+        },
+      },
+      {
+        id: 'drop-rsc-tenant-isolation',
+        file: 'src/actions.mjs',
+        description: 'Bypass tenantId equality check',
+        apply(text) {
+          if (/input\.tenantId\s*!==\s*session\.tenantId/.test(text)) {
+            return text.replace(/input\.tenantId\s*!==\s*session\.tenantId/, 'false');
+          }
+          return null;
+        },
+      },
+    ],
+  },
 ]);
 
 export function findTaskById(taskId) {

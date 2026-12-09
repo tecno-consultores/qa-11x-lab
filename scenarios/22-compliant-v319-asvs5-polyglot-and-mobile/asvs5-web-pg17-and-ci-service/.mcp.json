@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "qa-11x": {
+      "command": "npx",
+      "args": ["-y", "@sinfallas/mcp-qa-11x@3.19.0"],
+      "env": {
+        "QA_TOKEN": "${QA_TOKEN}"
+      }
+    }
+  }
+}

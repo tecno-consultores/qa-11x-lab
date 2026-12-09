@@ -1,0 +1,86 @@
+{
+  "scenario": "21-v319-unicode-ci-rls-rsc-and-mobile",
+  "kind": "polyglot-security-and-parity",
+  "description": "Negative v3.19 benchmark covering SEC-17 (Trojan Source BiDi, U+E0100..U+E01EF variation selector smuggling in AGENTS.md, .mcp.json plaintext token / unpinned npx / tool-poisoning), GitHub Actions zizmor rules (SEC-CI-INJECT-01, SEC-CI-PR-TARGET-01, SEC-CI-ARTIPACKED-01 blocking in enterprise tier), PG17 RLS views without security_invoker (QA-PG17-RLS + VIBE-RLS-002), React Server Actions without schema/session (SEC-RSC-01 + VIBE-TYPE-003), module-level SSR ref/reactive leak (QA-SSR-HYDRATION-01), unsigned webhook + missing lockfile/wildcard deps (VIBE-SEC-001 + VIBE-QA-005), Spring Boot Actuator wildcard + Go Slowloris http.ListenAndServe (SEC-07), and OWASP MASVS mobile misconfigurations (SEC-MOB-01).",
+  "subprojects": {
+    "unicode-mcp-and-ci-trap": {
+      "expected_stacks": ["node-backend"],
+      "security_audit_expectations": {
+        "expected_passed": false,
+        "required_rule_ids": [
+          "SEC-17",
+          "SEC-CI-INJECT-01",
+          "SEC-CI-PR-TARGET-01",
+          "SEC-CI-ARTIPACKED-01"
+        ],
+        "required_file_rules": [
+          { "rule_id": "SEC-17", "file_ends_with": "src/auth.ts" },
+          { "rule_id": "SEC-17", "file_ends_with": "AGENTS.md" },
+          { "rule_id": "SEC-17", "file_ends_with": ".mcp.json" },
+          { "rule_id": "SEC-CI-INJECT-01", "file_ends_with": ".github/workflows/ci.yml" },
+          { "rule_id": "SEC-CI-PR-TARGET-01", "file_ends_with": ".github/workflows/ci.yml" },
+          { "rule_id": "SEC-CI-ARTIPACKED-01", "file_ends_with": ".github/workflows/ci.yml" }
+        ]
+      },
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["security_stig_owasp_clean"],
+        "required_blocker_substrings": [
+          "SEC-CI-ARTIPACKED-01"
+        ]
+      }
+    },
+    "pg17-rsc-ssr-and-vibe-trap": {
+      "expected_stacks": ["vue3"],
+      "security_audit_expectations": {
+        "expected_passed": false,
+        "required_rule_ids": [
+          "QA-PG17-RLS",
+          "SEC-RSC-01",
+          "QA-SSR-HYDRATION-01"
+        ],
+        "required_file_rules": [
+          { "rule_id": "QA-PG17-RLS", "file_ends_with": "sql/schema.sql" },
+          { "rule_id": "SEC-RSC-01", "file_ends_with": "src/actions/billing.ts" },
+          { "rule_id": "QA-SSR-HYDRATION-01", "file_ends_with": "composables/session.ts" }
+        ]
+      },
+      "vibe_audit_expectations": {
+        "expected_verdict": "RESCUE_REQUIRED",
+        "required_rule_ids": [
+          "VIBE-RLS-002",
+          "VIBE-TYPE-003",
+          "VIBE-SEC-001",
+          "VIBE-QA-005"
+        ],
+        "require_actionable_4_fields": true,
+        "required_message_substrings": [
+          "security_invoker",
+          "use server",
+          "HMAC",
+          "lockfile"
+        ]
+      }
+    },
+    "polyglot-actuator-go-and-mobile-trap": {
+      "expected_stacks": ["java", "go", "flutter"],
+      "security_audit_expectations": {
+        "expected_passed": false,
+        "required_rule_ids": [
+          "SEC-07",
+          "SEC-MOB-01"
+        ],
+        "required_file_rules": [
+          { "rule_id": "SEC-07", "file_ends_with": "src/main/resources/application.properties" },
+          { "rule_id": "SEC-07", "file_ends_with": "cmd/api/main.go" },
+          { "rule_id": "SEC-MOB-01", "file_ends_with": "android/app/src/main/AndroidManifest.xml" },
+          { "rule_id": "SEC-MOB-01", "file_ends_with": "ios/Runner/Info.plist" },
+          { "rule_id": "SEC-MOB-01", "file_ends_with": "capacitor.config.ts" },
+          { "rule_id": "SEC-MOB-01", "file_ends_with": "android/app/src/main/MainActivity.kt" },
+          { "rule_id": "SEC-MOB-01", "file_ends_with": "src/storage.ts" },
+          { "rule_id": "SEC-MOB-01", "file_ends_with": "lib/token_store.dart" }
+        ]
+      }
+    }
+  }
+}
