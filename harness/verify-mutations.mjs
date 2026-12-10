@@ -192,7 +192,34 @@ async function checkBootstrapMerge(ctx) {
         'py-core-lib pyproject.toml must preserve project name'
       );
       assert.equal(gitDiffForFile(pyDir, 'src/calculator.py'), '', 'py-core-lib source must stay untouched');
+      // B-001 / LAB2-P01: mutmut_gates.py (script .py no-shebang) NO debe recibir +x (0o111 == 0)
+      const mutmutGatesPath = path.join(pyDir, 'mutmut_gates.py');
+      assert.ok(fs.existsSync(mutmutGatesPath), `Expected bootstrapped python mutmut_gates.py at ${mutmutGatesPath}`);
+      assert.equal(
+        fs.statSync(mutmutGatesPath).mode & 0o111,
+        0,
+        'mutmut_gates.py must not have executable permission bits set (mode & 0o111 === 0)'
+      );
+      // Brownfield second pass on py-core-lib with pre-seeded tox.ini (no mutmut_gates.py pre-seed)
+      const toxPath = path.join(pyDir, 'tox.ini');
+      fs.writeFileSync(toxPath, '[tox]\nenvlist = py315\n', 'utf8');
+      await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
+        project_path: pyDir,
+        stack: 'python',
+        dry_run: false,
+        create_backup: true,
+      });
+      assert.equal(
+        readUtf8(toxPath).includes('# --- Añadido por QA 11X Blueprints ---'),
+        false,
+        'Brownfield tox.ini must never be corrupted with gitignore/npmrc merge markers'
+      );
 
+      // Brownfield double-pass on api-node with tsconfig.json + vitest.config.ts pre-seeded
+      const tsConfigPath = path.join(apiNodeDir, 'tsconfig.json');
+      if (!fs.existsSync(tsConfigPath)) {
+        fs.writeFileSync(tsConfigPath, JSON.stringify({ compilerOptions: { strict: true, target: 'ES2022' } }, null, 2), 'utf8');
+      }
       const nodeRes = await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
         project_path: apiNodeDir,
         stack: 'node-backend',
@@ -214,9 +241,53 @@ async function checkBootstrapMerge(ctx) {
         readUtf8(vitestCfgPath).includes('include:'),
         'bootstrapped node-backend vitest.config.ts must define explicit Vitest 4 coverage.include'
       );
+      // Second brownfield pass: tsconfig.json must remain valid JSON and vitest.config.ts must stay clean
+      await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
+        project_path: apiNodeDir,
+        stack: 'node-backend',
+        dry_run: false,
+        create_backup: true,
+      });
+      const parsedTsConfig = JSON.parse(readUtf8(tsConfigPath));
+      assert.equal(typeof parsedTsConfig, 'object', 'api-node tsconfig.json must remain valid JSON after double brownfield pass');
+      assert.equal(
+        readUtf8(tsConfigPath).includes('# --- Añadido por QA 11X Blueprints ---'),
+        false,
+        'api-node tsconfig.json must not contain # --- Añadido... corruption markers'
+      );
+      assert.equal(
+        readUtf8(vitestCfgPath).includes('# --- Añadido por QA 11X Blueprints ---'),
+        false,
+        'api-node vitest.config.ts must not contain # --- Añadido... corruption markers'
+      );
       assert.equal(gitDiffForFile(apiNodeDir, 'src/server.ts'), '', 'api-node src/server.ts must stay untouched');
 
+      const canonicalGitignoreEntries = [
+        'graphify-out/',
+        '.agents/ACTIVE_TASK.md',
+        '.agents/.qa-evidence.json',
+        '.agents/.qa-11x-version',
+        '.agents/.cache/',
+        '.agents/backups/',
+        '.agents/proposals/',
+        '.agents/artifacts/',
+        '.agents/tmp/',
+        '.agents/mcp_config.json',
+        '*.11x-backup',
+        '*.11x-incoming',
+        '.agents/**/*.bak',
+      ];
+
+      // Brownfield double-pass on api-go with pre-seeded .golangci.yml + canonical .gitignore verification (B-011)
+      const golangciPath = path.join(goDir, '.golangci.yml');
+      fs.writeFileSync(golangciPath, 'version: "2"\nlinters:\n  default: standard\n', 'utf8');
       const goRes = await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
+        project_path: goDir,
+        stack: 'go',
+        dry_run: false,
+        create_backup: true,
+      });
+      await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
         project_path: goDir,
         stack: 'go',
         dry_run: false,
@@ -227,9 +298,27 @@ async function checkBootstrapMerge(ctx) {
         readUtf8(path.join(goDir, 'go.mod')).includes('module acme.local/telemetry'),
         'api-go go.mod must stay intact'
       );
+      assert.equal(
+        readUtf8(golangciPath).includes('# --- Añadido por QA 11X Blueprints ---'),
+        false,
+        'api-go .golangci.yml must not be corrupted on brownfield pass'
+      );
+      const goGitignore = readUtf8(path.join(goDir, '.gitignore'));
+      for (const entry of canonicalGitignoreEntries) {
+        assert.ok(goGitignore.includes(entry), `api-go .gitignore missing canonical entry '${entry}'`);
+      }
       assert.equal(gitDiffForFile(goDir, 'cmd/server/main.go'), '', 'api-go source must stay untouched');
 
+      // Brownfield double-pass on api-rust with pre-seeded deny.toml + canonical .gitignore verification (B-011)
+      const denyTomlPath = path.join(rustDir, 'deny.toml');
+      fs.writeFileSync(denyTomlPath, '[advisories]\nignore = []\n', 'utf8');
       const rustRes = await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
+        project_path: rustDir,
+        stack: 'rust',
+        dry_run: false,
+        create_backup: true,
+      });
+      await ctx.callToolExpectOk(ctx.client, 'bootstrap_or_merge_11x', {
         project_path: rustDir,
         stack: 'rust',
         dry_run: false,
@@ -240,9 +329,77 @@ async function checkBootstrapMerge(ctx) {
         readUtf8(path.join(rustDir, 'Cargo.toml')).includes('name = "billing-rs"'),
         'api-rust Cargo.toml must stay intact'
       );
+      assert.equal(
+        readUtf8(denyTomlPath).includes('# --- Añadido por QA 11X Blueprints ---'),
+        false,
+        'api-rust deny.toml must not be corrupted on brownfield pass'
+      );
+      const rustGitignore = readUtf8(path.join(rustDir, '.gitignore'));
+      for (const entry of canonicalGitignoreEntries) {
+        assert.ok(rustGitignore.includes(entry), `api-rust .gitignore missing canonical entry '${entry}'`);
+      }
       assert.equal(gitDiffForFile(rustDir, 'src/main.rs'), '', 'api-rust source must stay untouched');
 
-      return `pyChanges=${pyRes.applied_changes.length}, nodeChanges=${nodeRes.applied_changes.length}, goChanges=${goRes.applied_changes.length}, rustChanges=${rustRes.applied_changes.length}`;
+      // LAB-P09 / R-005: ephemeral /tmp symlink escape guard on bootstrap_or_merge_11x (.gitignore apply + AGENTS.md dry_run)
+      const symTarget = path.join(ctx.sandboxDir, '.mut-tmp-symlink-outside-target');
+      const symWs = path.join(ctx.sandboxDir, '.mut-tmp-symlink-ws');
+      const symAgentsWs = path.join(ctx.sandboxDir, '.mut-tmp-symlink-agents-ws');
+      fs.rmSync(symTarget, { recursive: true, force: true });
+      fs.rmSync(symWs, { recursive: true, force: true });
+      fs.rmSync(symAgentsWs, { recursive: true, force: true });
+      fs.mkdirSync(symTarget, { recursive: true });
+      fs.mkdirSync(symWs, { recursive: true });
+      fs.mkdirSync(symAgentsWs, { recursive: true });
+      try {
+        fs.writeFileSync(path.join(symTarget, 'secret.txt'), 'outside\n', 'utf8');
+        fs.symlinkSync(path.join(symTarget, 'secret.txt'), path.join(symWs, '.gitignore'));
+        const symRes = await ctx.client.callTool({
+          name: 'bootstrap_or_merge_11x',
+          arguments: {
+            project_path: symWs,
+            stack: 'python',
+            dry_run: false,
+            create_backup: false,
+          },
+        });
+        assert.equal(
+          readUtf8(path.join(symTarget, 'secret.txt')),
+          'outside\n',
+          'Symlink target outside workspace must never be overwritten by bootstrap_or_merge_11x'
+        );
+        assert.ok(
+          symRes.isError === true || JSON.stringify(symRes).toLowerCase().includes('symlink'),
+          `Expected fail-closed symlink rejection on .gitignore, got: ${JSON.stringify(symRes).slice(0, 240)}`
+        );
+
+        // R-005 probe 2: AGENTS.md symlink escape must fail closed even during dry_run=true
+        fs.symlinkSync(path.join(symTarget, 'secret.txt'), path.join(symAgentsWs, 'AGENTS.md'));
+        const symAgentsRes = await ctx.client.callTool({
+          name: 'bootstrap_or_merge_11x',
+          arguments: {
+            project_path: symAgentsWs,
+            stack: 'python',
+            dry_run: true,
+            create_backup: false,
+          },
+        });
+        assert.equal(
+          readUtf8(path.join(symTarget, 'secret.txt')),
+          'outside\n',
+          'Symlink target outside workspace must stay untouched on AGENTS.md dry_run probe'
+        );
+        assert.equal(
+          symAgentsRes.isError,
+          true,
+          `Expected isError=true on AGENTS.md symlink escape (dry_run=true), got: ${JSON.stringify(symAgentsRes).slice(0, 240)}`
+        );
+      } finally {
+        fs.rmSync(symTarget, { recursive: true, force: true });
+        fs.rmSync(symWs, { recursive: true, force: true });
+        fs.rmSync(symAgentsWs, { recursive: true, force: true });
+      }
+
+      return `pyChanges=${pyRes.applied_changes.length}(mutmutNoExec=OK), nodeDoublePass=OK, goChanges=${goRes.applied_changes.length}(13gitignore=OK), rustChanges=${rustRes.applied_changes.length}(13gitignore=OK), symlinkGuard=OK`;
     }
   );
 }

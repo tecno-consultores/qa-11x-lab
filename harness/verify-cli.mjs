@@ -19,15 +19,23 @@ const upstreamDir =
 const sandboxDir = process.env.QA11X_SANDBOX_DIR ?? '/tmp/qa-11x-sandbox';
 const distIndexJs = path.join(upstreamDir, 'mcp-server', 'dist', 'index.js');
 
-function runCli(args, { cwd = sandboxDir, env = {} } = {}) {
+function runCli(args, { cwd = sandboxDir, env = {}, omitLocalBlueprintsPath = false } = {}) {
+  const baseEnv = {
+    ...process.env,
+    HOME: '/tmp',
+    QA11X_WORKSPACE_ROOTS: sandboxDir,
+  };
+  if (omitLocalBlueprintsPath) {
+    delete baseEnv.QA_BLUEPRINTS_LOCAL_PATH;
+    delete baseEnv.QA_BLUEPRINTS_CACHE_DIR;
+  } else {
+    baseEnv.QA_BLUEPRINTS_LOCAL_PATH = upstreamDir;
+  }
   return spawnSync(process.execPath, [distIndexJs, ...args], {
     cwd,
     encoding: 'utf8',
     env: {
-      ...process.env,
-      HOME: '/tmp',
-      QA11X_WORKSPACE_ROOTS: sandboxDir,
-      QA_BLUEPRINTS_LOCAL_PATH: upstreamDir,
+      ...baseEnv,
       ...env,
     },
   });
@@ -551,6 +559,77 @@ function checkCliSandboxZeroFootprint() {
   return `cleanRepos=${checked.length}, leftoverTmp=0`;
 }
 
+function checkConsumerModeCatalogPin() {
+  const clean22Dir = path.join(
+    sandboxDir,
+    '22-compliant-v319-asvs5-polyglot-and-mobile',
+    'asvs5-web-pg17-and-ci-service'
+  );
+  const upstreamManifestPath = path.join(upstreamDir, 'manifest.json');
+  assert.ok(fs.existsSync(upstreamManifestPath), `Missing upstream manifest.json: ${upstreamManifestPath}`);
+
+  const tmpHome = path.join(sandboxDir, '.cli-tmp-consumer-catalog-pin');
+  fs.rmSync(tmpHome, { recursive: true, force: true });
+  const cacheDir = path.join(tmpHome, '.cache', 'qa-11x-blueprints');
+  fs.mkdirSync(cacheDir, { recursive: true });
+  try {
+    const manifestRaw = fs.readFileSync(upstreamManifestPath, 'utf8');
+    const cachedManifestPath = path.join(cacheDir, 'manifest.json');
+    fs.writeFileSync(cachedManifestPath, manifestRaw, 'utf8');
+
+    // 1. Modo consumidor real (SIN QA_BLUEPRINTS_LOCAL_PATH): resuelve pin desde ~/.cache/qa-11x-blueprints/manifest.json
+    const docConsumer = runCli(['doctor', '--dir', clean22Dir, '--offline', '--json'], {
+      omitLocalBlueprintsPath: true,
+      env: { HOME: tmpHome },
+    });
+    const docConsumerJson = parseJsonStdout(docConsumer, 'doctor(consumer-cache-pin)');
+    assert.equal(
+      docConsumerJson.mcp_tools_catalog?.status,
+      'VERIFIED',
+      `Consumer mode doctor must VERIFY cached manifest pin without QA_BLUEPRINTS_LOCAL_PATH, got: ${JSON.stringify(docConsumerJson.mcp_tools_catalog)}`
+    );
+    assert.equal(docConsumerJson.mcp_tools_catalog?.tool_count, 20);
+    assert.equal(docConsumerJson.mcp_tools_catalog?.manifest_source, cachedManifestPath);
+
+    // 2. Tampering en caché consumidor -> MISMATCH en doctor (exit 1) y certify (gate_passed=false)
+    const parsedManifest = JSON.parse(manifestRaw);
+    parsedManifest.mcp_tools_catalog_sha256 = '0'.repeat(64);
+    fs.writeFileSync(cachedManifestPath, JSON.stringify(parsedManifest, null, 2), 'utf8');
+
+    const docTampered = runCli(['doctor', '--dir', clean22Dir, '--offline', '--json'], {
+      omitLocalBlueprintsPath: true,
+      env: { HOME: tmpHome },
+    });
+    const docTamperedJson = parseJsonStdout(docTampered, 'doctor(consumer-cache-tampered)');
+    assert.equal(docTampered.status, 1, 'Tampered cached manifest must fail doctor with exit 1');
+    assert.equal(
+      docTamperedJson.mcp_tools_catalog?.status,
+      'MISMATCH',
+      `Expected MISMATCH on tampered cache manifest, got: ${JSON.stringify(docTamperedJson.mcp_tools_catalog)}`
+    );
+
+    const certTampered = runCli(['certify', '--dir', clean22Dir, '--offline', '--json'], {
+      omitLocalBlueprintsPath: true,
+      env: { HOME: tmpHome },
+    });
+    const certTamperedJson = parseJsonStdout(certTampered, 'certify(consumer-cache-tampered)');
+    assert.notEqual(certTampered.status, 0, 'Tampered cached manifest must block certify');
+    assert.equal(
+      certTamperedJson.certify?.gate_passed,
+      false,
+      'Tampered cached manifest must set certify.gate_passed=false'
+    );
+    assert.ok(
+      (certTamperedJson.certify?.blockers ?? []).some((b) => String(b).includes('mcp_tools_catalog')),
+      `Expected mcp_tools_catalog blocker in certify, got: ${JSON.stringify(certTamperedJson.certify?.blockers)}`
+    );
+
+    return 'consumerPin=VERIFIED(no-local-override), tamperedDoctor=MISMATCH(exit1), tamperedCertify=BLOCKED';
+  } finally {
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  }
+}
+
 function main() {
   assert.ok(fs.existsSync(distIndexJs), `Missing local MCP build: ${distIndexJs}`);
   assert.ok(fs.existsSync(sandboxDir), `Missing sandbox dir: ${sandboxDir}`);
@@ -565,6 +644,7 @@ function main() {
     ['cli:install-skill', checkInstallSkill],
     ['cli:uninstall-and-scorecard', checkUninstallScorecardAndLang],
     ['cli:exclusive-contracts-and-v319', checkExclusiveContractsAndV319],
+    ['cli:consumer-mode-catalog-pin', checkConsumerModeCatalogPin],
     ['cli:sandbox-zero-footprint', checkCliSandboxZeroFootprint],
   ];
 
