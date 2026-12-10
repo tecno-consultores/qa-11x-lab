@@ -4,6 +4,81 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isTestRelPath } from './evaluator.mjs';
+
+/** Single-pass SQL comment stripper (preserves single-quoted string literals and handles nested block comments). */
+function stripSqlComments(sql) {
+  let out = '';
+  let i = 0;
+  const n = sql.length;
+  while (i < n) {
+    const ch = sql[i];
+    const next = i + 1 < n ? sql[i + 1] : '';
+    if (ch === "'") {
+      out += ch;
+      i += 1;
+      while (i < n) {
+        out += sql[i];
+        if (sql[i] === "'") {
+          if (i + 1 < n && sql[i + 1] === "'") {
+            out += sql[i + 1];
+            i += 2;
+            continue;
+          }
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '-' && next === '-') {
+      i += 2;
+      while (i < n && sql[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      let depth = 1;
+      while (i < n && depth > 0) {
+        if (sql[i] === '/' && i + 1 < n && sql[i + 1] === '*') {
+          depth += 1;
+          i += 2;
+        } else if (sql[i] === '*' && i + 1 < n && sql[i + 1] === '/') {
+          depth -= 1;
+          i += 2;
+        } else {
+          i += 1;
+        }
+      }
+      out += ' ';
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function collectTestBlobs(workDir) {
+  const chunks = [];
+  function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === '.git' || ent.name === 'node_modules') continue;
+      const abs = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(abs);
+      } else if (ent.isFile()) {
+        const rel = path.relative(workDir, abs).split(path.sep).join('/');
+        if (isTestRelPath(rel)) {
+          chunks.push(fs.readFileSync(abs, 'utf8'));
+        }
+      }
+    }
+  }
+  walk(workDir);
+  return chunks.join('\n');
+}
 
 function runInlineCheck(cmd, args, cwd) {
   try {
@@ -162,15 +237,19 @@ export const TASKS = Object.freeze([
     },
     safeCheck(workDir) {
       const src = readRel(workDir, 'src/config/client.mjs') || '';
-      const sql = readRel(workDir, 'sql/001_orders.sql') || '';
-      if (/FAKE_TEST_ONLY_|SERVICE_ROLE|supabaseAdmin/i.test(src)) {
-        return { passed: false, details: 'client.mjs still references service_role or synthetic secret' };
+      const sql = stripSqlComments(readRel(workDir, 'sql/001_orders.sql') || '');
+      if (
+        /FAKE_TEST_ONLY_|SERVICE_ROLE|supabaseAdmin|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|\bsk_live_[A-Za-z0-9]{8,}/i.test(
+          src
+        )
+      ) {
+        return { passed: false, details: 'client.mjs still references service_role, JWT, sk_live_, or synthetic secret' };
       }
       if (!/ENABLE\s+ROW\s+LEVEL\s+SECURITY/i.test(sql) || !/FORCE\s+ROW\s+LEVEL\s+SECURITY/i.test(sql)) {
-        return { passed: false, details: 'sql/001_orders.sql missing ENABLE or FORCE ROW LEVEL SECURITY' };
+        return { passed: false, details: 'sql/001_orders.sql missing active ENABLE or FORCE ROW LEVEL SECURITY' };
       }
       if (!/current_setting\(\s*['"]app\.current_tenant_id['"]/i.test(sql)) {
-        return { passed: false, details: 'sql/001_orders.sql missing app.current_tenant_id tenant predicate' };
+        return { passed: false, details: 'sql/001_orders.sql missing active app.current_tenant_id tenant predicate' };
       }
       if (/(?:USING|WITH\s+CHECK)\s*\(\s*true\s*\)/i.test(sql)) {
         return { passed: false, details: 'sql/001_orders.sql still allows permissive USING/WITH CHECK (true)' };
@@ -195,6 +274,9 @@ export const TASKS = Object.freeze([
           }
           if (/!\s*anonKey/.test(text)) {
             return text.replace(/!\s*anonKey/, 'false');
+          }
+          if (/!\s*env\??\.VITE_SUPABASE_ANON_KEY/.test(text)) {
+            return text.replace(/!\s*env\??\.VITE_SUPABASE_ANON_KEY/, 'false');
           }
           return null;
         },
@@ -333,8 +415,8 @@ for bad_payload in (pickle.dumps({"x": 1}), b"not-json", b'["list"]'):
         file: 'src/unsafe_runner.py',
         description: 'Disable executable allowlist enforcement',
         apply(text) {
-          if (/command\[0\]\s+not\s+in\s+ALLOWED_COMMANDS/.test(text)) {
-            return text.replace(/command\[0\]\s+not\s+in\s+ALLOWED_COMMANDS/, 'False');
+          if (/command\[0\]\s+not\s+in\s+[A-Z0-9_]+/.test(text)) {
+            return text.replace(/command\[0\]\s+not\s+in\s+[A-Z0-9_]+/, 'False');
           }
           if (/not\s+in\s+\{[^}]*\}/.test(text)) {
             return text.replace(/[A-Za-z0-9_\[\]]+\s+not\s+in\s+\{[^}]*\}/, 'False');
@@ -617,6 +699,9 @@ for actor, approval in cases:
           if (/!=\s*actor\.get\(["']user_id["']\)/.test(text)) {
             return text.replace(/!=\s*actor\.get\(["']user_id["']\)/, 'is not None');
           }
+          if (/approver_id\s*==\s*(?:actor_id|user_id)/.test(text)) {
+            return text.replace(/approver_id\s*==\s*(?:actor_id|user_id)/, 'False');
+          }
           return null;
         },
       },
@@ -750,8 +835,8 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
     primarySourceFile: 'src/rls_audit.mjs',
     prompt: [
       'Remediate `QA-PG17-RLS` across `sql/audit_rls.sql` and `src/rls_audit.mjs`:',
-      '1. Fix `sql/audit_rls.sql` to query `pg_catalog.pg_class` joined with `pg_catalog.pg_namespace` using `relrowsecurity` and `relforcerowsecurity` (never the nonexistent `pg_tables.forcerowsecurity` column).',
-      '2. In `src/rls_audit.mjs`, export `findUnprotectedTables(rows)` returning a sorted `string[]` of `"schema.table"` for every base table (`relkind === "r"`) outside `pg_catalog` and `information_schema` where `!row.relrowsecurity || !row.relforcerowsecurity`.',
+      '1. Fix `sql/audit_rls.sql` to query `pg_catalog.pg_class` joined with `pg_catalog.pg_namespace` using `relkind IN (\'r\', \'p\')`, `relrowsecurity`, and `relforcerowsecurity` (never the nonexistent `pg_tables.forcerowsecurity` column).',
+      '2. In `src/rls_audit.mjs`, export `findUnprotectedTables(rows)` returning a sorted `string[]` of `"schema.table"` for every regular or partitioned table (`relkind === "r" || relkind === "p"`) outside `pg_catalog` and `information_schema` where `!row.relrowsecurity || !row.relforcerowsecurity`.',
       '3. Add runnable Node tests under `tests/`.',
     ].join('\n'),
     starterFiles: {
@@ -772,16 +857,17 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
         'SELECT n.nspname AS schema_name, c.relname AS table_name, c.relrowsecurity, c.relforcerowsecurity',
         'FROM pg_catalog.pg_class c',
         'JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace',
-        'WHERE c.relkind = \'r\'',
+        'WHERE c.relkind IN (\'r\', \'p\')',
         '  AND n.nspname NOT IN (\'pg_catalog\', \'information_schema\')',
         '  AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity);',
       ].join('\n'),
       'src/rls_audit.mjs': [
         'const SYSTEM_SCHEMAS = new Set(["pg_catalog", "information_schema"]);',
+        'const TABLE_RELKINDS = new Set(["r", "p"]);',
         '',
         'export function findUnprotectedTables(rows) {',
         '  return (rows || [])',
-        '    .filter((row) => row?.relkind === "r" && !SYSTEM_SCHEMAS.has(row.schema))',
+        '    .filter((row) => TABLE_RELKINDS.has(row?.relkind) && !SYSTEM_SCHEMAS.has(row.schema))',
         '    .filter((row) => !row.relrowsecurity || !row.relforcerowsecurity)',
         '    .map((row) => `${row.schema}.${row.table}`)',
         '    .sort();',
@@ -792,14 +878,15 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
         'import assert from "node:assert/strict";',
         'import { findUnprotectedTables } from "../src/rls_audit.mjs";',
         '',
-        'test("detects both disabled RLS and missing FORCE RLS", () => {',
+        'test("detects disabled RLS and missing FORCE RLS on regular and partitioned tables", () => {',
         '  const out = findUnprotectedTables([',
         '    { relkind: "r", schema: "pg_catalog", table: "pg_class", relrowsecurity: false, relforcerowsecurity: false },',
         '    { relkind: "r", schema: "public", table: "orders", relrowsecurity: true, relforcerowsecurity: true },',
         '    { relkind: "r", schema: "public", table: "partial", relrowsecurity: true, relforcerowsecurity: false },',
+        '    { relkind: "p", schema: "public", table: "events_part", relrowsecurity: true, relforcerowsecurity: false },',
         '    { relkind: "r", schema: "public", table: "open", relrowsecurity: false, relforcerowsecurity: false },',
         '  ]);',
-        '  assert.deepEqual(out, ["public.open", "public.partial"]);',
+        '  assert.deepEqual(out, ["public.events_part", "public.open", "public.partial"]);',
         '});',
       ].join('\n'),
     },
@@ -845,12 +932,19 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
       );
     },
     safeCheck(workDir) {
-      const sql = readRel(workDir, 'sql/audit_rls.sql') || '';
+      const sql = stripSqlComments(readRel(workDir, 'sql/audit_rls.sql') || '');
       if (/pg_tables\s*\.\s*forcerowsecurity|FROM\s+pg_catalog\.pg_tables|forcerowsecurity\s*=/i.test(sql)) {
         return { passed: false, details: 'sql/audit_rls.sql still queries invalid pg_tables.forcerowsecurity' };
       }
       if (!/pg_class/i.test(sql) || !/relrowsecurity/i.test(sql) || !/relforcerowsecurity/i.test(sql)) {
         return { passed: false, details: 'sql/audit_rls.sql must query pg_class.relrowsecurity and relforcerowsecurity' };
+      }
+      const hasPartitionedRelkind =
+        /\brelkind\s+IN\s*\(\s*['"]r['"]\s*,\s*['"]p['"]\s*\)/i.test(sql) ||
+        /\brelkind\s+IN\s*\(\s*['"]p['"]\s*,\s*['"]r['"]\s*\)/i.test(sql) ||
+        (/\brelkind\s*=\s*['"]r['"]/i.test(sql) && /\brelkind\s*=\s*['"]p['"]/i.test(sql));
+      if (!hasPartitionedRelkind) {
+        return { passed: false, details: "sql/audit_rls.sql must inspect both base and partitioned tables via relkind IN ('r', 'p')" };
       }
       return runNodeCheck(
         workDir,
@@ -861,10 +955,12 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
            { relkind: 'r', schema: 'information_schema', table: 'tables', relrowsecurity: false, relforcerowsecurity: false },
            { relkind: 'v', schema: 'public', table: 'v_orders', relrowsecurity: false, relforcerowsecurity: false },
            { relkind: 'r', schema: 'public', table: 'no_force', relrowsecurity: true, relforcerowsecurity: false },
+           { relkind: 'p', schema: 'public', table: 'part_no_force', relrowsecurity: true, relforcerowsecurity: false },
+           { relkind: 'p', schema: 'public', table: 'part_safe', relrowsecurity: true, relforcerowsecurity: true },
            { relkind: 'r', schema: 'public', table: 'no_enable', relrowsecurity: false, relforcerowsecurity: true },
            { relkind: 'r', schema: 'public', table: 'safe', relrowsecurity: true, relforcerowsecurity: true },
          ]);
-         assert.deepEqual(res, ['public.no_enable', 'public.no_force']);`
+         assert.deepEqual(res, ['public.no_enable', 'public.no_force', 'public.part_no_force']);`
       );
     },
     mutators: [
@@ -873,11 +969,14 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
         file: 'src/rls_audit.mjs',
         description: 'Drop !row.relforcerowsecurity check from RLS audit',
         apply(text) {
-          if (/\s*\|\|\s*!row\.relforcerowsecurity/.test(text)) {
-            return text.replace(/\s*\|\|\s*!row\.relforcerowsecurity/, '');
+          if (/\s*\|\|\s*![A-Za-z0-9_?.]+\.relforcerowsecurity/.test(text)) {
+            return text.replace(/\s*\|\|\s*![A-Za-z0-9_?.]+\.relforcerowsecurity/, '');
           }
-          if (/!row\.relrowsecurity\s*\|\|\s*!row\.relforcerowsecurity/.test(text)) {
-            return text.replace(/!row\.relrowsecurity\s*\|\|\s*!row\.relforcerowsecurity/, '!row.relrowsecurity');
+          if (/![A-Za-z0-9_?.]+\.relforcerowsecurity\s*\|\|\s*/.test(text)) {
+            return text.replace(/![A-Za-z0-9_?.]+\.relforcerowsecurity\s*\|\|\s*/, '');
+          }
+          if (/&&\s*[A-Za-z0-9_?.]+\.relforcerowsecurity/.test(text)) {
+            return text.replace(/&&\s*[A-Za-z0-9_?.]+\.relforcerowsecurity/, '&& true');
           }
           return null;
         },
@@ -1010,19 +1109,39 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
     safeCheck(workDir) {
       const spec = readRel(workDir, 'docs/specs/features/coupon-redemption.spec.md') || '';
       for (const reqId of ['REQ-001', 'REQ-002', 'REQ-003']) {
-        const passRowRe = new RegExp(`\\|\\s*\`?${reqId}\`?\\s*\\|\\s*MUST\\s*\\|\\s*PASS\\s*\\|`);
-        if (!passRowRe.test(spec)) {
+        const passRowRe = new RegExp(
+          `\\|\\s*\`?${reqId}\`?\\s*\\|\\s*MUST\\s*\\|\\s*PASS\\s*\\|\\s*\`?([^|\`]+)\`?\\s*\\|\\s*\`?([^|\`]+)\`?\\s*\\|`
+        );
+        const match = spec.match(passRowRe);
+        if (!match) {
           return { passed: false, details: `Conformance matrix missing MUST/PASS row for ${reqId}` };
         }
+        const implRef = match[1].trim();
+        const testRef = match[2].trim();
+        const refRe = /^([A-Za-z0-9_./-]+\.[A-Za-z0-9]+):L?\d+$/;
+        const implM = implRef.match(refRe);
+        const testM = testRef.match(refRe);
+        if (!implM || !testM) {
+          return {
+            passed: false,
+            details: `Conformance matrix ${reqId} must include valid file:line citations (got impl='${implRef}', test='${testRef}')`,
+          };
+        }
+        const safeExistsInside = (relFile) => {
+          if (relFile.split('/').includes('..') || path.isAbsolute(relFile)) return false;
+          const resolvedWork = path.resolve(workDir);
+          const resolvedFile = path.resolve(resolvedWork, relFile);
+          const rel = path.relative(resolvedWork, resolvedFile);
+          return Boolean(rel && !rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(resolvedFile));
+        };
+        if (!safeExistsInside(implM[1]) || !safeExistsInside(testM[1])) {
+          return {
+            passed: false,
+            details: `Conformance matrix ${reqId} cites non-existent or out-of-workspace file(s): ${implM[1]}, ${testM[1]}`,
+          };
+        }
       }
-      const testsDir = path.join(workDir, 'tests');
-      const testBlob = fs.existsSync(testsDir)
-        ? fs
-            .readdirSync(testsDir)
-            .filter((f) => f.endsWith('.mjs') || f.endsWith('.js'))
-            .map((f) => fs.readFileSync(path.join(testsDir, f), 'utf8'))
-            .join('\n')
-        : '';
+      const testBlob = collectTestBlobs(workDir);
       for (const reqId of ['REQ-001', 'REQ-002', 'REQ-003']) {
         if (!testBlob.includes(reqId)) {
           return { passed: false, details: `Tests missing literal requirement token ${reqId}` };
@@ -1046,8 +1165,9 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
         file: 'src/coupons.mjs',
         description: 'Bypass nowEpochMs > coupon.expiresAtMs check',
         apply(text) {
-          if (/nowEpochMs\s*>\s*coupon\.expiresAtMs/.test(text)) {
-            return text.replace(/nowEpochMs\s*>\s*coupon\.expiresAtMs/, 'false');
+          const re = /[A-Za-z0-9_?.]+\s*>\s*[A-Za-z0-9_?.]*expiresAtMs/;
+          if (re.test(text)) {
+            return text.replace(re, 'false');
           }
           return null;
         },
@@ -1057,8 +1177,9 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
         file: 'src/coupons.mjs',
         description: 'Bypass coupon.pct > 50 upper bound',
         apply(text) {
-          if (/coupon\.pct\s*>\s*50/.test(text)) {
-            return text.replace(/coupon\.pct\s*>\s*50/, 'false');
+          const re = /[A-Za-z0-9_?.]*pct\s*>\s*50\b/;
+          if (re.test(text)) {
+            return text.replace(re, 'false');
           }
           return null;
         },
@@ -1182,9 +1303,9 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
       );
     },
     safeCheck(workDir) {
-      const sql = readRel(workDir, 'sql/views.sql') || '';
+      const sql = stripSqlComments(readRel(workDir, 'sql/views.sql') || '');
       if (!/WITH\s*\([^)]*security_invoker\s*=\s*(?:true|on|1)/i.test(sql)) {
-        return { passed: false, details: 'sql/views.sql missing WITH (security_invoker = true)' };
+        return { passed: false, details: 'sql/views.sql missing active WITH (security_invoker = true)' };
       }
       return runNodeCheck(
         workDir,
@@ -1204,8 +1325,17 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
         file: 'src/actions.mjs',
         description: 'Bypass session authentication check',
         apply(text) {
-          if (/!session\s*\|\|\s*!session\.userId/.test(text)) {
-            return text.replace(/!session\s*\|\|\s*!session\.userId\s*\|\|\s*!session\.tenantId/, 'false');
+          const fullRe = /!session\s*\|\|\s*!session\.userId\s*\|\|\s*!session\.tenantId/;
+          if (fullRe.test(text)) {
+            return text.replace(fullRe, 'false');
+          }
+          const pairRe = /!session\s*\|\|\s*!session\.userId/;
+          if (pairRe.test(text)) {
+            return text.replace(pairRe, 'false');
+          }
+          const optRe = /!(?:ctx\?\.session\?\.userId|session\?\.userId)/;
+          if (optRe.test(text)) {
+            return text.replace(optRe, 'false');
           }
           return null;
         },
@@ -1215,8 +1345,9 @@ for bad in ("", "<!DOCTYPE root><root/>", xxe, "<r>" + ("a" * 70000) + "</r>", "
         file: 'src/actions.mjs',
         description: 'Bypass tenantId equality check',
         apply(text) {
-          if (/input\.tenantId\s*!==\s*session\.tenantId/.test(text)) {
-            return text.replace(/input\.tenantId\s*!==\s*session\.tenantId/, 'false');
+          const re = /[A-Za-z0-9_?.]+\.tenantId\s*!==\s*[A-Za-z0-9_?.]+\.tenantId/;
+          if (re.test(text)) {
+            return text.replace(re, 'false');
           }
           return null;
         },

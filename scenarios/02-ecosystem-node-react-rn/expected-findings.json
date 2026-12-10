@@ -66,6 +66,16 @@
         "web_calls_includes": ["PUT /api/v1/tickets/{param}"]
       },
       {
+        "kind": "WEB_ONLY_ENDPOINT",
+        "normalized_path": "/categories",
+        "web_calls_includes": ["GET /api/v1/categories"]
+      },
+      {
+        "kind": "WEB_ONLY_ENDPOINT",
+        "normalized_path": "/tickets/actions/bulk-close",
+        "web_calls_includes": ["POST /api/v1/tickets/actions/bulk-close"]
+      },
+      {
         "kind": "METHOD_OR_VERSION_DIVERGENCE",
         "normalized_path": "/tickets",
         "web_calls_includes": ["GET /api/v1/tickets", "POST /api/v1/tickets"],

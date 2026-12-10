@@ -2,27 +2,7 @@
 .sandbox/
 analisis/
 benchmarks/agentic/runs/
-graphify-out/
-!scenarios/07-compliant-enterprise-11x/graphify-out/
-!scenarios/07-compliant-enterprise-11x/graphify-out/graph.json
-!scenarios/09-ci-docker-boundaries-sarif/graphify-out/
-!scenarios/09-ci-docker-boundaries-sarif/graphify-out/graph.json
-!scenarios/12-polyglot-security-parity-and-debt/*/graphify-out/
-!scenarios/12-polyglot-security-parity-and-debt/*/graphify-out/graph.json
-!scenarios/13-compliant-polyglot-stacks/*/graphify-out/
-!scenarios/13-compliant-polyglot-stacks/*/graphify-out/graph.json
-!scenarios/15-v316-ai-traces-security-and-parity/*/graphify-out/
-!scenarios/15-v316-ai-traces-security-and-parity/*/graphify-out/graph.json
-!scenarios/16-compliant-v316-web-and-ai/*/graphify-out/
-!scenarios/16-compliant-v316-web-and-ai/*/graphify-out/graph.json
-!scenarios/17-v317-fastify-vitest4-and-db-types/*/graphify-out/
-!scenarios/17-v317-fastify-vitest4-and-db-types/*/graphify-out/graph.json
-!scenarios/18-compliant-v317-fastify-and-vitest4/*/graphify-out/
-!scenarios/18-compliant-v317-fastify-and-vitest4/*/graphify-out/graph.json
-!scenarios/19-v318-sdd-conformance-and-living-roadmap/*/graphify-out/
-!scenarios/19-v318-sdd-conformance-and-living-roadmap/*/graphify-out/graph.json
-!scenarios/20-compliant-v318-sdd-and-living-roadmap/*/graphify-out/
-!scenarios/20-compliant-v318-sdd-and-living-roadmap/*/graphify-out/graph.json
+/graphify-out/
 
 # Node / JS / TS
 node_modules/
@@ -51,7 +31,7 @@ vendor/
 .agents/ACTIVE_TASK.md
 .agents/.qa-evidence.json
 .agents/.qa-11x-version
-.agents/.cache/
+/.agents/.cache/
 .agents/backups/
 .agents/proposals/
 .agents/artifacts/

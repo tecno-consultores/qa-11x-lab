@@ -42,6 +42,22 @@ function assertGitZeroFootprint(repoDir) {
   assert.equal(out, '', `Expected clean git status in '${repoDir}', got:\n${out}`);
 }
 
+function withCliEphemeralCopy(checkId, relPath, fn) {
+  const tmpRoot = path.join(sandboxDir, `.cli-tmp-${checkId}`);
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.mkdirSync(tmpRoot, { recursive: true });
+  try {
+    const src = path.join(sandboxDir, relPath);
+    assert.ok(fs.existsSync(src), `Missing sandbox source for CLI ephemeral copy: ${src}`);
+    const dst = path.join(tmpRoot, relPath);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.cpSync(src, dst, { recursive: true });
+    return fn(dst);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
 function parseJsonStdout(res, label) {
   try {
     return JSON.parse(res.stdout);
@@ -89,8 +105,26 @@ function checkDoctorAndAudit() {
   const dir08 = path.join(sandboxDir, '08-security-stig-rls-and-tms');
 
   const doc = runCli(['doctor', '--dir', dir07, '--offline', '--json']);
+  assert.ok(doc.status === 0 || doc.status === 1, `doctor exited unexpected status ${doc.status}: ${doc.stderr}`);
   const docJson = parseJsonStdout(doc, 'doctor');
   assert.ok(docJson && typeof docJson === 'object', 'doctor --json must return object');
+  assert.ok(
+    typeof docJson.mcp_version === 'string' &&
+      Array.isArray(docJson.blockers) &&
+      docJson.graphify_graph_present === true,
+    `doctor --json missing semantic fields: ${doc.stdout}`
+  );
+  assert.equal(
+    doc.status,
+    docJson.blockers.length > 0 ? 1 : 0,
+    `doctor exit status (${doc.status}) disagrees with blockers (${JSON.stringify(docJson.blockers)})`
+  );
+  if (docJson.blockers.length > 0) {
+    assert.ok(
+      docJson.blockers.every((b) => String(b).includes('RULE-ZERO') || /docker/i.test(String(b))),
+      `Unexpected non-Docker blockers on compliant dir07: ${JSON.stringify(docJson.blockers)}`
+    );
+  }
 
   const audit07 = runCli(['audit', '--dir', dir07, '--mode', 'security', '--json']);
   assert.equal(audit07.status, 0, `audit(07) exited ${audit07.status}: ${audit07.stdout}`);
@@ -98,6 +132,7 @@ function checkDoctorAndAudit() {
   assert.equal(a07.security?.passed, true, `audit(07) expected security.passed=true: ${audit07.stdout}`);
 
   const audit08 = runCli(['audit', '--dir', dir08, '--mode', 'security', '--json']);
+  assert.notEqual(audit08.status, 0, 'audit(08) must return non-zero exit code on CRITICAL/HIGH findings');
   const a08 = parseJsonStdout(audit08, 'audit(08)');
   assert.equal(a08.security?.passed, false, 'audit(08) expected security.passed=false');
   const rules08 = new Set((a08.security?.findings ?? []).map((f) => f.rule_id));
@@ -106,10 +141,15 @@ function checkDoctorAndAudit() {
   }
 
   const sarif08 = runCli(['audit', '--dir', dir08, '--mode', 'security', '--sarif']);
+  assert.notEqual(sarif08.status, 0, 'audit(08 --sarif) must return non-zero exit code on CRITICAL/HIGH findings');
   const sarif = parseJsonStdout(sarif08, 'audit(08 --sarif)');
   assert.equal(sarif.version, '2.1.0', `Expected SARIF 2.1.0, got ${sarif.version}`);
   assert.ok(Array.isArray(sarif.runs) && sarif.runs.length >= 1, 'Expected SARIF runs array');
-  return `doctor=OK, audit07=PASS, audit08=${rules08.size}rules+SARIF`;
+  assert.ok(
+    Array.isArray(sarif.runs[0]?.results) && sarif.runs[0].results.length >= 3,
+    `Expected >= 3 SARIF results in audit(08 --sarif), got ${sarif.runs[0]?.results?.length}`
+  );
+  return `doctor=OK, audit07=PASS, audit08=${rules08.size}rules+SARIF(${sarif.runs[0].results.length})`;
 }
 
 function checkCertifyPassAndFail() {
@@ -136,11 +176,16 @@ function checkBlastRadiusAndTms() {
   assert.equal(blast.status, 0, `blast-radius exited ${blast.status}: ${blast.stderr}`);
   const blastJson = parseJsonStdout(blast, 'blast-radius');
   assert.ok(blastJson && typeof blastJson === 'object', 'blast-radius must return JSON');
+  assert.ok(
+    typeof blastJson.risk_level === 'string' || Array.isArray(blastJson.impacted_files) || typeof blastJson.target_symbol === 'string',
+    `blast-radius missing semantic fields: ${blast.stdout}`
+  );
 
   const tms = runCli(
     ['tms-sync', '--mode', 'inventory', '--target-dir', 'tests', '--required-keys', 'QA11X-101,QA11X-999', '--json'],
     { cwd: dir08 }
   );
+  assert.notEqual(tms.status, 0, 'tms-sync inventory with uncovered requirements must exit non-zero');
   const tmsRawText = tms.stdout.trim() || tms.stderr.trim();
   const tmsJson = JSON.parse(tmsRawText);
   assert.equal(tmsJson.status, 'GAPS_DETECTED', `Expected GAPS_DETECTED, got ${tmsJson.status}`);
@@ -158,29 +203,36 @@ function checkQuickstartAndGovernance() {
 
   const qsDry = runCli(['quickstart', '--dir', opsDir, '--tier', 'standard', '--lang', 'es', '--dry-run', '--json']);
   assert.equal(qsDry.status, 0, `quickstart --dry-run exited ${qsDry.status}: ${qsDry.stderr}\n${qsDry.stdout}`);
-  parseJsonStdout(qsDry, 'quickstart --dry-run');
+  const qsDryJson = parseJsonStdout(qsDry, 'quickstart --dry-run');
+  assert.ok(Array.isArray(qsDryJson.detectedStacks), `quickstart missing detectedStacks: ${qsDry.stdout}`);
   assertGitZeroFootprint(opsDir);
 
-  const initRes = runCli(['init-agents', '--dir', opsDir, '--tier', 'standard', '--lang', 'es']);
-  assert.equal(initRes.status, 0, `init-agents exited ${initRes.status}: ${initRes.stderr}`);
-  assert.ok(fs.existsSync(path.join(opsDir, 'AGENTS.md')), 'init-agents must write AGENTS.md');
-  assert.ok(fs.existsSync(path.join(opsDir, '.qa-11x.json')), 'init-agents must write .qa-11x.json');
+  withCliEphemeralCopy('init-agents', '04-python-cli-and-bash/ops-scripts', (opsCopy) => {
+    const initRes = runCli(['init-agents', '--dir', opsCopy, '--tier', 'standard', '--lang', 'es']);
+    assert.equal(initRes.status, 0, `init-agents exited ${initRes.status}: ${initRes.stderr}`);
+    assert.ok(fs.existsSync(path.join(opsCopy, 'AGENTS.md')), 'init-agents must write AGENTS.md');
+    assert.ok(fs.existsSync(path.join(opsCopy, '.qa-11x.json')), 'init-agents must write .qa-11x.json');
+  });
+  assertGitZeroFootprint(opsDir);
 
   const recDry = runCli(['reconcile-agents', '--dir', pyDir, '--dry-run', '--json']);
   assert.equal(recDry.status, 0, `reconcile-agents exited ${recDry.status}: ${recDry.stderr}`);
-  parseJsonStdout(recDry, 'reconcile-agents --dry-run');
+  const recDryJson = parseJsonStdout(recDry, 'reconcile-agents --dry-run');
+  assert.ok(recDryJson && typeof recDryJson === 'object' && Object.keys(recDryJson).length >= 2, 'reconcile-agents missing JSON fields');
   assertGitZeroFootprint(pyDir);
 
   const upgDry = runCli(['upgrade', '--dir', dir07, '--offline', '--dry-run', '--json']);
   assert.equal(upgDry.status, 0, `upgrade exited ${upgDry.status}: ${upgDry.stderr}\n${upgDry.stdout}`);
-  parseJsonStdout(upgDry, 'upgrade --dry-run');
+  const upgDryJson = parseJsonStdout(upgDry, 'upgrade --dry-run');
+  assert.ok(upgDryJson && typeof upgDryJson === 'object' && Object.keys(upgDryJson).length >= 2, 'upgrade missing JSON fields');
   assertGitZeroFootprint(dir07);
 
-  return 'quickstartDry=OK, initAgents=OK, reconcileDry=OK, upgradeDry=OK';
+  return 'quickstartDry=OK, initAgents=OK(isolated), reconcileDry=OK, upgradeDry=OK';
 }
 
-function hasFileNamed(dirPath, suffixPosix) {
-  if (!fs.existsSync(dirPath)) return false;
+function countFilesNamed(dirPath, suffixPosix) {
+  if (!fs.existsSync(dirPath)) return 0;
+  let count = 0;
   const stack = [dirPath];
   while (stack.length > 0) {
     const cur = stack.pop();
@@ -189,11 +241,15 @@ function hasFileNamed(dirPath, suffixPosix) {
       if (entry.isDirectory()) {
         stack.push(full);
       } else if (full.split(path.sep).join('/').endsWith(suffixPosix)) {
-        return true;
+        count += 1;
       }
     }
   }
-  return false;
+  return count;
+}
+
+function hasFileNamed(dirPath, suffixPosix) {
+  return countFilesNamed(dirPath, suffixPosix) > 0;
 }
 
 function checkInstallSkill() {
@@ -218,6 +274,12 @@ function checkInstallSkill() {
       { cwd: sandboxDir, env: { HOME: fakeHome } }
     );
     assert.equal(applyRes.status, 0, `install-skill apply exited ${applyRes.status}: ${applyRes.stderr}\n${applyRes.stdout}`);
+    const installedSkillsCount = countFilesNamed(fakeHome, '/SKILL.md');
+    assert.equal(
+      installedSkillsCount,
+      13,
+      `install-skill must install exactly 13 SKILL.md files, got ${installedSkillsCount}`
+    );
     assert.ok(
       hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'),
       'install-skill must install qa-11x-architect/SKILL.md inside HOME'
@@ -230,7 +292,7 @@ function checkInstallSkill() {
       hasFileNamed(fakeHome, 'qa-11x-spec-driven/references/spec-template-and-matrix.md'),
       'install-skill must install qa-11x-spec-driven/references/spec-template-and-matrix.md'
     );
-    return 'installSkillDry=OK, antigravity=INSTALLED(13skills+spec-driven)';
+    return `installSkillDry=OK, antigravity=INSTALLED(${installedSkillsCount}/13 skills+spec-driven)`;
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
@@ -245,17 +307,33 @@ function checkUninstallScorecardAndLang() {
   fs.mkdirSync(fakeHome, { recursive: true });
 
   try {
-    // CLI #13 uninstall --scope project (dry-run then apply on opsDir after init-agents)
-    const unProjDry = runCli(['uninstall', '--scope', 'project', '--dir', opsDir, '--dry-run', '--json']);
-    assert.equal(unProjDry.status, 0, `uninstall project dry-run exited ${unProjDry.status}: ${unProjDry.stderr}`);
-    const unProjDryJson = parseJsonStdout(unProjDry, 'uninstall project dry-run');
-    assert.equal(unProjDryJson.dry_run, true, 'uninstall dry_run must be true');
-    assert.ok(unProjDryJson.removed_count >= 1, 'uninstall project dry-run must plan >= 1 removal');
+    // CLI #13 uninstall --scope project (isolated copy: init-agents -> dry-run -> apply)
+    withCliEphemeralCopy('uninstall-project', '04-python-cli-and-bash/ops-scripts', (opsCopy) => {
+      const initRes = runCli(['init-agents', '--dir', opsCopy, '--tier', 'standard', '--lang', 'es']);
+      assert.equal(initRes.status, 0, `init-agents(uninstall prep) exited ${initRes.status}: ${initRes.stderr}`);
+      const opsAgentsPath = path.join(opsCopy, 'AGENTS.md');
+      assert.ok(fs.existsSync(opsAgentsPath), 'init-agents(uninstall prep) must create AGENTS.md before uninstall');
 
-    const unProjApply = runCli(['uninstall', '--scope', 'project', '--dir', opsDir, '--json']);
-    assert.equal(unProjApply.status, 0, `uninstall project apply exited ${unProjApply.status}: ${unProjApply.stderr}`);
-    const unProjApplyJson = parseJsonStdout(unProjApply, 'uninstall project apply');
-    assert.ok(unProjApplyJson.removed_count >= 1, 'uninstall project apply must remove >= 1 block');
+      const unProjDry = runCli(['uninstall', '--scope', 'project', '--dir', opsCopy, '--dry-run', '--json']);
+      assert.equal(unProjDry.status, 0, `uninstall project dry-run exited ${unProjDry.status}: ${unProjDry.stderr}`);
+      const unProjDryJson = parseJsonStdout(unProjDry, 'uninstall project dry-run');
+      assert.equal(unProjDryJson.dry_run, true, 'uninstall dry_run must be true');
+      assert.ok(unProjDryJson.removed_count >= 1, 'uninstall project dry-run must plan >= 1 removal');
+
+      const unProjApply = runCli(['uninstall', '--scope', 'project', '--dir', opsCopy, '--json']);
+      assert.equal(unProjApply.status, 0, `uninstall project apply exited ${unProjApply.status}: ${unProjApply.stderr}`);
+      const unProjApplyJson = parseJsonStdout(unProjApply, 'uninstall project apply');
+      assert.ok(unProjApplyJson.removed_count >= 1, 'uninstall project apply must remove >= 1 block');
+      if (fs.existsSync(opsAgentsPath)) {
+        const remainingAgents = fs.readFileSync(opsAgentsPath, 'utf8');
+        assert.equal(
+          remainingAgents.includes('QA_11X_MCP_CONNECTOR_START'),
+          false,
+          'uninstall --scope project must remove QA_11X_MCP_CONNECTOR_START block from AGENTS.md'
+        );
+      }
+    });
+    assertGitZeroFootprint(opsDir);
 
     // CLI #13 uninstall --scope global after install-skill in isolated fakeHome
     const instRes = runCli(
@@ -263,10 +341,10 @@ function checkUninstallScorecardAndLang() {
       { cwd: sandboxDir, env: { HOME: fakeHome } }
     );
     assert.equal(instRes.status, 0, `install-skill --lang en failed: ${instRes.stderr}`);
-    assert.ok(hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'), 'Expected SKILL.md installed before uninstall');
-    assert.ok(
-      hasFileNamed(fakeHome, 'qa-11x-spec-driven/SKILL.md'),
-      'Expected qa-11x-spec-driven/SKILL.md installed before uninstall'
+    assert.equal(
+      countFilesNamed(fakeHome, '/SKILL.md'),
+      13,
+      'Expected 13/13 SKILL.md files installed before uninstall'
     );
 
     const unGlobal = runCli(
@@ -277,14 +355,9 @@ function checkUninstallScorecardAndLang() {
     const unGlobalJson = parseJsonStdout(unGlobal, 'uninstall global');
     assert.ok(unGlobalJson.removed_count >= 1, 'uninstall global must remove installed skills');
     assert.equal(
-      hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'),
-      false,
-      'uninstall global must remove qa-11x-architect/SKILL.md'
-    );
-    assert.equal(
-      hasFileNamed(fakeHome, 'qa-11x-spec-driven/SKILL.md'),
-      false,
-      'uninstall global must remove qa-11x-spec-driven/SKILL.md'
+      countFilesNamed(fakeHome, '/SKILL.md'),
+      0,
+      'uninstall global must remove all 13/13 SKILL.md files'
     );
 
     // Scorecard --share and --badge flags on audit + mutual exclusion check
@@ -302,6 +375,10 @@ function checkUninstallScorecardAndLang() {
     // --lang en console localization on reconcile-agents
     const recEn = runCli(['reconcile-agents', '--dir', pyDir, '--dry-run', '--lang', 'en']);
     assert.equal(recEn.status, 0, `reconcile-agents --lang en exited ${recEn.status}: ${recEn.stderr}`);
+    assert.ok(
+      /\b(reconcil\w*|governance|status|project|clean|dry|checks?|duplicates?)\b/i.test(recEn.stdout),
+      `reconcile-agents --lang en expected English output, got:\n${recEn.stdout}`
+    );
 
     return 'uninstall(project+global)=OK, scorecard(--share/--badge)=OK, langEn=OK';
   } finally {
@@ -309,39 +386,8 @@ function checkUninstallScorecardAndLang() {
   }
 }
 
-function checkPolyglotAuditAndCertify() {
-  const secTrapDir = path.join(sandboxDir, '12-polyglot-security-parity-and-debt', 'polyglot-sec-traps');
-  const djangoDir = path.join(sandboxDir, '12-polyglot-security-parity-and-debt', 'django-drf-parity');
-  const rustCleanDir = path.join(sandboxDir, '13-compliant-polyglot-stacks', 'rust-service');
-  const goCleanDir = path.join(sandboxDir, '13-compliant-polyglot-stacks', 'go-service');
-
-  const trapAudit = runCli(['audit', '--dir', secTrapDir, '--mode', 'security', '--json']);
-  const trapJson = parseJsonStdout(trapAudit, 'audit(12/polyglot-sec-traps)');
-  assert.equal(trapJson.security?.passed, false, 'polyglot-sec-traps must fail security audit');
-  const trapRules = new Set((trapJson.security?.findings ?? []).map((f) => f.rule_id));
-  for (const r of ['SEC-03', 'SEC-04', 'QA-DOCKER-LOCK-01', 'QA-IGNORE-EXPIRED']) {
-    assert.ok(trapRules.has(r), `CLI audit(12/polyglot-sec-traps) missing '${r}'`);
-  }
-
-  const rustAudit = runCli(['audit', '--dir', rustCleanDir, '--mode', 'security', '--json']);
-  assert.equal(rustAudit.status, 0, `audit(13/rust-service) exited ${rustAudit.status}: ${rustAudit.stdout}`);
-  const rustJson = parseJsonStdout(rustAudit, 'audit(13/rust-service)');
-  assert.equal(rustJson.security?.passed, true, 'compliant rust-service must pass security audit');
-
-  const goCert = runCli(['certify', '--dir', goCleanDir, '--offline', '--json']);
-  assert.equal(goCert.status, 0, `certify(13/go-service) exited ${goCert.status}: ${goCert.stdout}`);
-  const goCertJson = parseJsonStdout(goCert, 'certify(13/go-service)');
-  assert.equal(goCertJson.certify?.gate_passed, true, 'compliant go-service must pass certify');
-
-  const djangoCert = runCli(['certify', '--dir', djangoDir, '--offline', '--json']);
-  assert.notEqual(djangoCert.status, 0, 'django-drf-parity without migration must fail certify');
-  const djangoCertJson = parseJsonStdout(djangoCert, 'certify(12/django-drf-parity)');
-  assert.equal(djangoCertJson.certify?.gate_passed, false, 'django-drf-parity must return gate_passed=false');
-
-  return `polyglotTrap=${trapRules.size}rules, rustClean=PASS, goCert=PASS, djangoOrm=BLOCKED`;
-}
-
-function checkV316WebAiAndGitignore() {
+function checkExclusiveContractsAndV319() {
+  // Exclusive CLI contract (a): quickstart --dry-run --json on 15/flask-ai and 15/nuxt-vibe
   const flaskAiTrapDir = path.join(
     sandboxDir,
     '15-v316-ai-traces-security-and-parity',
@@ -352,13 +398,6 @@ function checkV316WebAiAndGitignore() {
     '15-v316-ai-traces-security-and-parity',
     'nuxt-nest-vibe-ssr'
   );
-  const gitignoreTrapDir = path.join(
-    sandboxDir,
-    '15-v316-ai-traces-security-and-parity',
-    'gitignore-test-trap'
-  );
-  const flaskCleanDir = path.join(sandboxDir, '16-compliant-v316-web-and-ai', 'flask-ai-service');
-  const nuxtCleanDir = path.join(sandboxDir, '16-compliant-v316-web-and-ai', 'nuxt-nitro-app');
 
   const qsFlask = runCli([
     'quickstart',
@@ -408,46 +447,7 @@ function checkV316WebAiAndGitignore() {
   );
   assertGitZeroFootprint(nuxtVibeDir);
 
-  const secFlask = runCli(['audit', '--dir', flaskAiTrapDir, '--mode', 'security', '--json']);
-  const secFlaskJson = parseJsonStdout(secFlask, 'audit(15/flask-ai)');
-  assert.equal(secFlaskJson.security?.passed, false, '15/flask-ai must fail security audit');
-  const flaskRules = new Set((secFlaskJson.security?.findings ?? []).map((f) => f.rule_id));
-  for (const r of ['SEC-03', 'SEC-07']) {
-    assert.ok(flaskRules.has(r), `CLI audit(15/flask-ai) missing '${r}'`);
-  }
-
-  const giCert = runCli(['certify', '--dir', gitignoreTrapDir, '--offline', '--json']);
-  assert.notEqual(giCert.status, 0, '15/gitignore-test-trap must fail certify with non-zero exit');
-  const giCertJson = parseJsonStdout(giCert, 'certify(15/gitignore-test-trap)');
-  assert.equal(giCertJson.certify?.gate_passed, false, '15/gitignore-test-trap gate_passed must be false');
-  assert.equal(
-    giCertJson.certify?.check_statuses?.zero_ignored_tests,
-    'FAILED',
-    `Expected zero_ignored_tests=FAILED, got ${giCertJson.certify?.check_statuses?.zero_ignored_tests}`
-  );
-
-  const flaskCleanCert = runCli(['certify', '--dir', flaskCleanDir, '--offline', '--json']);
-  assert.equal(
-    flaskCleanCert.status,
-    0,
-    `certify(16/flask-ai-service) exited ${flaskCleanCert.status}: ${flaskCleanCert.stdout}`
-  );
-  const flaskCleanJson = parseJsonStdout(flaskCleanCert, 'certify(16/flask-ai-service)');
-  assert.equal(flaskCleanJson.certify?.gate_passed, true, '16/flask-ai-service must pass certify');
-
-  const nuxtCleanCert = runCli(['certify', '--dir', nuxtCleanDir, '--offline', '--json']);
-  assert.equal(
-    nuxtCleanCert.status,
-    0,
-    `certify(16/nuxt-nitro-app) exited ${nuxtCleanCert.status}: ${nuxtCleanCert.stdout}`
-  );
-  const nuxtCleanJson = parseJsonStdout(nuxtCleanCert, 'certify(16/nuxt-nitro-app)');
-  assert.equal(nuxtCleanJson.certify?.gate_passed, true, '16/nuxt-nitro-app must pass certify');
-
-  return 'qs(flask+ai,nuxtVibe)=OK, sec(SEC-03/07)=BLOCKED, gitignoreTrap=BLOCKED, clean(flask,nuxt)=PASS';
-}
-
-function checkV317FastifyVitest4AndHelp() {
+  // Exclusive CLI contract (b): bilingual --help Examples:/Ejemplos: on upgrade and reconcile-agents
   const upgradeHelpEn = runCli(['upgrade', '--help', '--lang', 'en']);
   assert.equal(upgradeHelpEn.status, 0, `upgrade --help exited ${upgradeHelpEn.status}: ${upgradeHelpEn.stderr}`);
   assert.ok(upgradeHelpEn.stdout.includes('Examples:'), 'upgrade --help --lang en must include Examples:');
@@ -463,140 +463,36 @@ function checkV317FastifyVitest4AndHelp() {
     'reconcile-agents --help --lang es must include Ejemplos:'
   );
 
-  const s17 = path.join(sandboxDir, '17-v317-fastify-vitest4-and-db-types');
-  const s18 = path.join(sandboxDir, '18-compliant-v317-fastify-and-vitest4');
-  const fastifyTrapDir = path.join(s17, 'fastify-parity-and-vibe');
-  const vitest4TrapDir = path.join(s17, 'vitest4-coverage-trap');
-  const pwDriftDir = path.join(s17, 'playwright-pin-drift');
-  const fastifyCleanDir = path.join(s18, 'fastify-vitest4-service');
-  const vueCleanDir = path.join(s18, 'vue3-vitest4-playwright165');
-
-  const pyrTrap = runCli(['audit', '--dir', vitest4TrapDir, '--mode', 'pyramid', '--json']);
-  const pyrTrapJson = parseJsonStdout(pyrTrap, 'audit(17/vitest4-coverage-trap)');
-  const l3 = (pyrTrapJson.pyramid?.layers_audit ?? []).find((l) => l.layer_number === 3);
-  assert.equal(l3?.status, 'PARTIAL', `17/vitest4-coverage-trap L3 expected PARTIAL, got ${l3?.status}`);
-  const l3Missing = (l3?.missing_requirements ?? []).join('\n');
-  assert.ok(
-    l3Missing.includes('coverage.include') && l3Missing.includes('coverage.all'),
-    `17/vitest4-coverage-trap L3 missing Vitest 4 hints: ${l3Missing}`
-  );
-
-  const pwSec = runCli(['audit', '--dir', pwDriftDir, '--mode', 'security', '--json']);
-  const pwSecJson = parseJsonStdout(pwSec, 'audit(17/playwright-pin-drift)');
-  assert.equal(pwSecJson.security?.passed, false, '17/playwright-pin-drift must fail security audit');
-  assert.ok(
-    (pwSecJson.security?.findings ?? []).some((f) => f.rule_id === 'QA-PLAYWRIGHT-PIN-01'),
-    '17/playwright-pin-drift must report QA-PLAYWRIGHT-PIN-01'
-  );
-
-  const fastifyCertFail = runCli(['certify', '--dir', fastifyTrapDir, '--offline', '--json']);
-  assert.notEqual(fastifyCertFail.status, 0, '17/fastify-parity-and-vibe must fail certify');
-  const fastifyCertFailJson = parseJsonStdout(fastifyCertFail, 'certify(17/fastify-parity-and-vibe)');
+  // Exclusive CLI contract (c): doctor --offline --json mcp_tools_catalog pin
+  const docUp = runCli(['doctor', '--dir', upstreamDir, '--offline', '--json'], {
+    env: { QA11X_WORKSPACE_ROOTS: `${sandboxDir}${path.delimiter}${upstreamDir}` },
+  });
+  const docUpJson = parseJsonStdout(docUp, 'doctor(upstream)');
+  assert.ok(Array.isArray(docUpJson.blockers), `doctor(upstream) missing blockers array: ${docUp.stdout}`);
   assert.equal(
-    fastifyCertFailJson.certify?.check_statuses?.zero_orphan_api_endpoints,
-    'FAILED',
-    '17/fastify-parity-and-vibe must fail zero_orphan_api_endpoints'
+    docUp.status,
+    docUpJson.blockers.length > 0 ? 1 : 0,
+    `doctor(upstream) exit status (${docUp.status}) disagrees with blockers (${JSON.stringify(docUpJson.blockers)})`
   );
-
-  const fastifyCleanCert = runCli(['certify', '--dir', fastifyCleanDir, '--offline', '--json']);
-  assert.equal(
-    fastifyCleanCert.status,
-    0,
-    `certify(18/fastify-vitest4-service) exited ${fastifyCleanCert.status}: ${fastifyCleanCert.stdout}`
-  );
-  assert.equal(
-    parseJsonStdout(fastifyCleanCert, 'certify(18/fastify-vitest4-service)').certify?.gate_passed,
-    true,
-    '18/fastify-vitest4-service must pass certify'
-  );
-
-  const vueCleanCert = runCli(['certify', '--dir', vueCleanDir, '--offline', '--json']);
-  assert.equal(
-    vueCleanCert.status,
-    0,
-    `certify(18/vue3-vitest4-playwright165) exited ${vueCleanCert.status}: ${vueCleanCert.stdout}`
-  );
-  assert.equal(
-    parseJsonStdout(vueCleanCert, 'certify(18/vue3-vitest4-playwright165)').certify?.gate_passed,
-    true,
-    '18/vue3-vitest4-playwright165 must pass certify'
-  );
-
-  return 'helpExamples=EN+ES, vitest4L3=PARTIAL, pwDrift=BLOCKED, fastifyTrap=BLOCKED, clean(fastify,vue3)=PASS';
-}
-
-function checkV318SddAndLivingRoadmap() {
-  const s19 = path.join(sandboxDir, '19-v318-sdd-conformance-and-living-roadmap');
-  const s20 = path.join(sandboxDir, '20-compliant-v318-sdd-and-living-roadmap');
-  const draftTrapDir = path.join(s19, 'sdd-draft-backfill-trap');
-  const driftTrapDir = path.join(s19, 'sdd-approved-drift-trap');
-  const livingTrapDir = path.join(s19, 'living-roadmap-ungraduated-trap');
-  const cumWarnDir = path.join(s19, 'cumulative-roadmap-warnings-trap');
-  const approvedCleanDir = path.join(s20, 'sdd-approved-service');
-  const legacyCleanDir = path.join(s20, 'legacy-roadmap-and-custom-specs');
-
-  const pyrDraft = runCli(['audit', '--dir', draftTrapDir, '--mode', 'pyramid', '--json']);
-  const pyrDraftJson = parseJsonStdout(pyrDraft, 'audit(19/sdd-draft-backfill-trap)');
-  const specCov = pyrDraftJson.pyramid?.spec_coverage;
-  assert.equal(specCov?.draft_specs_count, 1, `Expected draft_specs_count=1, got ${JSON.stringify(specCov)}`);
-  assert.equal(specCov?.backfill_draft_count, 1, `Expected backfill_draft_count=1, got ${JSON.stringify(specCov)}`);
-  assert.ok(
-    (specCov?.unspecced_modules ?? []).includes('src/billing'),
-    `Expected src/billing in unspecced_modules, got ${JSON.stringify(specCov)}`
-  );
-
-  const driftCert = runCli(['certify', '--dir', driftTrapDir, '--offline', '--json']);
-  assert.notEqual(driftCert.status, 0, '19/sdd-approved-drift-trap must fail certify');
-  const driftJson = parseJsonStdout(driftCert, 'certify(19/sdd-approved-drift-trap)');
-  assert.equal(driftJson.certify?.gate_passed, false, '19/sdd-approved-drift-trap gate_passed must be false');
-  assert.equal(driftJson.certify?.check_statuses?.documentation_synced, 'FAILED');
-
-  const livingCert = runCli(['certify', '--dir', livingTrapDir, '--offline', '--json']);
-  assert.notEqual(livingCert.status, 0, '19/living-roadmap-ungraduated-trap must fail certify');
-  const livingJson = parseJsonStdout(livingCert, 'certify(19/living-roadmap-ungraduated-trap)');
-  assert.ok(
-    (livingJson.certify?.blockers ?? []).some((b) => String(b).includes('[ROADMAP-GRADUATE-01]')),
-    `Expected [ROADMAP-GRADUATE-01] blocker, got ${JSON.stringify(livingJson.certify?.blockers)}`
-  );
-
-  const cumCert = runCli(['certify', '--dir', cumWarnDir, '--offline', '--json']);
-  assert.equal(cumCert.status, 0, `19/cumulative-roadmap-warnings-trap must exit 0: ${cumCert.stdout}`);
-  const cumJson = parseJsonStdout(cumCert, 'certify(19/cumulative-roadmap-warnings-trap)');
-  assert.equal(cumJson.certify?.gate_passed, true, 'cumulative roadmap must pass certify');
-  assert.ok(
-    (cumJson.certify?.warnings ?? []).some((w) => String(w).includes('[ROADMAP-GRADUATE-01]')),
-    `Expected [ROADMAP-GRADUATE-01] warning, got ${JSON.stringify(cumJson.certify?.warnings)}`
-  );
-
-  const approvedCert = runCli(['certify', '--dir', approvedCleanDir, '--offline', '--json']);
-  assert.equal(approvedCert.status, 0, `20/sdd-approved-service failed certify: ${approvedCert.stdout}`);
-  const approvedJson = parseJsonStdout(approvedCert, 'certify(20/sdd-approved-service)');
-  assert.equal(approvedJson.certify?.gate_passed, true, '20/sdd-approved-service must pass');
-  assert.equal((approvedJson.certify?.warnings ?? []).length, 0, '20/sdd-approved-service must emit 0 warnings');
-
-  const legacyCert = runCli(['certify', '--dir', legacyCleanDir, '--offline', '--json']);
-  assert.equal(legacyCert.status, 0, `20/legacy-roadmap-and-custom-specs failed certify: ${legacyCert.stdout}`);
-  const legacyJson = parseJsonStdout(legacyCert, 'certify(20/legacy-roadmap-and-custom-specs)');
-  assert.equal(legacyJson.certify?.gate_passed, true, '20/legacy-roadmap-and-custom-specs must pass');
-  assert.equal((legacyJson.certify?.warnings ?? []).length, 0, '20/legacy-roadmap-and-custom-specs must emit 0 warnings');
-
-  return 'specCoverage=OK, drift=BLOCKED, living=BLOCKED, cumulative=WARN+PASS, clean(approved,legacy)=PASS';
-}
-
-function checkV319MultiStackSecurity() {
-  const s21 = path.join(sandboxDir, '21-v319-unicode-ci-rls-rsc-and-mobile');
-  const s22 = path.join(sandboxDir, '22-compliant-v319-asvs5-polyglot-and-mobile');
-  const unicodeCiDir = path.join(s21, 'unicode-mcp-and-ci-trap');
-  const pgRscVibeDir = path.join(s21, 'pg17-rsc-ssr-and-vibe-trap');
-  const polyMobDir = path.join(s21, 'polyglot-actuator-go-and-mobile-trap');
-
-  const secUniCi = runCli(['audit', '--dir', unicodeCiDir, '--mode', 'security', '--fail-on', 'none', '--json']);
-  const secUniCiJson = parseJsonStdout(secUniCi, 'audit(21/unicode-mcp-and-ci-trap)');
-  const uniRuleIds = new Set((secUniCiJson.security?.findings ?? []).map((f) => f.rule_id));
-  for (const r of ['SEC-17', 'SEC-CI-INJECT-01', 'SEC-CI-PR-TARGET-01', 'SEC-CI-ARTIPACKED-01']) {
-    assert.ok(uniRuleIds.has(r), `21/unicode-mcp-and-ci-trap missing ${r}; got [${[...uniRuleIds].join(',')}]`);
+  if (docUpJson.blockers.length > 0) {
+    assert.ok(
+      docUpJson.blockers.every((b) => String(b).includes('RULE-ZERO') || /docker/i.test(String(b))),
+      `Unexpected non-Docker blockers on upstream doctor: ${JSON.stringify(docUpJson.blockers)}`
+    );
   }
+  assert.equal(
+    docUpJson.mcp_tools_catalog?.status,
+    'VERIFIED',
+    `Expected upstream mcp_tools_catalog.status=VERIFIED, got ${JSON.stringify(docUpJson.mcp_tools_catalog)}`
+  );
+  assert.equal(docUpJson.mcp_tools_catalog?.tool_count, 20);
 
+  // Exclusive CLI contract (d): representative v3.19 exit codes (21 enterprise BLOCKED vs 22 PASS)
+  const unicodeCiDir = path.join(
+    sandboxDir,
+    '21-v319-unicode-ci-rls-rsc-and-mobile',
+    'unicode-mcp-and-ci-trap'
+  );
   const certEnt = runCli(['certify', '--dir', unicodeCiDir, '--offline', '--json']);
   assert.notEqual(certEnt.status, 0, '21/unicode-mcp-and-ci-trap must fail certify under enterprise tier');
   const certEntJson = parseJsonStdout(certEnt, 'certify(21/unicode-mcp-and-ci-trap)');
@@ -605,39 +501,20 @@ function checkV319MultiStackSecurity() {
     `Expected enterprise SEC-CI-ARTIPACKED-01 blocker, got ${JSON.stringify(certEntJson.certify?.blockers)}`
   );
 
-  const vibeRes = runCli(['audit', '--dir', pgRscVibeDir, '--mode', 'vibe', '--fail-on', 'none', '--json']);
-  const vibeJson = parseJsonStdout(vibeRes, 'audit(21/pg17-rsc-ssr-and-vibe-trap)');
-  const vibeRuleIds = new Set((vibeJson.vibe?.findings ?? []).map((f) => f.ruleId));
-  for (const r of ['VIBE-RLS-002', 'VIBE-TYPE-003', 'VIBE-SEC-001', 'VIBE-QA-005']) {
-    assert.ok(vibeRuleIds.has(r), `21/pg17-rsc-ssr-and-vibe-trap missing ${r}; got [${[...vibeRuleIds].join(',')}]`);
-  }
-
-  const polyRes = runCli(['audit', '--dir', polyMobDir, '--mode', 'security', '--fail-on', 'none', '--json']);
-  const polyJson = parseJsonStdout(polyRes, 'audit(21/polyglot-actuator-go-and-mobile-trap)');
-  const polyRuleIds = new Set((polyJson.security?.findings ?? []).map((f) => f.rule_id));
-  assert.ok(polyRuleIds.has('SEC-07'), '21/polyglot-actuator-go-and-mobile-trap missing SEC-07');
-  assert.ok(polyRuleIds.has('SEC-MOB-01'), '21/polyglot-actuator-go-and-mobile-trap missing SEC-MOB-01');
-
-  const docUp = runCli(['doctor', '--dir', upstreamDir, '--offline', '--json'], {
-    env: { QA11X_WORKSPACE_ROOTS: `${sandboxDir}${path.delimiter}${upstreamDir}` },
-  });
-  const docUpJson = parseJsonStdout(docUp, 'doctor(upstream)');
-  assert.equal(
-    docUpJson.mcp_tools_catalog?.status,
-    'VERIFIED',
-    `Expected upstream mcp_tools_catalog.status=VERIFIED, got ${JSON.stringify(docUpJson.mcp_tools_catalog)}`
+  const clean22Dir = path.join(
+    sandboxDir,
+    '22-compliant-v319-asvs5-polyglot-and-mobile',
+    'asvs5-web-pg17-and-ci-service'
   );
-  assert.equal(docUpJson.mcp_tools_catalog?.tool_count, 20);
+  const certClean22 = runCli(['certify', '--dir', clean22Dir, '--offline', '--json']);
+  assert.equal(certClean22.status, 0, `22/asvs5-web-pg17-and-ci-service failed certify: ${certClean22.stdout}`);
+  assert.equal(
+    parseJsonStdout(certClean22, 'certify(22/asvs5-web-pg17-and-ci-service)').certify?.gate_passed,
+    true,
+    '22/asvs5-web-pg17-and-ci-service must pass certify'
+  );
 
-  for (const cleanSlug of ['asvs5-web-pg17-and-ci-service', 'asvs5-java-and-mobile-service', 'asvs5-go-service']) {
-    const cleanDir = path.join(s22, cleanSlug);
-    const certClean = runCli(['certify', '--dir', cleanDir, '--offline', '--json']);
-    assert.equal(certClean.status, 0, `22/${cleanSlug} failed certify: ${certClean.stdout}`);
-    const certCleanJson = parseJsonStdout(certClean, `certify(22/${cleanSlug})`);
-    assert.equal(certCleanJson.certify?.gate_passed, true, `22/${cleanSlug} must pass certify`);
-  }
-
-  return 'sec17+ci=OK, enterpriseArtipacked=BLOCKED, vibeV319=OK, polyglotSec07+Mob01=OK, catalogPin=VERIFIED, clean22(3/3)=PASS';
+  return 'qs(flask+ai,nuxtVibe)=OK, helpExamples=EN+ES, catalogPin=VERIFIED, exitCodes(21=BLOCKED,22=PASS)';
 }
 
 function printSummaryTable(rows) {
@@ -653,6 +530,27 @@ function printSummaryTable(rows) {
   process.stdout.write(`${divider}\n`);
 }
 
+function checkCliSandboxZeroFootprint() {
+  const checked = [
+    path.join(sandboxDir, '04-python-cli-and-bash', 'ops-scripts'),
+    path.join(sandboxDir, '04-python-cli-and-bash', 'py-core-lib'),
+    path.join(sandboxDir, '07-compliant-enterprise-11x'),
+    path.join(sandboxDir, '08-security-stig-rls-and-tms'),
+    path.join(sandboxDir, '15-v316-ai-traces-security-and-parity', 'flask-ai-sast-and-traces'),
+    path.join(sandboxDir, '15-v316-ai-traces-security-and-parity', 'nuxt-nest-vibe-ssr'),
+    path.join(sandboxDir, '21-v319-unicode-ci-rls-rsc-and-mobile', 'unicode-mcp-and-ci-trap'),
+    path.join(sandboxDir, '22-compliant-v319-asvs5-polyglot-and-mobile', 'asvs5-web-pg17-and-ci-service'),
+  ];
+  for (const dir of checked) {
+    assertGitZeroFootprint(dir);
+  }
+  const leftovers = fs
+    .readdirSync(sandboxDir)
+    .filter((name) => name.startsWith('.cli-tmp-'));
+  assert.deepEqual(leftovers, [], `Leftover ephemeral CLI dirs in sandbox: ${JSON.stringify(leftovers)}`);
+  return `cleanRepos=${checked.length}, leftoverTmp=0`;
+}
+
 function main() {
   assert.ok(fs.existsSync(distIndexJs), `Missing local MCP build: ${distIndexJs}`);
   assert.ok(fs.existsSync(sandboxDir), `Missing sandbox dir: ${sandboxDir}`);
@@ -666,11 +564,8 @@ function main() {
     ['cli:quickstart-and-governance', checkQuickstartAndGovernance],
     ['cli:install-skill', checkInstallSkill],
     ['cli:uninstall-and-scorecard', checkUninstallScorecardAndLang],
-    ['cli:polyglot-audit-and-certify', checkPolyglotAuditAndCertify],
-    ['cli:v316-web-ai-and-gitignore', checkV316WebAiAndGitignore],
-    ['cli:v317-fastify-vitest4-and-help', checkV317FastifyVitest4AndHelp],
-    ['cli:v318-sdd-and-living-roadmap', checkV318SddAndLivingRoadmap],
-    ['cli:v319-multi-stack-security', checkV319MultiStackSecurity],
+    ['cli:exclusive-contracts-and-v319', checkExclusiveContractsAndV319],
+    ['cli:sandbox-zero-footprint', checkCliSandboxZeroFootprint],
   ];
 
   const rows = [];
@@ -684,7 +579,7 @@ function main() {
   }
 
   printSummaryTable(rows);
-  if (rows.some((r) => r.status === 'FAIL')) {
+  if (rows.some((r) => r.status !== 'PASS')) {
     process.exit(1);
   }
 }

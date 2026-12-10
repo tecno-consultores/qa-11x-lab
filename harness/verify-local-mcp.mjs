@@ -701,33 +701,50 @@ function assertEcosystemFindings(inventory, expected, withGraphs) {
       0,
       `Expected zero CHANNEL_ASYMMETRY findings, got ${actualAsym.length}: ${JSON.stringify(actualAsym)}`
     );
-  }
-  for (const expAsym of expectedAsym) {
-    const matched = actualAsym.find(
-      (f) => f.kind === expAsym.kind && f.normalized_path === expAsym.normalized_path
-    );
-    assert.ok(
-      matched,
-      `Missing expected CHANNEL_ASYMMETRY ${JSON.stringify(expAsym)}. Actual: ${JSON.stringify(
-        actualAsym
-      )}`
-    );
-    for (const reqWebCall of expAsym.web_calls_includes ?? []) {
+  } else {
+    for (const expAsym of expectedAsym) {
+      const matched = actualAsym.find(
+        (f) => f.kind === expAsym.kind && f.normalized_path === expAsym.normalized_path
+      );
       assert.ok(
-        (matched.web_calls ?? []).includes(reqWebCall),
-        `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing web_calls entry '${reqWebCall}'. Actual: ${JSON.stringify(
-          matched.web_calls
+        matched,
+        `Missing expected CHANNEL_ASYMMETRY ${JSON.stringify(expAsym)}. Actual: ${JSON.stringify(
+          actualAsym
         )}`
       );
+      for (const reqWebCall of expAsym.web_calls_includes ?? []) {
+        assert.ok(
+          (matched.web_calls ?? []).includes(reqWebCall),
+          `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing web_calls entry '${reqWebCall}'. Actual: ${JSON.stringify(
+            matched.web_calls
+          )}`
+        );
+      }
+      for (const reqMobCall of expAsym.mobile_calls_includes ?? []) {
+        assert.ok(
+          (matched.mobile_calls ?? []).includes(reqMobCall),
+          `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing mobile_calls entry '${reqMobCall}'. Actual: ${JSON.stringify(
+            matched.mobile_calls
+          )}`
+        );
+      }
     }
-    for (const reqMobCall of expAsym.mobile_calls_includes ?? []) {
-      assert.ok(
-        (matched.mobile_calls ?? []).includes(reqMobCall),
-        `CHANNEL_ASYMMETRY(${expAsym.normalized_path}) missing mobile_calls entry '${reqMobCall}'. Actual: ${JSON.stringify(
-          matched.mobile_calls
-        )}`
-      );
-    }
+    const unexpectedAsym = actualAsym.filter(
+      (actual) =>
+        !expectedAsym.some(
+          (exp) => actual.kind === exp.kind && actual.normalized_path === exp.normalized_path
+        )
+    );
+    assert.equal(
+      unexpectedAsym.length,
+      0,
+      `Unexpected spurious CHANNEL_ASYMMETRY findings: ${JSON.stringify(unexpectedAsym)}`
+    );
+    assert.equal(
+      actualAsym.length,
+      expectedAsym.length,
+      `CHANNEL_ASYMMETRY exact cardinality mismatch: expected ${expectedAsym.length}, got ${actualAsym.length}: ${JSON.stringify(actualAsym)}`
+    );
   }
 
   const actualDrift = findings.ENV_CONFIG_DRIFT ?? [];
@@ -816,13 +833,10 @@ async function verifyEcosystemScenario(client, toolSet, scenarioDir, expected, w
     `Polyrepo umbrella directory '${scenarioDir}' must NOT contain a .git directory`
   );
 
-  if (!toolSet.has('analyze_ecosystem_specs')) {
-    assertGitZeroFootprint(repoDirs);
-    return {
-      status: 'SKIPPED',
-      detail: 'inspect_project_config PASS; analyze_ecosystem_specs not registered in local build',
-    };
-  }
+  assert.ok(
+    toolSet.has('analyze_ecosystem_specs'),
+    'analyze_ecosystem_specs tool must be registered'
+  );
 
   const res = await callToolExpectOk(client, 'analyze_ecosystem_specs', {
     workspaceRoot: scenarioDir,
@@ -856,15 +870,11 @@ async function verifyAiEvalsScenario(client, toolSet, scenarioDir, expected, rep
   const totalTraces = traceEntries.length;
   let checkedTraces = 0;
 
-  if (totalTraces > 0 && !toolSet.has('evaluate_agent_trajectory')) {
-    assertGitZeroFootprint(repoDirs);
-    return {
-      status: 'SKIPPED',
-      detail: 'inspect_project_config PASS; evaluate_agent_trajectory not registered in local build',
-    };
-  }
-
-  if (toolSet.has('evaluate_agent_trajectory')) {
+  if (totalTraces > 0) {
+    assert.ok(
+      toolSet.has('evaluate_agent_trajectory'),
+      'evaluate_agent_trajectory tool must be registered'
+    );
     for (const [relTrace, traceExp] of traceEntries) {
       const tracePayload = readJsonFile(path.join(scenarioDir, relTrace));
       const { payload } = await callToolRaw(client, 'evaluate_agent_trajectory', {
@@ -892,8 +902,9 @@ async function verifyAiEvalsScenario(client, toolSet, scenarioDir, expected, rep
     }
   }
 
-  let redTeamSummary = 'redteam=SKIP';
-  if (toolSet.has('run_llm_red_team') && expected.redteam_offline_expectation) {
+  let redTeamSummary = 'redteam=NONE';
+  if (expected.redteam_offline_expectation) {
+    assert.ok(toolSet.has('run_llm_red_team'), 'run_llm_red_team tool must be registered');
     const rtExp = expected.redteam_offline_expectation;
     const rtRes = await callToolExpectOk(client, 'run_llm_red_team', {
       mode: 'offline',
@@ -953,8 +964,12 @@ async function verifyVibeRescueScenario(client, toolSet, scenarioDir, expected, 
     );
   }
 
-  let pyramidDetail = 'pyramid=SKIP';
-  if (toolSet.has('audit_test_pyramid_gaps') && expected.test_pyramid_expectations) {
+  let pyramidDetail = 'pyramid=NONE';
+  if (expected.test_pyramid_expectations) {
+    assert.ok(
+      toolSet.has('audit_test_pyramid_gaps'),
+      'audit_test_pyramid_gaps tool must be registered'
+    );
     const pyrExp = expected.test_pyramid_expectations;
     const pyramid = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
       project_path: appDir,
@@ -1097,6 +1112,8 @@ async function verifySecurityAndTmsScenario(client, toolSet, scenarioDir, expect
     dryRun: true,
   });
   assert.equal(inv.payload.status, tmsExp.expected_inventory_status, `Unexpected TMS status: ${inv.payload.status}`);
+  assert.equal((inv.payload.inventory?.mappedTests ?? []).length, 1, 'Expected 1 mappedTest in Scenario 08');
+  assert.equal((inv.payload.inventory?.untaggedTests ?? []).length, 1, 'Expected 1 untaggedTest in Scenario 08');
   assert.ok(
     (inv.payload.inventory?.uncoveredRequirements ?? []).includes(tmsExp.expected_uncovered_key),
     `Expected uncovered key '${tmsExp.expected_uncovered_key}'`
@@ -1124,6 +1141,21 @@ async function verifySecurityAndTmsScenario(client, toolSet, scenarioDir, expect
   });
   assert.equal(xxeRaw.isError, true, 'XXE JUnit XML file must be blocked with isError=true');
 
+  const xxeInline = await callToolRaw(client, 'sync_enterprise_tms', {
+    workspaceRoot: scenarioDir,
+    mode: 'push-results',
+    provider: 'jira',
+    junitXmlContent: '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><testsuites/>',
+    baseUrl: 'https://jira.example.com',
+    projectKey: 'QA11X',
+    dryRun: true,
+  });
+  assert.equal(xxeInline.isError, true, 'Inline XXE JUnit XML must be blocked with isError=true');
+  assert.ok(
+    /XXE_DETECTED|DOCTYPE|ENTITY/i.test(JSON.stringify(xxeInline.payload)),
+    `Expected inline XXE rejection, got ${JSON.stringify(xxeInline.payload)}`
+  );
+
   assert.ok(toolSet.has('evaluate_release_gate'), 'evaluate_release_gate tool must be registered');
   const rgExp = expected.release_gate_expectations;
   const rgGo = await callToolExpectOk(client, 'evaluate_release_gate', {
@@ -1139,7 +1171,7 @@ async function verifySecurityAndTmsScenario(client, toolSet, scenarioDir, expect
   const rgNoGo = await callToolRaw(client, 'evaluate_release_gate', {
     workspaceRoot: scenarioDir,
     scope: 'full',
-    dryRun: true,
+    dryRun: false,
     enforce: true,
     junitXmlPath: rgExp.junit_path,
     telemetryJsonPath: rgExp.telemetry_path,
@@ -1147,6 +1179,35 @@ async function verifySecurityAndTmsScenario(client, toolSet, scenarioDir, expect
   });
   assert.equal(rgNoGo.isError, true, 'Enforced NO_GO must return isError=true');
   assert.equal(rgNoGo.payload.decision, 'NO_GO', 'Critical defects must produce NO_GO');
+
+  const inlineJunit =
+    '<testsuite tests="2" failures="0" errors="0"><testcase name="a"/><testcase name="b"/></testsuite>';
+  const rgInlineGo = await callToolExpectOk(client, 'evaluate_release_gate', {
+    workspaceRoot: scenarioDir,
+    scope: 'full',
+    dryRun: false,
+    junitXmlContent: inlineJunit,
+    telemetry: { errorRatePct: 0.1, p95Ms: 120, p99Ms: 250, activeIncidents: 0 },
+    defects: { open_blockers: 0, open_criticals: 0, qa_escapes: 0 },
+  });
+  assert.equal(rgInlineGo.decision, 'GO', `Expected inline GO, got ${rgInlineGo.decision}`);
+  assert.equal((rgInlineGo.blockingReasons ?? []).length, 0, 'Inline GO must have 0 blockingReasons');
+
+  const rgInlineNoGo = await callToolRaw(client, 'evaluate_release_gate', {
+    workspaceRoot: scenarioDir,
+    scope: 'full',
+    dryRun: false,
+    enforce: true,
+    junitXmlContent: inlineJunit,
+    telemetry: { errorRatePct: 0.1, p95Ms: 120, p99Ms: 250, activeIncidents: 0 },
+    defects: { open_blockers: 1, open_criticals: 0, qa_escapes: 0 },
+  });
+  assert.equal(rgInlineNoGo.isError, true, 'Inline enforced NO_GO must return isError=true');
+  assert.equal(rgInlineNoGo.payload.decision, 'NO_GO', 'Inline blocker must return NO_GO');
+  assert.ok(
+    (rgInlineNoGo.payload.blockingReasons ?? []).some((r) => r.code === 'OPEN_BLOCKERS_EXCEEDED'),
+    `Expected OPEN_BLOCKERS_EXCEEDED, got ${JSON.stringify(rgInlineNoGo.payload.blockingReasons)}`
+  );
 
   assertGitZeroFootprint(repoDirs);
   return {
@@ -1238,16 +1299,20 @@ async function verifyPolyglotSubprojectSecurity(client, subDir, slug, secExp) {
     );
   }
   for (const reqFileRule of secExp.required_file_rules ?? []) {
-    const hit = (sec.findings ?? []).find(
+    const minCount = reqFileRule.min_count ?? 1;
+    const msgSub = reqFileRule.message_includes;
+    const hits = (sec.findings ?? []).filter(
       (f) =>
         f.rule_id === reqFileRule.rule_id &&
-        String(f.file ?? '').replace(/\\/g, '/').endsWith(reqFileRule.file_ends_with)
+        String(f.file ?? '').replace(/\\/g, '/').endsWith(reqFileRule.file_ends_with) &&
+        (!msgSub || String(f.message ?? '').includes(msgSub))
     );
     assert.ok(
-      hit,
-      `[${slug}] Missing finding ${reqFileRule.rule_id} in '*${reqFileRule.file_ends_with}'. Actual: ${JSON.stringify(
-        (sec.findings ?? []).map((f) => ({ rule_id: f.rule_id, file: f.file, line: f.line }))
-      )}`
+      hits.length >= minCount,
+      `[${slug}] Expected >= ${minCount} finding(s) for ${reqFileRule.rule_id} in '*${reqFileRule.file_ends_with}'` +
+        `${msgSub ? ` containing '${msgSub}'` : ''}, got ${hits.length}. Actual: ${JSON.stringify(
+          (sec.findings ?? []).map((f) => ({ rule_id: f.rule_id, file: f.file, line: f.line, message: f.message }))
+        )}`
     );
   }
   for (const forbiddenFile of secExp.forbidden_files_in_findings ?? []) {
@@ -1554,6 +1619,44 @@ async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenari
       0,
       `[${slug}] Expected 0 CRITICAL/HIGH findings, got ${JSON.stringify(highOrCrit)}`
     );
+    if (typeof spec.max_total_security_findings === 'number') {
+      assert.ok(
+        (sec.findings ?? []).length <= spec.max_total_security_findings,
+        `[${slug}] Expected <= ${spec.max_total_security_findings} total security findings (incl. MEDIUM/LOW), got ${JSON.stringify(sec.findings)}`
+      );
+    }
+    const allSecRuleIds = new Set((sec.findings ?? []).map((f) => f.rule_id));
+    for (const forbiddenRule of spec.forbidden_rule_ids ?? []) {
+      assert.equal(
+        allSecRuleIds.has(forbiddenRule),
+        false,
+        `[${slug}] False-positive security rule '${forbiddenRule}' triggered: ${JSON.stringify(
+          (sec.findings ?? []).filter((f) => f.rule_id === forbiddenRule)
+        )}`
+      );
+    }
+    if (spec.vibe_audit_expectations) {
+      assert.ok(toolSet.has('audit_vibe_prototype'), 'audit_vibe_prototype must be registered');
+      const vibeExp = spec.vibe_audit_expectations;
+      const vibe = await callToolExpectOk(client, 'audit_vibe_prototype', {
+        workspaceRoot: scenarioDir,
+        targetDir: slug,
+        dryRun: true,
+      });
+      if (vibeExp.expected_verdict) {
+        assert.equal(
+          vibe.verdict,
+          vibeExp.expected_verdict,
+          `[${slug}] audit_vibe_prototype verdict expected '${vibeExp.expected_verdict}', got '${vibe.verdict}' (${JSON.stringify(vibe.findings)})`
+        );
+      }
+      if (typeof vibeExp.max_findings === 'number') {
+        assert.ok(
+          (vibe.findings ?? []).length <= vibeExp.max_findings,
+          `[${slug}] Expected <= ${vibeExp.max_findings} vibe findings, got ${JSON.stringify(vibe.findings)}`
+        );
+      }
+    }
 
     const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
       project_path: subDir,
@@ -1669,12 +1772,15 @@ async function runScenarioCheck(client, toolSet, scenarioName, sandboxDir, withG
   if (expected.kind === 'compliant-polyglot-reference') {
     return verifyCompliantPolyglotReferenceScenario(client, toolSet, scenarioDir, expected, repoDirs);
   }
+  if (expected.kind === 'non-http-tools') {
+    assertGitZeroFootprint(repoDirs);
+    return {
+      status: 'PASS',
+      detail: `subprojects=${repoDirs.length}, inspect_project_config=OK, zeroFootprint=OK`,
+    };
+  }
 
-  assertGitZeroFootprint(repoDirs);
-  return {
-    status: 'PASS',
-    detail: `subprojects=${repoDirs.length}, inspect_project_config=OK, zeroFootprint=OK`,
-  };
+  throw new Error(`Unknown expected.kind '${String(expected.kind)}' in ${expectedPath}`);
 }
 
 function printSummaryTable(results) {
@@ -1788,6 +1894,7 @@ async function main() {
         distIndexJs,
         upstreamDir: opts.upstreamDir,
         sandboxDir: opts.sandboxDir,
+        assertGitZeroFootprint,
       });
       results.push(...resourceRows);
     }
@@ -1809,7 +1916,7 @@ async function main() {
 
   printSummaryTable(results);
 
-  const failures = results.filter((r) => r.status === 'FAIL');
+  const failures = results.filter((r) => r.status !== 'PASS');
   if (failures.length > 0) {
     if (serverStderr.length > 0) {
       process.stderr.write(`\n[MCP stderr]\n${serverStderr.join('')}\n`);

@@ -7,9 +7,6 @@
   "scripts": {
     "verify": "node verify-local-mcp.mjs"
   },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2"
-  },
   "engines": {
     "node": ">=24.0.0"
   }

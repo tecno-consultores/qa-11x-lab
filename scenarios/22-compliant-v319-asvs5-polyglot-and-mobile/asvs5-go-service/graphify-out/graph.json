@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "main_go", "label": "buildServer", "source_file": "cmd/api/main.go" },
+    { "id": "main_test_go", "label": "TestBuildServerHasReadHeaderTimeout", "source_file": "cmd/api/main_test.go" }
+  ],
+  "links": [
+    { "source": "main_test_go", "target": "main_go", "relation": "calls" }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "health_ctrl_java", "label": "HealthController", "source_file": "src/main/java/com/acme/HealthController.java" },
+    { "id": "health_ctrl_test_java", "label": "HealthControllerTest", "source_file": "src/test/java/com/acme/HealthControllerTest.java" }
+  ],
+  "links": [
+    { "source": "health_ctrl_test_java", "target": "health_ctrl_java", "relation": "calls" }
+  ]
+}

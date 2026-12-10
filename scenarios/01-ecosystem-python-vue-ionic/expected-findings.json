@@ -58,6 +58,11 @@
         "normalized_path": "/orders/{param}",
         "web_calls_includes": ["DELETE /api/v1/orders/{param}", "GET /api/v1/orders/{param}"],
         "mobile_calls_includes": ["GET /api/v1/orders/{param}", "PATCH /api/v1/orders/{param}"]
+      },
+      {
+        "kind": "WEB_ONLY_ENDPOINT",
+        "normalized_path": "/invoices/monthly-summary",
+        "web_calls_includes": ["GET /api/v1/invoices/monthly-summary"]
       }
     ],
     "env_config_drift": [

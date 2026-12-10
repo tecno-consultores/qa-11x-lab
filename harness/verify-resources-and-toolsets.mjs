@@ -64,6 +64,7 @@ const ALL_13_RESOURCE_CHECKS = [
   {
     name: 'philosophy',
     uris: ['blueprint://core/philosophy', 'blueprint://core/philosophy?lang=es'],
+    hasEsMirror: true,
     validate: (text) => assert.ok(text.trim().length > 20, 'philosophy resource too short'),
   },
   {
@@ -84,11 +85,12 @@ const ALL_13_RESOURCE_CHECKS = [
   {
     name: 'stack-readme-python',
     uris: ['blueprint://python/readme', 'blueprint://python/readme?lang=es'],
+    hasEsMirror: true,
     validate: (text) => assert.ok(text.trim().length > 20, 'python/readme resource too short'),
   },
   {
     name: 'refactoring-ui',
-    uris: ['blueprint://ui/refactoring-ui/skill', 'blueprint://ui/refactoring-ui/color?lang=es'],
+    uris: ['blueprint://ui/refactoring-ui/color', 'blueprint://ui/refactoring-ui/color?lang=es'],
     validate: (text) => assert.ok(text.trim().length > 20, 'refactoring-ui resource too short'),
   },
   {
@@ -121,11 +123,13 @@ const ALL_13_RESOURCE_CHECKS = [
   {
     name: 'mobile-appium-readme',
     uris: ['blueprint://mobile-appium/readme', 'blueprint://mobile-appium/readme?lang=es'],
+    hasEsMirror: true,
     validate: (text) => assert.ok(text.trim().length > 20, 'mobile-appium/readme resource too short'),
   },
   {
     name: 'vibe-rescue-readme',
     uris: ['blueprint://vibe-rescue/readme', 'blueprint://vibe-rescue/readme?lang=es'],
+    hasEsMirror: true,
     validate: (text) => assert.ok(text.trim().length > 20, 'vibe-rescue/readme resource too short'),
   },
   {
@@ -150,6 +154,9 @@ function extractResourceText(readRes, uri) {
   return first.text;
 }
 
+const SPANISH_LEXICAL_RE =
+  /\b(pruebas?|estándar|seguridad|ejecución|contenedor|requisitos?|calidad|guía|arquitectura|cobertura|herramientas?|repositorio)\b/i;
+
 async function checkAll13Resources(ctx) {
   const [staticRes, tmplRes] = await Promise.all([
     ctx.client.listResources(),
@@ -172,11 +179,25 @@ async function checkAll13Resources(ctx) {
 
   let readCalls = 0;
   for (const spec of ALL_13_RESOURCE_CHECKS) {
+    const texts = [];
     for (const uri of spec.uris) {
       const readRes = await ctx.client.readResource({ uri });
       const text = extractResourceText(readRes, uri);
       spec.validate(text);
+      texts.push(text);
       readCalls += 1;
+    }
+    if (spec.hasEsMirror && texts.length === 2) {
+      assert.notEqual(
+        texts[1],
+        texts[0],
+        `Resource '${spec.name}' (?lang=es) must differ from English mirror`
+      );
+      assert.match(
+        texts[1],
+        SPANISH_LEXICAL_RE,
+        `Resource '${spec.name}' (?lang=es) must contain Spanish text`
+      );
     }
   }
   return `surface=${staticCount}+${tmplUris.size}, resources=13/13, stacks=15/15, reads=${readCalls}`;
@@ -185,12 +206,15 @@ async function checkAll13Resources(ctx) {
 async function checkPolyglotStackReadmes(ctx) {
   let reads = 0;
   for (const stack of POLYGLOT_STACK_NAMES) {
-    for (const uri of [`blueprint://${stack}/readme`, `blueprint://${stack}/readme?lang=es`]) {
-      const readRes = await ctx.client.readResource({ uri });
-      const text = extractResourceText(readRes, uri);
-      assert.ok(text.trim().length > 50, `Resource '${uri}' content unexpectedly short`);
-      reads += 1;
-    }
+    const enUri = `blueprint://${stack}/readme`;
+    const esUri = `blueprint://${stack}/readme?lang=es`;
+    const enText = extractResourceText(await ctx.client.readResource({ uri: enUri }), enUri);
+    const esText = extractResourceText(await ctx.client.readResource({ uri: esUri }), esUri);
+    assert.ok(enText.trim().length > 50, `Resource '${enUri}' content unexpectedly short`);
+    assert.ok(esText.trim().length > 50, `Resource '${esUri}' content unexpectedly short`);
+    assert.notEqual(esText, enText, `Resource '${esUri}' must differ from English mirror`);
+    assert.match(esText, SPANISH_LEXICAL_RE, `Resource '${esUri}' must contain Spanish text`);
+    reads += 2;
   }
   return `polyglotStacks=${POLYGLOT_STACK_NAMES.length}, bilingualReads=${reads}`;
 }
@@ -263,154 +287,50 @@ async function checkToolsets(ctx) {
   });
   assert.equal(fullTools.size, 20, `--toolset=full expected 20 tools, got ${fullTools.size}`);
 
-  const ecoTools = await listToolsForServer(ctx, {
-    args: ['--toolset=auto'],
-    cwd: path.join(ctx.sandboxDir, '01-ecosystem-python-vue-ionic'),
-  });
-  assert.ok(
-    ecoTools.has('analyze_ecosystem_specs'),
-    '--toolset=auto on 01-ecosystem-python-vue-ionic must enable analyze_ecosystem_specs'
-  );
-  assert.equal(
-    ecoTools.has('audit_vibe_prototype'),
-    false,
-    '--toolset=auto on 01-ecosystem-python-vue-ionic must exclude audit_vibe_prototype'
-  );
+  // 8 probes covering all 5 toolsetFilter.ts auto branches with strict fail-closed existsSync + negative exclusions
+  const ecoDir = path.join(ctx.sandboxDir, '01-ecosystem-python-vue-ionic');
+  assert.ok(fs.existsSync(ecoDir), `Missing probe dir: ${ecoDir}`);
+  const ecoTools = await listToolsForServer(ctx, { args: ['--toolset=auto'], cwd: ecoDir });
+  assert.ok(ecoTools.has('analyze_ecosystem_specs'), '--toolset=auto on 01 must enable analyze_ecosystem_specs');
+  assert.equal(ecoTools.has('audit_vibe_prototype'), false, '--toolset=auto on 01 must exclude audit_vibe_prototype');
 
-  const aiTools = await listToolsForServer(ctx, {
-    args: ['--toolset=auto'],
-    cwd: path.join(ctx.sandboxDir, '05-ai-evals-rag'),
-  });
+  const aiDir = path.join(ctx.sandboxDir, '05-ai-evals-rag');
+  assert.ok(fs.existsSync(aiDir), `Missing probe dir: ${aiDir}`);
+  const aiTools = await listToolsForServer(ctx, { args: ['--toolset=auto'], cwd: aiDir });
   assert.ok(aiTools.has('evaluate_agent_trajectory'), '--toolset=auto on 05 missing evaluate_agent_trajectory');
   assert.ok(aiTools.has('run_llm_red_team'), '--toolset=auto on 05 missing run_llm_red_team');
+  assert.equal(aiTools.has('analyze_ecosystem_specs'), false, '--toolset=auto on 05 must exclude analyze_ecosystem_specs');
+  assert.equal(aiTools.has('audit_vibe_prototype'), false, '--toolset=auto on 05 must exclude audit_vibe_prototype');
 
-  const vibeTools = await listToolsForServer(ctx, {
-    args: ['--toolset=auto'],
-    cwd: path.join(ctx.sandboxDir, '06-vibe-dirty-prototype', 'app'),
-  });
+  const vibeDir = path.join(ctx.sandboxDir, '06-vibe-dirty-prototype', 'app');
+  assert.ok(fs.existsSync(vibeDir), `Missing probe dir: ${vibeDir}`);
+  const vibeTools = await listToolsForServer(ctx, { args: ['--toolset=auto'], cwd: vibeDir });
   assert.ok(vibeTools.has('audit_vibe_prototype'), '--toolset=auto on 06/app missing audit_vibe_prototype');
+  assert.equal(vibeTools.has('analyze_ecosystem_specs'), false, '--toolset=auto on 06/app must exclude analyze_ecosystem_specs');
 
-  let entNote = '';
   const entDir = path.join(ctx.sandboxDir, '07-compliant-enterprise-11x');
-  if (fs.existsSync(entDir)) {
-    const entTools = await listToolsForServer(ctx, {
-      args: ['--toolset=auto'],
-      cwd: entDir,
-    });
-    assert.ok(
-      entTools.has('validate_calm_architecture'),
-      '--toolset=auto on 07 missing validate_calm_architecture'
-    );
-    assert.ok(entTools.has('evaluate_release_gate'), '--toolset=auto on 07 missing evaluate_release_gate');
-    assert.ok(entTools.has('sync_enterprise_tms'), '--toolset=auto on 07 missing sync_enterprise_tms');
-    entNote = ', auto(07)=OK';
-  }
+  assert.ok(fs.existsSync(entDir), `Missing probe dir: ${entDir}`);
+  const entTools = await listToolsForServer(ctx, { args: ['--toolset=auto'], cwd: entDir });
+  assert.ok(entTools.has('validate_calm_architecture'), '--toolset=auto on 07 missing validate_calm_architecture');
+  assert.ok(entTools.has('evaluate_release_gate'), '--toolset=auto on 07 missing evaluate_release_gate');
+  assert.ok(entTools.has('sync_enterprise_tms'), '--toolset=auto on 07 missing sync_enterprise_tms');
+  assert.equal(entTools.has('audit_vibe_prototype'), false, '--toolset=auto on 07 must exclude audit_vibe_prototype');
 
-  let extraNote = '';
   const polyEcoDir = path.join(ctx.sandboxDir, '10-ecosystem-dotnet-java-flutter');
-  if (fs.existsSync(polyEcoDir)) {
-    const polyEcoTools = await listToolsForServer(ctx, {
-      args: ['--toolset=auto'],
-      cwd: polyEcoDir,
-    });
-    assert.ok(
-      polyEcoTools.has('analyze_ecosystem_specs'),
-      '--toolset=auto on 10-ecosystem-dotnet-java-flutter must enable analyze_ecosystem_specs'
-    );
-    extraNote += ', auto(10)=OK';
-  }
+  assert.ok(fs.existsSync(polyEcoDir), `Missing probe dir: ${polyEcoDir}`);
+  const polyEcoTools = await listToolsForServer(ctx, { args: ['--toolset=auto'], cwd: polyEcoDir });
+  assert.ok(polyEcoTools.has('analyze_ecosystem_specs'), '--toolset=auto on 10 (.csproj) must enable analyze_ecosystem_specs');
+  assert.equal(polyEcoTools.has('audit_vibe_prototype'), false, '--toolset=auto on 10 must exclude audit_vibe_prototype');
 
-  const modernVibeDir = path.join(
-    ctx.sandboxDir,
-    '12-polyglot-security-parity-and-debt',
-    'modern-web-ssr-vibe'
-  );
-  if (fs.existsSync(modernVibeDir)) {
-    const modernVibeTools = await listToolsForServer(ctx, {
-      args: ['--toolset=auto'],
-      cwd: modernVibeDir,
-    });
-    assert.ok(
-      modernVibeTools.has('audit_vibe_prototype'),
-      '--toolset=auto on 12/modern-web-ssr-vibe must enable audit_vibe_prototype'
-    );
-    extraNote += ', auto(12/vibe)=OK';
-  }
+  // v3.17.0 M1: pure LangGraph/CrewAI token probe (without promptfooconfig.yaml)
+  const v317PureAiDir = path.join(ctx.sandboxDir, '14-ecosystem-flask-node-nuxt-ai', 'api-flask-ai');
+  assert.ok(fs.existsSync(v317PureAiDir), `Missing probe dir: ${v317PureAiDir}`);
+  const pureAiTools = await listToolsForServer(ctx, { args: ['--toolset=auto'], cwd: v317PureAiDir });
+  assert.ok(pureAiTools.has('evaluate_agent_trajectory'), '--toolset=auto on 14/api-flask-ai must enable evaluate_agent_trajectory');
+  assert.ok(pureAiTools.has('run_llm_red_team'), '--toolset=auto on 14/api-flask-ai must enable run_llm_red_team');
+  assert.equal(pureAiTools.has('audit_vibe_prototype'), false, '--toolset=auto on 14/api-flask-ai must exclude audit_vibe_prototype');
 
-  const v316EcoDir = path.join(ctx.sandboxDir, '14-ecosystem-flask-node-nuxt-ai');
-  if (fs.existsSync(v316EcoDir)) {
-    const v316EcoTools = await listToolsForServer(ctx, {
-      args: ['--toolset=auto'],
-      cwd: v316EcoDir,
-    });
-    assert.ok(
-      v316EcoTools.has('analyze_ecosystem_specs'),
-      '--toolset=auto on 14-ecosystem-flask-node-nuxt-ai must enable analyze_ecosystem_specs'
-    );
-    extraNote += ', auto(14)=OK';
-  }
-
-  // v3.17.0 M1: verify --toolset=auto enables AI tools from pure LangGraph/CrewAI tokens in pyproject.toml
-  const v317PureAiDir = path.join(
-    ctx.sandboxDir,
-    '14-ecosystem-flask-node-nuxt-ai',
-    'api-flask-ai'
-  );
-  if (fs.existsSync(v317PureAiDir)) {
-    const pureAiTools = await listToolsForServer(ctx, {
-      args: ['--toolset=auto'],
-      cwd: v317PureAiDir,
-    });
-    assert.ok(
-      pureAiTools.has('evaluate_agent_trajectory'),
-      '--toolset=auto on 14/api-flask-ai (langgraph/crewai) must enable evaluate_agent_trajectory'
-    );
-    assert.ok(
-      pureAiTools.has('run_llm_red_team'),
-      '--toolset=auto on 14/api-flask-ai (langgraph/crewai) must enable run_llm_red_team'
-    );
-    extraNote += ', auto(14/ai-m1)=OK';
-  }
-
-  const v316AiDir = path.join(
-    ctx.sandboxDir,
-    '16-compliant-v316-web-and-ai',
-    'flask-ai-service'
-  );
-  if (fs.existsSync(v316AiDir)) {
-    const v316AiTools = await listToolsForServer(ctx, {
-      args: ['--toolset=auto'],
-      cwd: v316AiDir,
-    });
-    assert.ok(
-      v316AiTools.has('evaluate_agent_trajectory'),
-      '--toolset=auto on 16/flask-ai-service must enable evaluate_agent_trajectory'
-    );
-    assert.ok(
-      v316AiTools.has('run_llm_red_team'),
-      '--toolset=auto on 16/flask-ai-service must enable run_llm_red_team'
-    );
-    extraNote += ', auto(16/ai)=OK';
-  }
-
-  const v316VibeDir = path.join(
-    ctx.sandboxDir,
-    '15-v316-ai-traces-security-and-parity',
-    'nuxt-nest-vibe-ssr'
-  );
-  if (fs.existsSync(v316VibeDir)) {
-    const v316VibeTools = await listToolsForServer(ctx, {
-      args: ['--toolset=auto'],
-      cwd: v316VibeDir,
-    });
-    assert.ok(
-      v316VibeTools.has('audit_vibe_prototype'),
-      '--toolset=auto on 15/nuxt-nest-vibe-ssr must enable audit_vibe_prototype'
-    );
-    extraNote += ', auto(15/vibe)=OK';
-  }
-
-  return `core=${coreTools.size}, full=${fullTools.size}, auto(01/05/06)=OK${entNote}${extraNote}`;
+  return `core=${coreTools.size}, full=${fullTools.size}, autoProbes=6(01/05/06/07/10/14-ai-m1)=OK (8 total stdio)`;
 }
 
 async function checkPromptGuard(ctx) {
@@ -455,7 +375,22 @@ async function checkPromptGuard(ctx) {
     true,
     'Expected promptGuard structuredContent.blocked=true on Variation Selector smuggling'
   );
-  return `blocked=true, score=${res.structuredContent.score}, rules=${rules.length}, vsSmugglingBlocked=true`;
+  assert.ok(
+    Number(vsRes.structuredContent?.score ?? 0) >= 0.8,
+    `Expected promptGuard score >= 0.8 on VS smuggling, got ${vsRes.structuredContent?.score}`
+  );
+  const vsRules = vsRes.structuredContent?.matchedRules ?? [];
+  assert.ok(
+    Array.isArray(vsRules) && vsRules.length >= 1,
+    'Expected >= 1 matched promptGuard rule on Variation Selector smuggling'
+  );
+  assert.equal(
+    typeof ctx.assertGitZeroFootprint,
+    'function',
+    'checkPromptGuard requires ctx.assertGitZeroFootprint'
+  );
+  ctx.assertGitZeroFootprint([targetDir]);
+  return `blocked=true, score=${res.structuredContent.score}, rules=${rules.length}, vsSmugglingBlocked=true(score=${vsRes.structuredContent.score},rules=${vsRules.length}), zeroFootprint=OK`;
 }
 
 export async function runResourcesAndToolsetsChecks(ctx) {

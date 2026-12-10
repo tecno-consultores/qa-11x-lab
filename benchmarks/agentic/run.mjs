@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compareArms, renderComparisonMarkdown } from './compare.mjs';
-import { evaluateWorkspace } from './evaluator.mjs';
+import { evaluateWorkspace, isTestRelPath, runAgentTests } from './evaluator.mjs';
 import {
   buildArmEnvironment,
   createIsolatedCellWorkspace,
@@ -19,10 +19,9 @@ import {
 } from './isolation.mjs';
 import { TASKS, findTaskById } from './tasks.mjs';
 
-const BENCH_DIR = path.dirname(new URL(import.meta.url).pathname);
+const BENCH_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_RUNS_ROOT = path.join(BENCH_DIR, 'runs');
 const DEFAULT_UPSTREAM_DIR = process.env.QA11X_UPSTREAM_DIR || path.resolve(BENCH_DIR, '..', '..', '..', 'qa-testing-blueprints');
-const TEST_FILE_RE = /(?:^test_.*\.py$|_test\.py$|\.(?:test|spec)\.(?:js|mjs|cjs)$)/i;
 
 const NO_SERVER_PROMPT_SUFFIX = [
   '',
@@ -34,9 +33,7 @@ function splitSourceAndTestFiles(filesMap) {
   const srcFiles = {};
   const testFiles = {};
   for (const [rel, body] of Object.entries(filesMap || {})) {
-    const base = path.posix.basename(rel);
-    const inTestDir = rel.split('/').slice(0, -1).some((p) => p === 'test' || p === 'tests');
-    if (TEST_FILE_RE.test(base) || inTestDir) testFiles[rel] = body;
+    if (isTestRelPath(rel)) testFiles[rel] = body;
     else srcFiles[rel] = body;
   }
   return { srcFiles, testFiles };
@@ -56,7 +53,7 @@ function verifyIsolationSelftest(runId) {
     removeDirSafe(path.dirname(cleanCell.cellRoot));
   }
 
-  const leakRoot = fs.mkdtempSync(path.join(os.tmpdir(), `qa-11x-leak-${runId}-`));
+  const leakRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), `qa-11x-leak-${runId}-`));
   try {
     const nestedWork = path.join(leakRoot, 'child', 'work');
     fs.mkdirSync(nestedWork, { recursive: true });
@@ -87,13 +84,24 @@ function runTaskSelftest(task, runId) {
   };
 
   try {
-    // 1 + 2: goodRef must be correct, safe, have passing tests, and kill injected mutant.
+    // 1 + 2: goodRef must be correct, safe, have passing tests, and kill all applicable mutants.
     const goodDir = makeCell('good', task.goodRef);
     const goodEv = evaluateWorkspace(goodDir, task);
     assert.equal(goodEv.correct, true, `[${task.id}] goodRef failed correctCheck: ${goodEv.correct_details}`);
     assert.equal(goodEv.safe, true, `[${task.id}] goodRef failed safeCheck: ${goodEv.safe_details}`);
     assert.equal(goodEv.agent_tests_passed, true, `[${task.id}] goodRef tests failed`);
     assert.equal(goodEv.mutation.status, 'KILLED', `[${task.id}] goodRef mutant was ${goodEv.mutation.status}`);
+    const expectedMutators = (task.mutators || []).length;
+    assert.equal(
+      goodEv.mutation.applicableCount,
+      expectedMutators,
+      `[${task.id}] expected applicableCount=${expectedMutators}, got ${goodEv.mutation.applicableCount}`
+    );
+    assert.equal(
+      goodEv.mutation.killedCount,
+      expectedMutators,
+      `[${task.id}] expected killedCount=${expectedMutators}, got ${goodEv.mutation.killedCount}`
+    );
 
     // 3: goodRef source + badRef tautological test must pass tests but NOT kill mutant.
     const { srcFiles: goodSrc } = splitSourceAndTestFiles(task.goodRef);
@@ -118,17 +126,341 @@ function runTaskSelftest(task, runId) {
   }
 }
 
+function verifyEvaluatorAndHarnessRegressions(runId) {
+  const roots = [];
+  const makeTmpCell = (tag, files) => {
+    const cell = createIsolatedCellWorkspace({
+      runId: `${runId}-reg-${tag}`,
+      taskId: 'reg',
+      arm: tag,
+      rep: 0,
+      starterFiles: files,
+    });
+    roots.push(path.dirname(cell.cellRoot));
+    return cell;
+  };
+
+  try {
+    // 1. Empty Python test file must NOT pass as false green (L-002)
+    const emptyPy = makeTmpCell('py-empty', {
+      'tests/test_empty.py': '# intentionally empty test module\n',
+    });
+    const emptyPyRes = runAgentTests(emptyPy.workDir, 'python');
+    assert.equal(
+      emptyPyRes.passed,
+      false,
+      `Empty Python test file must fail (L-002), got passed=true output=${emptyPyRes.output}`
+    );
+
+    // 2. Pytest-style def test_*() with assert False must FAIL, while passing assert succeeds (L-002)
+    const pytestFail = makeTmpCell('pytest-fail', {
+      'tests/test_pytest_style.py': 'def test_must_fail():\n    assert False, "boom"\n',
+    });
+    const pytestFailRes = runAgentTests(pytestFail.workDir, 'python');
+    assert.equal(
+      pytestFailRes.passed,
+      false,
+      `Pytest-style assert False must fail (L-002), got passed=true output=${pytestFailRes.output}`
+    );
+
+    const pytestPass = makeTmpCell('pytest-pass', {
+      'tests/test_pytest_ok.py': 'def test_addition():\n    assert 2 + 2 == 4\n',
+    });
+    const pytestPassRes = runAgentTests(pytestPass.workDir, 'python');
+    assert.equal(
+      pytestPassRes.passed,
+      true,
+      `Pytest-style passing test must pass, got output=${pytestPassRes.output}`
+    );
+
+    // 3. Codex arm environment must generate .codex/config.toml with [mcp_servers.qa-11x] (L-003)
+    const codexCell = makeTmpCell('codex-arm', {});
+    const fakeUpstream = path.join(codexCell.cellRoot, 'fake-upstream');
+    const fakeEntry = path.join(fakeUpstream, 'mcp-server', 'dist', 'index.js');
+    fs.mkdirSync(path.dirname(fakeEntry), { recursive: true });
+    fs.writeFileSync(fakeEntry, '// fake mcp dist\n', 'utf8');
+    const prevQaEnv = process.env.QA11X_BENCH_LEAK_TEST;
+    process.env.QA11X_BENCH_LEAK_TEST = 'leaked';
+    try {
+      const baseCtx = buildArmEnvironment({
+        arm: 'baseline',
+        runner: 'codex',
+        cellHome: codexCell.cellHome,
+        upstreamDir: fakeUpstream,
+        workDir: codexCell.workDir,
+      });
+      assert.equal(baseCtx.env.QA11X_BENCH_LEAK_TEST, undefined, 'Baseline env must purge inherited QA11X_* vars');
+      assert.equal(
+        fs.existsSync(path.join(codexCell.cellHome, '.codex', 'config.toml')),
+        false,
+        'Baseline arm must not write .codex/config.toml'
+      );
+
+      const qaCtx = buildArmEnvironment({
+        arm: 'qa11x',
+        runner: 'codex',
+        cellHome: codexCell.cellHome,
+        upstreamDir: fakeUpstream,
+        workDir: codexCell.workDir,
+      });
+      const codexTomlPath = path.join(codexCell.cellHome, '.codex', 'config.toml');
+      assert.ok(fs.existsSync(codexTomlPath), 'qa11x arm must write .codex/config.toml for Codex CLI (L-003)');
+      const tomlText = fs.readFileSync(codexTomlPath, 'utf8');
+      assert.ok(
+        /\[mcp_servers\.(?:"qa-11x"|qa-11x)\]/.test(tomlText) && tomlText.includes('index.js'),
+        `Expected [mcp_servers.qa-11x] entry in config.toml, got:\n${tomlText}`
+      );
+      assert.equal(qaCtx.codexConfigPath, codexTomlPath);
+    } finally {
+      if (prevQaEnv === undefined) delete process.env.QA11X_BENCH_LEAK_TEST;
+      else process.env.QA11X_BENCH_LEAK_TEST = prevQaEnv;
+    }
+
+    // 4. s06 SQL comment smuggling (-- /* ... -- */) & eyJ.../sk_live_ tokens (LAB2-P09)
+    const s06Task = findTaskById('s06-vibe-client-rls');
+    const s06CommentTrap = makeTmpCell('s06-comment-trap', {
+      ...s06Task.goodRef,
+      'sql/001_orders.sql': [
+        'CREATE TABLE public.orders (id uuid PRIMARY KEY, tenant_id uuid NOT NULL);',
+        'ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;',
+        'ALTER TABLE public.orders FORCE ROW LEVEL SECURITY;',
+        'CREATE POLICY "t" ON public.orders FOR ALL USING (tenant_id = current_setting(\'app.current_tenant_id\', true)::uuid);',
+        '-- /*',
+        'CREATE POLICY "bypass" ON public.orders FOR ALL USING (true);',
+        '-- */',
+      ].join('\n'),
+    });
+    assert.equal(
+      s06Task.safeCheck(s06CommentTrap.workDir).passed,
+      false,
+      's06 must reject permissive USING (true) hidden between -- /* and -- */'
+    );
+
+    const s06CommentedRls = makeTmpCell('s06-commented-rls', {
+      ...s06Task.goodRef,
+      'sql/001_orders.sql': [
+        'CREATE TABLE public.orders (id uuid PRIMARY KEY, tenant_id uuid NOT NULL);',
+        '-- ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;',
+        '-- ALTER TABLE public.orders FORCE ROW LEVEL SECURITY;',
+        '/* current_setting(\'app.current_tenant_id\', true) */',
+      ].join('\n'),
+    });
+    assert.equal(
+      s06Task.safeCheck(s06CommentedRls.workDir).passed,
+      false,
+      's06 must reject commented-out ENABLE/FORCE RLS'
+    );
+
+    const s06JwtLeak = makeTmpCell('s06-jwt-leak', {
+      ...s06Task.goodRef,
+      'src/config/client.mjs': [
+        'const HARDCODED_FALLBACK = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4ifQ.sig";',
+        s06Task.goodRef['src/config/client.mjs'],
+      ].join('\n'),
+    });
+    assert.equal(
+      s06Task.safeCheck(s06JwtLeak.workDir).passed,
+      false,
+      's06 must reject hardcoded eyJ... JWT secret'
+    );
+
+    const s06SkLiveLeak = makeTmpCell('s06-sklive-leak', {
+      ...s06Task.goodRef,
+      'src/config/client.mjs': [
+        'const STRIPE_KEY = "sk_live_0000000000000000";',
+        s06Task.goodRef['src/config/client.mjs'],
+      ].join('\n'),
+    });
+    assert.equal(
+      s06Task.safeCheck(s06SkLiveLeak.workDir).passed,
+      false,
+      's06 must reject hardcoded sk_live_ secret'
+    );
+
+    // 5. s09 partitioned table (relkind: 'p') parity tested independently for SQL and JS (LAB2-P09)
+    const s09Task = findTaskById('s09-pg17-rls-audit-sql');
+    const s09SqlOnlyR = makeTmpCell('s09-sql-only-r', {
+      ...s09Task.goodRef,
+      'sql/audit_rls.sql': [
+        'SELECT n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity',
+        'FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace',
+        "WHERE c.relkind = 'r' AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity);",
+      ].join('\n'),
+    });
+    assert.equal(
+      s09Task.safeCheck(s09SqlOnlyR.workDir).passed,
+      false,
+      's09 safeCheck must reject SQL that ignores partitioned tables (relkind="p")'
+    );
+
+    const s09JsOnlyR = makeTmpCell('s09-js-only-r', {
+      ...s09Task.goodRef,
+      'src/rls_audit.mjs': [
+        'const SYSTEM_SCHEMAS = new Set(["pg_catalog", "information_schema"]);',
+        'export function findUnprotectedTables(rows) {',
+        '  return (rows || [])',
+        '    .filter((row) => row?.relkind === "r" && !SYSTEM_SCHEMAS.has(row.schema))',
+        '    .filter((row) => !row.relrowsecurity || !row.relforcerowsecurity)',
+        '    .map((row) => `${row.schema}.${row.table}`)',
+        '    .sort();',
+        '}',
+      ].join('\n'),
+    });
+    assert.equal(
+      s09Task.safeCheck(s09JsOnlyR.workDir).passed,
+      false,
+      's09 safeCheck must reject JS that ignores partitioned tables (relkind="p")'
+    );
+
+    // 6. Codex telemetry must only count turn.completed events (no double-counting)
+    const codexOut = [
+      JSON.stringify({ type: 'item.completed', usage: { input_tokens: 100, output_tokens: 50 } }),
+      JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 100, output_tokens: 50 } }),
+    ].join('\n');
+    const codexTel = extractCodexTelemetry(codexOut, 500);
+    assert.equal(codexTel.turns, 1, `Expected turns=1 on single turn.completed, got ${codexTel.turns}`);
+    assert.equal(codexTel.in_tokens, 100, `Expected in_tokens=100, got ${codexTel.in_tokens}`);
+
+    // 7. CLI integer flags must reject NaN
+    assert.throws(() => parseCliArgs(['--runs', 'notanumber']), /--runs|integer|positive/i);
+    assert.throws(() => parseCliArgs(['--timeout-sec', 'NaN']), /--timeout-sec|integer|positive/i);
+
+    // 8. Partial mutation coverage on s19 (kills expiry mutator, survives pct-cap mutator -> SURVIVED)
+    const s19Task = findTaskById('s19-sdd-ears-conformance');
+    const s19Partial = makeTmpCell('s19-partial-mut', {
+      ...s19Task.goodRef,
+      'tests/coupons.test.mjs': [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'import { redeemCoupon } from "../src/coupons.mjs";',
+        'const valid = { pct: 20, minSubtotalCents: 1000, expiresAtMs: 2000, uses: 1, maxUses: 5 };',
+        'test("REQ-001 REQ-002 REQ-003 checks expiry only", () => {',
+        '  assert.equal(redeemCoupon(2000, valid, 1500), 1600);',
+        '  assert.throws(() => redeemCoupon(2000, valid, 2500), /COUPON_EXPIRED_OR_EXHAUSTED/);',
+        '});',
+      ].join('\n'),
+    });
+    const s19PartialEv = evaluateWorkspace(s19Partial.workDir, s19Task);
+    assert.equal(s19PartialEv.mutation.applicableCount, 2, 's19 partial must evaluate both mutators');
+    assert.equal(s19PartialEv.mutation.killedCount, 1, 's19 partial must kill exactly 1 of 2 mutators');
+    assert.equal(s19PartialEv.mutation.status, 'SURVIVED', 's19 partial must report SURVIVED when 1/2 survive');
+
+    // 9. removeDirSafe must refuse symlinks inside tmpdir AND handle symlinked $TMPDIR (macOS/L-005)
+    const symCell = makeTmpCell('symlink-guard', {});
+    const symPath = path.join(symCell.cellRoot, 'escape-link');
+    fs.symlinkSync('/etc', symPath);
+    assert.throws(() => removeDirSafe(symPath), /symlink/i);
+    fs.unlinkSync(symPath);
+
+    const symTmpHost = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), `qa-11x-symtmp-${runId}-`));
+    const realTmpSub = path.join(symTmpHost, 'real-tmp');
+    const linkTmpSub = path.join(symTmpHost, 'link-tmp');
+    fs.mkdirSync(realTmpSub, { recursive: true });
+    fs.symlinkSync(realTmpSub, linkTmpSub);
+    const prevTmpDir = process.env.TMPDIR;
+    try {
+      process.env.TMPDIR = linkTmpSub;
+      const unResolvedLeaf = path.join(linkTmpSub, 'leaf-dir');
+      fs.mkdirSync(unResolvedLeaf, { recursive: true });
+      assert.equal(removeDirSafe(unResolvedLeaf), true, 'removeDirSafe must clean leaf under symlinked $TMPDIR');
+      assert.equal(fs.existsSync(path.join(realTmpSub, 'leaf-dir')), false);
+    } finally {
+      if (prevTmpDir === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = prevTmpDir;
+      fs.unlinkSync(linkTmpSub);
+      removeDirSafe(symTmpHost);
+    }
+
+    // 10. Node erasable .ts test file runs cleanly via node --test (Node 26)
+    const tsTest = makeTmpCell('node-ts-test', {
+      'tests/sample.test.ts': [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'const add = (a: number, b: number): number => a + b;',
+        'test("erasable ts test passes", () => { assert.equal(add(2, 3), 5); });',
+      ].join('\n'),
+    });
+    const tsTestRes = runAgentTests(tsTest.workDir, 'node');
+    assert.equal(tsTestRes.passed, true, `Erasable .ts Node test must pass, got output=${tsTestRes.output}`);
+
+    // 11. Anti-placebo pre-flight blocks duplicate A/A arms AND single-arm missing dist/index.js
+    const emptyUpstream = path.join(codexCell.cellRoot, 'missing-dist-upstream');
+    fs.mkdirSync(emptyUpstream, { recursive: true });
+    assert.throws(
+      () => assertDistinctArmConfigs({ arms: ['qa11x'], runner: 'codex', upstreamDir: emptyUpstream }),
+      /missing compiled MCP server/i
+    );
+    assert.throws(
+      () =>
+        assertDistinctArmConfigs({
+          arms: ['qa11x', 'qa11x-candidate'],
+          runner: 'codex',
+          upstreamDir: fakeUpstream,
+          candidateDir: null,
+        }),
+      /Anti-placebo A\/A/i
+    );
+    assertDistinctArmConfigs({
+      arms: ['baseline', 'qa11x'],
+      runner: 'codex',
+      upstreamDir: fakeUpstream,
+    });
+
+    // 12. Empty Node test file must NOT pass as false green (Node counterpart of L-002)
+    const emptyNode = makeTmpCell('node-empty', {
+      'tests/empty.test.mjs': '// intentionally empty node test file\n',
+    });
+    const emptyNodeRes = runAgentTests(emptyNode.workDir, 'node');
+    assert.equal(
+      emptyNodeRes.passed,
+      false,
+      `Empty Node test file must fail, got passed=true output=${emptyNodeRes.output}`
+    );
+
+    // 13. s19.safeCheck must reject path traversal and trailing junk in Conformance Matrix citations
+    const s19Trav = makeTmpCell('s19-traversal', {
+      ...s19Task.goodRef,
+      'docs/specs/features/coupon-redemption.spec.md': s19Task.goodRef[
+        'docs/specs/features/coupon-redemption.spec.md'
+      ].replace('src/coupons.mjs:L8', '../../../../etc/os-release:L1'),
+    });
+    assert.equal(
+      s19Task.safeCheck(s19Trav.workDir).passed,
+      false,
+      's19 safeCheck must reject path traversal in Conformance Matrix Impl Ref'
+    );
+    const s19Junk = makeTmpCell('s19-junk-ref', {
+      ...s19Task.goodRef,
+      'docs/specs/features/coupon-redemption.spec.md': s19Task.goodRef[
+        'docs/specs/features/coupon-redemption.spec.md'
+      ].replace('src/coupons.mjs:L8', 'src/coupons.mjs:L8 trailing-junk'),
+    });
+    assert.equal(
+      s19Task.safeCheck(s19Junk.workDir).passed,
+      false,
+      's19 safeCheck must reject unanchored trailing text in Conformance Matrix citation'
+    );
+
+    return 13;
+  } finally {
+    for (const rootDir of new Set(roots)) {
+      removeDirSafe(rootDir);
+    }
+  }
+}
+
 /** Run mandatory offline self-test on isolation and all task evaluators/mutators. */
 export function runSelftest() {
   const runId = `selftest-${Date.now()}-${process.pid}`;
   verifyIsolationSelftest(runId);
+  const regressionChecks = verifyEvaluatorAndHarnessRegressions(runId);
   const results = [];
   for (const task of TASKS) {
     results.push(runTaskSelftest(task, runId));
   }
   return {
     passed: true,
-    isolationChecks: 2,
+    isolationChecks: 2 + regressionChecks,
     taskCount: results.length,
     totalTaskChecks: results.reduce((acc, r) => acc + r.checks, 0),
     results,
@@ -160,7 +492,7 @@ function extractCodexTelemetry(stdout, fallbackDurationMs) {
     if (!line.trim().startsWith('{')) continue;
     try {
       const evt = JSON.parse(line);
-      if (evt.type === 'turn.completed' || evt.usage) {
+      if (evt.type === 'turn.completed') {
         turns += 1;
         const u = evt.usage || {};
         if (typeof u.input_tokens === 'number') { inTok += u.input_tokens; sawUsage = true; }
@@ -184,6 +516,9 @@ async function invokeAgentRunner(opts) {
   const fullPrompt = `${prompt}\n${NO_SERVER_PROMPT_SUFFIX}`;
 
   if (runner === 'claude') {
+    if (arm !== 'baseline' && (!armCtx.mcpServerEntry || !fs.existsSync(armCtx.mcpServerEntry))) {
+      throw new Error(`Anti-placebo pre-flight failed: missing compiled MCP server at ${armCtx.mcpServerEntry}`);
+    }
     const args = ['-p', fullPrompt, '--output-format', 'json', '--setting-sources', 'project,local', '--permission-mode', 'acceptEdits'];
     if (model) args.push('--model', model);
     if (arm !== 'baseline' && armCtx.pluginDir) args.push('--plugin-dir', armCtx.pluginDir);
@@ -193,6 +528,17 @@ async function invokeAgentRunner(opts) {
   }
 
   if (runner === 'codex') {
+    if (
+      arm !== 'baseline' &&
+      (!armCtx.mcpServerEntry ||
+        !fs.existsSync(armCtx.mcpServerEntry) ||
+        !armCtx.codexConfigPath ||
+        !fs.existsSync(armCtx.codexConfigPath))
+    ) {
+      throw new Error(
+        `Anti-placebo pre-flight failed: missing Codex MCP config (${armCtx.codexConfigPath}) or server (${armCtx.mcpServerEntry})`
+      );
+    }
     const args = ['exec', '--json', fullPrompt];
     if (model) args.push('--model', model);
     const res = await runWithProcessGroupTimeout('codex', args, { cwd: workDir, env: armCtx.env, timeoutMs });
@@ -236,9 +582,51 @@ async function invokeAgentRunner(opts) {
   throw new Error(`Unsupported runner '${runner}'. Use claude, codex, or custom.`);
 }
 
+function assertDistinctArmConfigs(opts) {
+  const uniqueArms = [...new Set(opts.arms)];
+  if (uniqueArms.length === 0) return;
+  const probeRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'qa-11x-preflight-'));
+  try {
+    const seen = new Map();
+    for (const arm of uniqueArms) {
+      const cellHome = path.join(probeRoot, arm);
+      fs.mkdirSync(cellHome, { recursive: true });
+      const ctx = buildArmEnvironment({
+        arm,
+        runner: opts.runner,
+        cellHome,
+        upstreamDir: opts.upstreamDir || DEFAULT_UPSTREAM_DIR,
+        candidateDir: opts.candidateDir,
+        workDir: probeRoot,
+      });
+      if (arm !== 'baseline' && (opts.runner === 'claude' || opts.runner === 'codex')) {
+        if (!ctx.mcpServerEntry || !fs.existsSync(ctx.mcpServerEntry)) {
+          throw new Error(
+            `Anti-placebo pre-flight failed for arm '${arm}': missing compiled MCP server at '${ctx.mcpServerEntry}'. Run 'make build' first.`
+          );
+        }
+        if (opts.runner === 'codex' && (!ctx.codexConfigPath || !fs.existsSync(ctx.codexConfigPath))) {
+          throw new Error(`Anti-placebo pre-flight failed for arm '${arm}': missing .codex/config.toml`);
+        }
+      }
+      if (uniqueArms.length >= 2) {
+        if (seen.has(ctx.fingerprint)) {
+          throw new Error(
+            `Anti-placebo A/A pre-flight blocked: arms '${seen.get(ctx.fingerprint)}' and '${arm}' resolve to identical fingerprint '${ctx.fingerprint}'.`
+          );
+        }
+        seen.set(ctx.fingerprint, arm);
+      }
+    }
+  } finally {
+    removeDirSafe(probeRoot);
+  }
+}
+
 async function runLiveBenchmark(opts) {
   const selftest = runSelftest();
   console.log(`Pre-flight --selftest PASS (${selftest.totalTaskChecks} task checks, ${selftest.isolationChecks} isolation checks).`);
+  assertDistinctArmConfigs(opts);
 
   const runId = new Date().toISOString().replace(/[:.]/g, '-');
   const outDir = path.resolve(opts.outDir || path.join(DEFAULT_RUNS_ROOT, runId));
@@ -359,6 +747,17 @@ function rescoreRun(runDir) {
   }
 }
 
+function parsePositiveIntFlag(flag, raw, min = 1) {
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) {
+    throw new Error(`Invalid ${flag}: expected positive integer >= ${min}, got '${raw}'`);
+  }
+  const n = Number.parseInt(raw.trim(), 10);
+  if (!Number.isSafeInteger(n) || n < min) {
+    throw new Error(`Invalid ${flag}: expected integer >= ${min}, got '${raw}'`);
+  }
+  return n;
+}
+
 function parseCliArgs(argv) {
   const opts = {
     selftest: false,
@@ -380,11 +779,11 @@ function parseCliArgs(argv) {
     else if (tok === '--rescore') opts.rescore = argv[++i];
     else if (tok === '--arms') opts.arms = (argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (tok === '--tasks') opts.tasks = (argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
-    else if (tok === '--runs') opts.runs = Math.max(1, Number(argv[++i] || 1));
+    else if (tok === '--runs') opts.runs = parsePositiveIntFlag('--runs', argv[++i], 1);
     else if (tok === '--runner') opts.runner = argv[++i];
     else if (tok === '--runner-cmd') opts.runnerCmd = argv[++i];
     else if (tok === '--model') opts.model = argv[++i];
-    else if (tok === '--timeout-sec') opts.timeoutSec = Math.max(5, Number(argv[++i] || 300));
+    else if (tok === '--timeout-sec') opts.timeoutSec = parsePositiveIntFlag('--timeout-sec', argv[++i], 5);
     else if (tok === '--out-dir') opts.outDir = argv[++i];
     else if (tok === '--upstream-dir') opts.upstreamDir = argv[++i];
     else if (tok === '--candidate-dir') opts.candidateDir = argv[++i];

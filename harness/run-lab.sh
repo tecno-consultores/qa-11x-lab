@@ -11,12 +11,14 @@ SANDBOX_DIR="${SANDBOX_DIR:-/tmp/qa-11x-sandbox}"
 QA_NODE_IMAGE="${QA_NODE_IMAGE:-sinfallas/base-node-ionic:26}"
 QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS:-1}"
 
+# shellcheck source=_sandbox-path-guard.sh
+source "${SCRIPT_DIR}/_sandbox-path-guard.sh"
+
 UPSTREAM_ABS="$(cd "${QA11X_UPSTREAM_DIR}" 2>/dev/null && pwd || printf '%s' "${QA11X_UPSTREAM_DIR}")"
-SANDBOX_ABS="$(mkdir -p "$(dirname "${SANDBOX_DIR}")" >/dev/null 2>&1 && cd "$(dirname "${SANDBOX_DIR}")" && printf '%s/%s' "$(pwd)" "$(basename "${SANDBOX_DIR}")")"
+SANDBOX_ABS=""
 DOCKER_BIN="${DOCKER_BIN:-$(command -v docker 2>/dev/null || echo /usr/bin/docker)}"
 DOCKER_UID="$(id -u)"
 DOCKER_GID="$(id -g)"
-DOCKER_GROUP_ID="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || echo 0)"
 
 usage() {
   cat <<'EOF'
@@ -40,7 +42,28 @@ Commands:
 EOF
 }
 
+resolve_sandbox_abs() {
+  if [ -z "${SANDBOX_ABS}" ]; then
+    resolve_and_validate_sandbox_dest "${SANDBOX_DIR}" "${LAB_ROOT}" SANDBOX_ABS "sandbox destination" || exit 1
+  fi
+}
+
+ensure_sandbox_dir() {
+  resolve_sandbox_abs
+  mkdir -p "${SANDBOX_ABS}"
+}
+
+assert_no_extra_args() {
+  local cmd_name="$1"
+  shift
+  if [ "$#" -gt 0 ]; then
+    echo "ERROR: '${cmd_name}' does not accept extra arguments: $*" >&2
+    exit 2
+  fi
+}
+
 spawn_sandbox() {
+  resolve_sandbox_abs
   local scenario_name="${1:-}"
   if [ -n "${scenario_name}" ]; then
     "${SCRIPT_DIR}/spawn-sandbox.sh" --dest "${SANDBOX_ABS}" --scenario "${scenario_name}"
@@ -50,6 +73,7 @@ spawn_sandbox() {
 }
 
 run_docker_node() {
+  ensure_sandbox_dir
   docker run --rm --restart=no --network none \
     --security-opt=no-new-privileges:true \
     --cap-drop=ALL \
@@ -69,19 +93,30 @@ run_docker_node() {
 }
 
 run_docker_node_with_sock() {
+  ensure_sandbox_dir
   if [ ! -S /var/run/docker.sock ]; then
-    echo "ERROR: /var/run/docker.sock not found; required for graphs." >&2
+    echo "ERROR: /var/run/docker.sock not found; required for Docker-socket checks." >&2
     exit 1
   fi
   if [ ! -x "${DOCKER_BIN}" ]; then
     echo "ERROR: Host docker CLI binary not found at '${DOCKER_BIN}'." >&2
     exit 1
   fi
+  local docker_group_id
+  docker_group_id="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || stat -f '%g' /var/run/docker.sock 2>/dev/null || true)"
+  if ! [[ "${docker_group_id}" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: Could not determine numeric group ID for /var/run/docker.sock." >&2
+    exit 1
+  fi
+  if [ "${DOCKER_UID}" -ne 0 ] && [ "${docker_group_id}" -eq 0 ]; then
+    echo "ERROR: Refusing --group-add 0 from /var/run/docker.sock for non-root UID ${DOCKER_UID}." >&2
+    exit 1
+  fi
   docker run --rm --restart=no --network none \
     --security-opt=no-new-privileges:true \
     --cap-drop=ALL \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
-    --group-add "${DOCKER_GROUP_ID}" \
+    --group-add "${docker_group_id}" \
     -e HOME=/tmp \
     -e QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS}" \
     -e QA11X_UPSTREAM_DIR=/upstream \
@@ -117,6 +152,7 @@ fi
 
 case "${CMD}" in
   help|-h|--help)
+    assert_no_extra_args "${CMD}" "$@"
     usage
     ;;
   sandbox)
@@ -150,18 +186,22 @@ case "${CMD}" in
     fi
     ;;
   mutations)
+    assert_no_extra_args "${CMD}" "$@"
     spawn_sandbox
     run_docker_node /lab/harness/verify-local-mcp.mjs --with-mutations
     ;;
   mutations-only)
+    assert_no_extra_args "${CMD}" "$@"
     spawn_sandbox
     run_docker_node /lab/harness/verify-local-mcp.mjs --mutations-only
     ;;
   resources)
+    assert_no_extra_args "${CMD}" "$@"
     spawn_sandbox
     run_docker_node /lab/harness/verify-local-mcp.mjs --resources-only
     ;;
   cli)
+    assert_no_extra_args "${CMD}" "$@"
     if [ ! -f "${SCRIPT_DIR}/verify-cli.mjs" ]; then
       echo "ERROR: ${SCRIPT_DIR}/verify-cli.mjs does not exist yet." >&2
       exit 1
@@ -170,35 +210,34 @@ case "${CMD}" in
     run_docker_node /lab/harness/verify-cli.mjs
     ;;
   images)
-    spawn_sandbox
+    ensure_sandbox_dir
     run_docker_node_with_sock /lab/harness/verify-docker-images.mjs "$@"
     ;;
   reverse-specs-selftest)
+    assert_no_extra_args "${CMD}" "$@"
     if [ ! -f "${SCRIPT_DIR}/verify-reverse-specs-output.mjs" ]; then
       echo "ERROR: ${SCRIPT_DIR}/verify-reverse-specs-output.mjs does not exist yet." >&2
       exit 1
     fi
-    spawn_sandbox
+    ensure_sandbox_dir
     run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
     ;;
   benchmark-selftest)
-    mkdir -p "${SANDBOX_ABS}"
+    assert_no_extra_args "${CMD}" "$@"
+    ensure_sandbox_dir
     run_docker_node /lab/benchmarks/agentic/run.mjs --selftest
     run_docker_node /lab/benchmarks/agentic/compare.mjs --selftest
     ;;
   all)
+    assert_no_extra_args "${CMD}" "$@"
     spawn_sandbox
     run_docker_node /lab/harness/verify-local-mcp.mjs --all
-    if [ -f "${SCRIPT_DIR}/verify-cli.mjs" ]; then
-      spawn_sandbox
-      run_docker_node /lab/harness/verify-cli.mjs
-    fi
-    if [ -f "${SCRIPT_DIR}/verify-reverse-specs-output.mjs" ]; then
-      spawn_sandbox
-      run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
-    fi
+    run_docker_node /lab/harness/verify-cli.mjs
+    run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
     ;;
   clean)
+    assert_no_extra_args "${CMD}" "$@"
+    resolve_sandbox_abs
     "${SCRIPT_DIR}/clean-sandbox.sh" --dest "${SANDBOX_ABS}"
     ;;
   *)

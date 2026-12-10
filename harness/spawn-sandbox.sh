@@ -47,32 +47,12 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+# shellcheck source=_sandbox-path-guard.sh
+source "${SCRIPT_DIR}/_sandbox-path-guard.sh"
+
 normalize_and_validate_dest() {
   local raw="$1"
-  if [ -z "${raw}" ] || [[ "${raw}" == *".."* ]] || [[ "${raw}" == *"/./"* ]] || [[ "${raw}" == *"/." ]]; then
-    echo "ERROR: Refusing unsafe sandbox destination: '${raw}'" >&2
-    exit 1
-  fi
-  local norm="${raw}"
-  while [[ "${norm}" == *"//"* ]]; do
-    norm="${norm//\/\//\/}"
-  done
-  while [[ "${norm}" == */ && "${norm}" != "/" ]]; do
-    norm="${norm%/}"
-  done
-  if [ -z "${norm}" ] || [ "${norm}" = "/" ] || [ "${norm}" = "/tmp" ] || [ "${norm}" = "${HOME:-}" ] || [ "${norm}" = "${LAB_ROOT}" ]; then
-    echo "ERROR: Refusing unsafe sandbox destination: '${raw}'" >&2
-    exit 1
-  fi
-  if [ -L "${norm}" ]; then
-    echo "ERROR: Refusing symlink sandbox destination: '${norm}'" >&2
-    exit 1
-  fi
-  if [[ "${norm}" != /tmp/* ]] && [ "${norm}" != "${LAB_ROOT}/.sandbox" ] && [[ "${norm}" != "${LAB_ROOT}/.sandbox/"* ]]; then
-    echo "ERROR: Sandbox destination must live under /tmp/ or ${LAB_ROOT}/.sandbox: '${norm}'" >&2
-    exit 1
-  fi
-  DEST="${norm}"
+  resolve_and_validate_sandbox_dest "${raw}" "${LAB_ROOT}" DEST "sandbox destination" || exit 1
 }
 
 validate_scenario_name() {
@@ -100,8 +80,27 @@ init_git_repo() {
   git -C "${repo_dir}" init -q -b main 2>/dev/null || git -C "${repo_dir}" init -q
   git -C "${repo_dir}" config user.email "lab@qa11x.local"
   git -C "${repo_dir}" config user.name "QA11X Lab"
+  git -C "${repo_dir}" config commit.gpgsign false
+  git -C "${repo_dir}" config tag.gpgsign false
+  git -C "${repo_dir}" config core.hooksPath /dev/null
   git -C "${repo_dir}" add -A
-  git -C "${repo_dir}" commit -q -m "chore: initial client drop"
+  git -C "${repo_dir}" -c commit.gpgsign=false -c tag.gpgsign=false -c core.hooksPath=/dev/null commit -q --no-verify -m "chore: initial client drop"
+}
+
+detect_scenario_layout() {
+  local src_dir="$1"
+  local manifest="${src_dir}/expected-findings.json"
+  if [ ! -f "${manifest}" ]; then
+    echo "ERROR: Missing expected-findings.json in '${src_dir}'" >&2
+    exit 1
+  fi
+  if grep -q '"kind"[[:space:]]*:[[:space:]]*"ecosystem"' "${manifest}"; then
+    printf '%s' "ecosystem"
+  elif grep -q '"\."[[:space:]]*:[[:space:]]*{' "${manifest}"; then
+    printf '%s' "single"
+  else
+    printf '%s' "umbrella"
+  fi
 }
 
 spawn_single_scenario() {
@@ -125,8 +124,10 @@ spawn_single_scenario() {
   # Ensure umbrella scenario root never carries a .git directory for multi-project setups
   rm -rf "${dst_dir}/.git"
 
-  case "${scenario_name}" in
-    01-*|02-*|03-*|10-*|11-*|14-*|*-ecosystem-*)
+  local layout
+  layout="$(detect_scenario_layout "${src_dir}")"
+  case "${layout}" in
+    ecosystem)
       # Multi-project polyrepo ecosystem: .git strictly inside each sibling child project
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue
@@ -139,22 +140,39 @@ spawn_single_scenario() {
       done
       mkdir -p "${dst_dir}/analisis"
       ;;
-    04-*|06-*|12-*|13-*|15-*|16-*|17-*|18-*|19-*|20-*|21-*|22-*)
+    umbrella)
       # Umbrella folder without .git; each child subproject gets its own .git repo
       for child in "${dst_dir}"/*; do
         [ -d "${child}" ] || continue
         init_git_repo "${child}"
       done
       ;;
-    *)
+    single)
       # Single-project scenario (e.g. 05-ai-evals-rag, 07, 08, 09)
       init_git_repo "${dst_dir}"
+      ;;
+    *)
+      echo "ERROR: Unsupported scenario layout '${layout}' for '${scenario_name}'" >&2
+      exit 1
       ;;
   esac
 
   echo "  [SANDBOX] Spawned ${scenario_name} -> ${dst_dir}"
 }
 
+assert_no_ignored_scenario_artifacts() {
+  if [ -e "${LAB_ROOT}/.git" ]; then
+    local ignored_list
+    ignored_list="$(git -C "${LAB_ROOT}" ls-files --others --ignored --exclude-standard scenarios/)"
+    if [ -n "${ignored_list}" ]; then
+      echo "ERROR: Untracked git-ignored files found under scenarios/ (would break clean clones):" >&2
+      echo "${ignored_list}" >&2
+      exit 1
+    fi
+  fi
+}
+
+assert_no_ignored_scenario_artifacts
 normalize_and_validate_dest "${DEST}"
 mkdir -p "${DEST}"
 

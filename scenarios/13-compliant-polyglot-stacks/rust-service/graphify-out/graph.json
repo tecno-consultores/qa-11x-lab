@@ -2,9 +2,12 @@
   "directed": true,
   "nodes": [
     { "id": "calc_rs", "label": "read_aligned_copy", "source_file": "src/calc.rs" },
-    { "id": "calc_test_rs", "label": "test_calc_unit", "source_file": "tests/calc_test.rs" }
+    { "id": "calc_test_rs", "label": "test_calc_unit", "source_file": "tests/calc_test.rs" },
+    { "id": "schema_rs", "label": "invoices", "source_file": "src/schema.rs" },
+    { "id": "schema_test_rs", "label": "test_schema_unit", "source_file": "tests/schema_test.rs" }
   ],
   "links": [
-    { "source": "calc_test_rs", "target": "calc_rs", "relation": "calls" }
+    { "source": "calc_test_rs", "target": "calc_rs", "relation": "calls" },
+    { "source": "schema_test_rs", "target": "schema_rs", "relation": "calls" }
   ]
 }
