@@ -7,13 +7,15 @@
       "expected_stacks": ["dotnet"],
       "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": ["Services/Pricing.cs"],
-      "required_covered_layers": [1, 2, 3]
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": ["orm_alembic_parity"]
     },
     "java-service": {
       "expected_stacks": ["java"],
       "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": ["src/main/java/com/acme/LedgerService.java"],
-      "required_covered_layers": [1, 2, 3]
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": ["orm_alembic_parity"]
     },
     "go-service": {
       "expected_stacks": ["go"],
@@ -31,7 +33,8 @@
       "expected_stacks": ["rust"],
       "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": ["src/calc.rs", "src/schema.rs"],
-      "required_covered_layers": [1, 2, 3]
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": ["orm_alembic_parity"]
     }
   }
 }

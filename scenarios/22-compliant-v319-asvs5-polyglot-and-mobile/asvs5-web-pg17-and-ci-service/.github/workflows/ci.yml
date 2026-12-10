@@ -12,6 +12,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Safe title print
+        run: |
+          printf '%s\n' "$PR_TITLE"
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: echo "$PR_TITLE"
+  reusable_checks:
+    uses: org/reusable-workflows/.github/workflows/standard-check.yml@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09

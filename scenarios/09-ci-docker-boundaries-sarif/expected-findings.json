@@ -1,7 +1,7 @@
 {
   "scenario": "09-ci-docker-boundaries-sarif",
   "kind": "ci-docker-boundaries-sarif",
-  "description": "Controlled negative benchmark validating SEC-03/04/07/10, SEC-CI-ACTION-REF, QA-CI-ESCAPE-01, QA-DOCKER-LOOP-01, QA-DOCKER-TTY-01, QA-PG17-RLS, inline qa-11x-ignore suppression, external SARIF ingestion, and .agents/boundaries.json AST layer blockers.",
+  "description": "Controlled negative benchmark validating SEC-03/04/07/10, SEC-CI-ACTION-REF, SEC-CI-ARTIPACKED-01, QA-CI-ESCAPE-01, QA-DOCKER-LOOP-01, QA-DOCKER-TTY-01, QA-PG17-RLS, inline qa-11x-ignore suppression + QA-IGNORE-EXPIRED, external SARIF 2.1.0 ingestion (CRITICAL + pass/suppressions filtering), QA-DB-TYPES-01 snippet, and .agents/boundaries.json AST layer blockers.",
   "subprojects": {
     ".": {
       "expected_stacks": ["python"]
@@ -15,10 +15,17 @@
       "SEC-07",
       "SEC-10",
       "SEC-CI-ACTION-REF",
+      "SEC-CI-ARTIPACKED-01",
       "QA-CI-ESCAPE-01",
       "QA-DOCKER-LOOP-01",
       "QA-DOCKER-TTY-01",
-      "QA-PG17-RLS"
+      "QA-PG17-RLS",
+      "QA-IGNORE-EXPIRED",
+      "SARIF:trivy:CVE-2026-9999"
+    ],
+    "forbidden_rule_ids": [
+      "SARIF:trivy:TRIVY-PASS-01",
+      "SARIF:trivy:TRIVY-SUPP-01"
     ],
     "required_suppressed_rule_ids": ["SEC-03"],
     "required_sarif_rule_substring": "AVD-DS-0002"

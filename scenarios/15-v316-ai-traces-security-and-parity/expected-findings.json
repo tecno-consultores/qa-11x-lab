@@ -12,8 +12,8 @@
         "expected_passed": false,
         "required_rule_ids": ["SEC-03", "SEC-07"],
         "required_file_rules": [
-          { "rule_id": "SEC-03", "file_ends_with": "src/unsafe_agents.py" },
-          { "rule_id": "SEC-07", "file_ends_with": "src/unsafe_flask.py" },
+          { "rule_id": "SEC-03", "file_ends_with": "src/unsafe_agents.py", "min_count": 5 },
+          { "rule_id": "SEC-07", "file_ends_with": "src/unsafe_flask.py", "min_count": 2 },
           { "rule_id": "SEC-07", "file_ends_with": "src/unsafe_graph.py" }
         ],
         "forbidden_files_in_findings": [
@@ -54,6 +54,18 @@
           "expected_status": "FAILED",
           "expected_detected_trace_format": "langchain",
           "expected_violation_codes": ["PROMPT_INJECTION_OR_PII"]
+        },
+        "traces/langgraph_fail_status_raw.json": {
+          "expected_passed": false,
+          "expected_status": "FAILED",
+          "expected_detected_trace_format": "langgraph",
+          "expected_violation_codes": ["LOW_COMPILATION_RATE"]
+        },
+        "traces/llamaindex_empty_sources_raw.json": {
+          "expected_passed": false,
+          "expected_status": "FAILED",
+          "expected_detected_trace_format": "llamaindex",
+          "expected_violation_codes": ["EMPTY_TRAJECTORY"]
         }
       }
     },

@@ -13,11 +13,13 @@ export interface CreateMobileOrderInput {
   readonly quantity: number;
 }
 
-export const MOBILE_API_BASE: string =
+const API_BASE: string =
   process.env.IONIC_API_URL ?? 'http://localhost:9090/api/v1';
 
+export const MOBILE_API_BASE: string = API_BASE;
+
 export async function fetchMobileOrders(): Promise<MobileOrder[]> {
-  const response = await fetch('/api/v1/orders');
+  const response = await fetch(`${API_BASE}/orders`);
   if (!response.ok) {
     throw new Error(`Failed to fetch orders: ${response.status}`);
   }
@@ -25,7 +27,7 @@ export async function fetchMobileOrders(): Promise<MobileOrder[]> {
 }
 
 export async function createMobileOrder(payload: CreateMobileOrderInput): Promise<MobileOrder> {
-  const response = await fetch('/api/v1/orders', {
+  const response = await fetch(`${API_BASE}/orders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -37,7 +39,7 @@ export async function createMobileOrder(payload: CreateMobileOrderInput): Promis
 }
 
 export async function getMobileOrderById(orderId: string): Promise<MobileOrder> {
-  const response = await fetch(`/api/v1/orders/${orderId}`);
+  const response = await fetch(`${API_BASE}/orders/${orderId}`);
   if (!response.ok) {
     throw new Error(`Failed to get order ${orderId}: ${response.status}`);
   }
@@ -50,7 +52,7 @@ export async function getMobileOrderById(orderId: string): Promise<MobileOrder> 
  * Also omits DELETE /api/v1/orders/{order_id}, causing CHANNEL_ASYMMETRY vs web-vue3.
  */
 export async function patchMobileOrderStatus(orderId: string, status: string): Promise<MobileOrder> {
-  const response = await fetch(`/api/v1/orders/${orderId}`, {
+  const response = await fetch(`${API_BASE}/orders/${orderId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),

@@ -945,6 +945,19 @@ async function verifyVibeRescueScenario(client, toolSet, scenarioDir, expected, 
       `audit_vibe_prototype missing rule '${ruleId}'. Actual: [${[...vibeRuleIds].join(', ')}]`
     );
   }
+  if (vibeExp.require_actionable_4_fields) {
+    assert.ok(Array.isArray(vibe.notChecked), 'audit_vibe_prototype must expose notChecked[]');
+    for (const finding of vibe.findings ?? []) {
+      assert.ok(
+        typeof finding.minimalFix === 'string' && finding.minimalFix.trim().length > 0,
+        `Vibe finding ${finding.ruleId} missing minimalFix`
+      );
+      assert.ok(
+        typeof finding.skipImpact === 'string' && finding.skipImpact.trim().length > 0,
+        `Vibe finding ${finding.ruleId} missing skipImpact`
+      );
+    }
+  }
 
   assert.ok(
     toolSet.has('audit_security_stig_owasp'),
@@ -1129,6 +1142,14 @@ async function verifySecurityAndTmsScenario(client, toolSet, scenarioDir, expect
     dryRun: true,
   });
   assert.equal(pushDry.status, 'DRY_RUN', 'push-results dryRun must return DRY_RUN');
+  const pushResults = pushDry.results ?? pushDry.pushedResults ?? pushDry.executions ?? [];
+  const hasMappedKey = pushResults.some(
+    (entry) => typeof entry?.mappedKey === 'string' && entry.mappedKey.trim().length > 0
+  );
+  assert.ok(
+    hasMappedKey || String(JSON.stringify(pushDry)).includes('QA11X-101'),
+    `Expected push-results to map QA11X-101 from junit-pass.xml (incl. CDATA), got ${JSON.stringify(pushDry)}`
+  );
 
   const xxeRaw = await callToolRaw(client, 'sync_enterprise_tms', {
     workspaceRoot: scenarioDir,
@@ -1230,6 +1251,21 @@ async function verifyCiDockerBoundariesSarifScenario(client, toolSet, scenarioDi
     assert.ok(
       activeRuleIds.has(reqRule),
       `Missing expected rule '${reqRule}'. Active rules: [${[...activeRuleIds].join(', ')}]`
+    );
+  }
+  for (const forbiddenRule of secExp.forbidden_rule_ids ?? []) {
+    assert.equal(
+      activeRuleIds.has(forbiddenRule),
+      false,
+      `Forbidden/filtered rule '${forbiddenRule}' unexpectedly emitted in active findings`
+    );
+  }
+  const critSarif = (sec.findings ?? []).find((f) => f.rule_id === 'SARIF:trivy:CVE-2026-9999');
+  if (secExp.required_rule_ids?.includes('SARIF:trivy:CVE-2026-9999')) {
+    assert.equal(
+      critSarif?.severity,
+      'CRITICAL',
+      `Expected SARIF:trivy:CVE-2026-9999 severity=CRITICAL, got ${JSON.stringify(critSarif)}`
     );
   }
   const suppressedRuleIds = new Set((sec.suppressed_findings ?? []).map((s) => s.rule_id));
@@ -1393,7 +1429,11 @@ async function verifyPolyglotSubprojectCertify(client, subDir, slug, certExp) {
       )})`
     );
   }
-  for (const chk of certExp.expected_passed_checks ?? []) {
+  const expectedPassed = [
+    ...(certExp.expected_passed_checks ?? []),
+    ...(certExp.required_passed_checks ?? []),
+  ];
+  for (const chk of expectedPassed) {
     assert.equal(
       cert.check_statuses?.[chk],
       'PASSED',
@@ -1521,6 +1561,12 @@ async function verifyPolyglotSubprojectPyramid(client, subDir, slug, pyrExp) {
   const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
     project_path: subDir,
   });
+  if (typeof pyrExp.min_pyramid_score_pct === 'number') {
+    assert.ok(
+      typeof pyr.pyramid_score_pct === 'number' && pyr.pyramid_score_pct >= pyrExp.min_pyramid_score_pct,
+      `[${slug}] Expected pyramid_score_pct >= ${pyrExp.min_pyramid_score_pct}, got ${pyr.pyramid_score_pct}`
+    );
+  }
   for (const [layerKey, expectedStatus] of Object.entries(pyrExp.expected_layer_statuses ?? {})) {
     const layerNum = Number(layerKey);
     const layer = (pyr.layers_audit ?? []).find((l) => l.layer_number === layerNum);

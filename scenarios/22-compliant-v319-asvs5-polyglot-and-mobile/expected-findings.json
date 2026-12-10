@@ -1,18 +1,35 @@
 {
   "scenario": "22-compliant-v319-asvs5-polyglot-and-mobile",
   "kind": "compliant-polyglot-reference",
-  "description": "Gold-Standard positive benchmark for v3.19: zero false positives across SEC-17 (standard emojis U+FE0F, valid Scotland ISO flag, pinned .mcp.json), SEC-CI-* (hardened workflow with env: indirection & persist-credentials: false), QA-PG17-RLS (security_invoker = true views + MATERIALIZED VIEW + qa-11x-ignore), SEC-RSC-01 (pre-auth loginAction + guarded updateProfile with Zod), SEC-07 (restricted Spring Actuator + local profile exemption + Go http.Server ReadHeaderTimeout), and SEC-MOB-01 (HTTPS-only Android/iOS/Capacitor + non-sensitive theme AsyncStorage), with L1-L3 COVERED and certify_11x_gate PASSED.",
+  "description": "Gold-Standard positive benchmark for v3.19: zero false positives across SEC-17 (standard emojis U+FE0F, valid Scotland ISO flag, pinned .mcp.json), SEC-CI-* (hardened workflow with env: indirection, - run: | + env:, reusable uses: & persist-credentials: false), QA-PG17-RLS (security_invoker = true views + MATERIALIZED VIEW + dated qa-11x-ignore), SEC-RSC-01 (pre-auth loginAction + guarded updateProfile/archiveNote with destructured param + Zod), SEC-07 (restricted Spring Actuator + local profile exemption + Go http.Server ReadHeaderTimeout), and SEC-MOB-01 (HTTPS-only Android/iOS/Capacitor + EncryptedSharedPreferences + non-sensitive theme AsyncStorage), plus Vibe-Rescue anti-FP (peerDependencies wildcard + benign UI WebhookBadge.ts + HMAC timingSafeEqual), with L1-L3 COVERED and certify_11x_gate PASSED.",
   "subprojects": {
     "asvs5-web-pg17-and-ci-service": {
-      "expected_stacks": ["node-backend"],
+      "expected_stacks": ["react-frontend"],
       "strict_flags": {
         "tsconfig_strict": true,
         "npmrc_ignore_scripts": true
+      },
+      "max_total_security_findings": 0,
+      "forbidden_rule_ids": [
+        "SEC-08",
+        "SEC-17",
+        "SEC-RSC-01",
+        "SEC-CI-INJECT-01",
+        "SEC-CI-PR-TARGET-01",
+        "SEC-CI-ARTIPACKED-01",
+        "SEC-MOB-01",
+        "QA-PG17-RLS",
+        "QA-IGNORE-EXPIRED"
+      ],
+      "vibe_audit_expectations": {
+        "expected_verdict": "ENTERPRISE_READY",
+        "max_findings": 0
       },
       "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": [
         "src/actions/auth.ts",
         "src/webhooks/stripe.ts",
+        "src/components/WebhookBadge.ts",
         "src/prefs.ts"
       ],
       "required_covered_layers": [1, 2, 3],
@@ -24,6 +41,12 @@
     },
     "asvs5-java-and-mobile-service": {
       "expected_stacks": ["java"],
+      "max_total_security_findings": 0,
+      "forbidden_rule_ids": [
+        "SEC-07",
+        "SEC-08",
+        "SEC-MOB-01"
+      ],
       "max_orphan_source_files": 0,
       "required_covered_layers": [1, 2, 3],
       "required_passed_checks": [
@@ -34,6 +57,11 @@
     },
     "asvs5-go-service": {
       "expected_stacks": ["go"],
+      "max_total_security_findings": 0,
+      "forbidden_rule_ids": [
+        "SEC-07",
+        "SEC-08"
+      ],
       "max_orphan_source_files": 0,
       "required_covered_layers": [1, 2, 3],
       "required_passed_checks": [

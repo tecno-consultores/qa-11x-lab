@@ -1,0 +1,7 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "auth_ts", "label": "authorize", "source_file": "src/auth.ts" }
+  ],
+  "links": []
+}

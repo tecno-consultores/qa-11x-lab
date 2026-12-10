@@ -15,8 +15,12 @@ export interface WarehouseSummary {
 export const CATALOG_API_URL: string =
   import.meta.env.VITE_CATALOG_API_URL ?? 'http://localhost:8080';
 
+const apiClient = axios.create({
+  baseURL: import.meta.env.VITE_CATALOG_API_URL ?? 'http://localhost:8080',
+});
+
 export async function listProducts(): Promise<ProductItem[]> {
-  const { data } = await axios.get<ProductItem[]>('/api/v1/products');
+  const { data } = await apiClient.get<ProductItem[]>('/api/v1/products');
   return data;
 }
 
@@ -25,12 +29,12 @@ export async function createProduct(payload: {
   name: string;
   stock: number;
 }): Promise<ProductItem> {
-  const { data } = await axios.post<ProductItem>('/api/v1/products', payload);
+  const { data } = await apiClient.post<ProductItem>('/api/v1/products', payload);
   return data;
 }
 
 export async function getProductById(id: string): Promise<ProductItem> {
-  const { data } = await axios.get<ProductItem>(`/api/v1/products/${id}`);
+  const { data } = await apiClient.get<ProductItem>(`/api/v1/products/${id}`);
   return data;
 }
 
@@ -39,6 +43,6 @@ export async function getProductById(id: string): Promise<ProductItem> {
  * api-php does not expose GET /api/v1/warehouses.
  */
 export async function listWarehouses(): Promise<WarehouseSummary[]> {
-  const { data } = await axios.get<WarehouseSummary[]>('/api/v1/warehouses');
+  const { data } = await apiClient.get<WarehouseSummary[]>('/api/v1/warehouses');
   return data;
 }

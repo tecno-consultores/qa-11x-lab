@@ -16,9 +16,10 @@
         "required_file_rules": [
           { "rule_id": "SEC-17", "file_ends_with": "src/auth.ts" },
           { "rule_id": "SEC-17", "file_ends_with": "AGENTS.md" },
-          { "rule_id": "SEC-17", "file_ends_with": ".mcp.json" },
+          { "rule_id": "SEC-17", "file_ends_with": ".mcp.json", "min_count": 4 },
+          { "rule_id": "SEC-17", "file_ends_with": ".mcp.json", "message_includes": "npx" },
           { "rule_id": "SEC-CI-INJECT-01", "file_ends_with": ".github/workflows/ci.yml" },
-          { "rule_id": "SEC-CI-PR-TARGET-01", "file_ends_with": ".github/workflows/ci.yml" },
+          { "rule_id": "SEC-CI-PR-TARGET-01", "file_ends_with": ".github/workflows/ci.yml", "min_count": 2 },
           { "rule_id": "SEC-CI-ARTIPACKED-01", "file_ends_with": ".github/workflows/ci.yml" }
         ]
       },
@@ -41,7 +42,7 @@
         ],
         "required_file_rules": [
           { "rule_id": "QA-PG17-RLS", "file_ends_with": "sql/schema.sql" },
-          { "rule_id": "SEC-RSC-01", "file_ends_with": "src/actions/billing.ts" },
+          { "rule_id": "SEC-RSC-01", "file_ends_with": "src/actions/billing.ts", "min_count": 2 },
           { "rule_id": "QA-SSR-HYDRATION-01", "file_ends_with": "composables/session.ts" }
         ]
       },

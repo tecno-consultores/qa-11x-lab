@@ -1,10 +1,32 @@
 services:
   qa-runner:
-    image: python:3.12-slim
-    user: "1000:1000"
+    image: sinfallas/base-python-uv:3.15@sha256:74c174a5e7f7eaa76a37f76e299ef0262e072e2c892b15fd4b4273c6f7a6175d
+    user: "${QA_UID:-1000}:${QA_GID:-1000}"
+    restart: "no"
     read_only: true
     network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,exec,mode=1777,size=256m
+    environment:
+      HOME: /tmp
+      COVERAGE_FILE: /tmp/.coverage
+      PYTHONDONTWRITEBYTECODE: "1"
+      RUFF_CACHE_DIR: /tmp/ruff-cache
     working_dir: /work
     volumes:
       - .:/work:ro
-    command: ["pytest", "--cov=src", "--cov-fail-under=95", "tests"]
+    command:
+      [
+        "pytest",
+        "-p",
+        "no:deepeval",
+        "-o",
+        "cache_dir=/tmp/pytest-cache",
+        "--cov=src",
+        "--cov-fail-under=95",
+        "tests",
+      ]

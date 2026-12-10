@@ -1,3 +1,8 @@
+import { describe, expect, it } from 'vitest';
 import StatusBadge from '../components/StatusBadge.vue';
 
-void StatusBadge;
+describe('StatusBadge component', () => {
+  it('exports StatusBadge component definition', () => {
+    expect(StatusBadge).toBeDefined();
+  });
+});

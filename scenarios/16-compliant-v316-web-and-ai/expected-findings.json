@@ -39,7 +39,7 @@
       "required_passed_checks": ["zero_orphan_api_endpoints", "zero_ignored_tests"]
     },
     "nuxt-nitro-app": {
-      "expected_stacks": ["vue3"],
+      "expected_stacks": ["node-backend", "vue3"],
       "strict_flags": {
         "tsconfig_strict": true,
         "npmrc_ignore_scripts": true

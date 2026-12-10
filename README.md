@@ -101,6 +101,7 @@ Para medir comparativamente tasas de remediación segura (`safe_pass`), cobertur
 
 ## Aviso sobre Fixtures y Seguridad
 
+- **Escenarios ejecutables en runtime vs. fixtures estáticos de contratos/AST:** Los proyectos `01/api-fastapi`, `04-python-cli-and-bash` y `07-compliant-enterprise-11x` (Gold Standard Python `>= 95%` cobertura en `sinfallas/base-python-uv:3.15` `--read-only --network none`) son ejecutables en runtime; el resto de subproyectos (`02`, `03`, `05`, `06`, `08`–`22`) son fixtures estáticos de contratos, AST, paridad y SAST diseñados para validar `@sinfallas/mcp-qa-11x` offline sin compilar 9 toolchains completos.
 - Los directorios bajo `scenarios/` (excepto los benchmarks positivos `07-compliant-enterprise-11x`, `13-compliant-polyglot-stacks`, `16-compliant-v316-web-and-ai`, `18-compliant-v317-fastify-and-vitest4`, `20-compliant-v318-sdd-and-living-roadmap` y `22-compliant-v319-asvs5-polyglot-and-mobile`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables o de CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
 - Consulta [SECURITY.md](SECURITY.md) y [TESTING.md](TESTING.md) para más detalles.
 

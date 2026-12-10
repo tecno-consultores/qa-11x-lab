@@ -1,0 +1,7 @@
+{
+  "rawTrace": {
+    "query": "What is the uptime SLA policy?",
+    "response": "Uptime SLA is 99.9% per [doc_ghost_99] with penalty 5000 USD.",
+    "source_nodes": []
+  }
+}

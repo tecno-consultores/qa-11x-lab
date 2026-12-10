@@ -11,6 +11,21 @@
               "id": "AVD-DS-0002",
               "shortDescription": { "text": "Container runs as root" },
               "properties": { "security-severity": "8.2" }
+            },
+            {
+              "id": "CVE-2026-9999",
+              "shortDescription": { "text": "Critical synthetic RCE in base image" },
+              "properties": { "security-severity": "9.8" }
+            },
+            {
+              "id": "TRIVY-PASS-01",
+              "shortDescription": { "text": "Passing check must be ignored" },
+              "properties": { "security-severity": "7.5" }
+            },
+            {
+              "id": "TRIVY-SUPP-01",
+              "shortDescription": { "text": "Suppressed finding must be ignored" },
+              "properties": { "security-severity": "8.0" }
             }
           ]
         }
@@ -25,6 +40,52 @@
               "physicalLocation": {
                 "artifactLocation": { "uri": "docker-compose.qa.yml" },
                 "region": { "startLine": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2026-9999",
+          "level": "error",
+          "message": { "text": "Synthetic CRITICAL Trivy SARIF finding (security-severity 9.8)" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "docker-compose.qa.yml" },
+                "region": { "startLine": 2 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "TRIVY-PASS-01",
+          "kind": "pass",
+          "level": "none",
+          "message": { "text": "Passed check should not become a finding" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "docker-compose.qa.yml" },
+                "region": { "startLine": 3 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "TRIVY-SUPP-01",
+          "level": "error",
+          "suppressions": [
+            {
+              "kind": "inSource",
+              "justification": "Synthetic suppressed finding must not emit active alert"
+            }
+          ],
+          "message": { "text": "Suppressed SARIF result" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "docker-compose.qa.yml" },
+                "region": { "startLine": 4 }
               }
             }
           ]

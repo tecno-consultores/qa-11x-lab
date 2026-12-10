@@ -9,7 +9,18 @@
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
         <configuration>
-          <minimum>0.95</minimum>
+          <rules>
+            <rule>
+              <element>BUNDLE</element>
+              <limits>
+                <limit>
+                  <counter>LINE</counter>
+                  <value>COVEREDRATIO</value>
+                  <minimum>0.95</minimum>
+                </limit>
+              </limits>
+            </rule>
+          </rules>
         </configuration>
       </plugin>
     </plugins>

@@ -1,4 +1,5 @@
 import hashlib
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
 
@@ -7,14 +8,30 @@ class AsyncSession(Protocol):
     sync_session: object
 
 
-def attach_rls_after_begin(event_bus: object, session_cls: object) -> None:
-    @event_bus.listens_for(session_cls, "after_begin")  # type: ignore[attr-defined]
-    def _inject_rls(session: object, _tx: object, connection: object) -> None:
-        info = getattr(session, "info", {})
-        tenant_id = str(info.get("tenant_id", ""))
+class SessionWithInfo(Protocol):
+    info: Mapping[str, object]
+
+
+class DbConnection(Protocol):
+    def execute(self, statement: str, params: Mapping[str, str]) -> object: ...
+
+
+EventCallback = Callable[[SessionWithInfo, object, DbConnection], None]
+
+
+class EventBus(Protocol):
+    def listens_for(
+        self, target: object, identifier: str
+    ) -> Callable[[EventCallback], EventCallback]: ...
+
+
+def attach_rls_after_begin(event_bus: EventBus, session_cls: object) -> None:
+    @event_bus.listens_for(session_cls, "after_begin")
+    def _inject_rls(session: SessionWithInfo, _tx: object, connection: DbConnection) -> None:
+        tenant_id = str(session.info.get("tenant_id", ""))
         if tenant_id:
-            connection.execute(  # type: ignore[attr-defined]
-                "SET LOCAL app.current_tenant_id = :tenant_id",
+            connection.execute(
+                "SELECT set_config('app.current_tenant_id', :tenant_id, true)",
                 {"tenant_id": tenant_id},
             )
 

@@ -1,13 +1,24 @@
 {
   "scenario": "18-compliant-v317-fastify-and-vitest4",
   "kind": "compliant-polyglot-reference",
-  "description": "Gold-Standard positive benchmark for v3.17: Fastify with @fastify/helmet + @fastify/swagger + cross-file register/autoPrefix/.route + .inject anti-FP + Vitest 4 explicit coverage.include + ESLint 10, and Vue 3 with Vitest 4 explicit coverage.include + Playwright 1.65.2 pinned to multi-arch digest (zero false positives across security, L1-L3 pyramid, Gate 4/5 parity, and certify_11x_gate PASSED).",
+  "description": "Gold-Standard positive benchmark for v3.17: Fastify with @fastify/helmet + @fastify/swagger + cross-file register/autoPrefix/.route + .inject anti-FP + Vitest 4 explicit coverage.include + ESLint 10, and Vue 3 with Vitest 4 explicit coverage.include + Playwright 1.65.2 pinned to multi-arch digest (zero false positives across security incl. MEDIUM, Vibe-Rescue, L1-L3 pyramid, Gate 4/5 parity, and certify_11x_gate PASSED).",
   "subprojects": {
     "fastify-vitest4-service": {
       "expected_stacks": ["node-backend"],
       "strict_flags": {
         "tsconfig_strict": true,
         "npmrc_ignore_scripts": true
+      },
+      "max_total_security_findings": 0,
+      "forbidden_rule_ids": [
+        "SEC-08",
+        "SEC-RSC-01",
+        "SEC-CI-ARTIPACKED-01",
+        "SEC-MOB-01"
+      ],
+      "vibe_audit_expectations": {
+        "expected_verdict": "ENTERPRISE_READY",
+        "max_findings": 0
       },
       "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": [
@@ -28,6 +39,18 @@
       "strict_flags": {
         "tsconfig_strict": true,
         "npmrc_ignore_scripts": true
+      },
+      "max_total_security_findings": 0,
+      "forbidden_rule_ids": [
+        "SEC-08",
+        "SEC-RSC-01",
+        "SEC-CI-ARTIPACKED-01",
+        "SEC-MOB-01",
+        "QA-PLAYWRIGHT-PIN-01"
+      ],
+      "vibe_audit_expectations": {
+        "expected_verdict": "ENTERPRISE_READY",
+        "max_findings": 0
       },
       "max_orphan_source_files": 0,
       "forbidden_orphan_source_files": [

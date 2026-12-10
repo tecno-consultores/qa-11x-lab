@@ -8,7 +8,7 @@ export async function billingPlugin(fastify: FastifyInstance): Promise<void> {
   fastify.post('/orphan-refund', async (req) => ({ accepted: req.body }));
 
   fastify.route({
-    method: ['GET', 'PUT'],
+    method: ['POST', 'PUT'],
     url: '/charges',
     handler: async (req) => ({ updated: req.body }),
   });

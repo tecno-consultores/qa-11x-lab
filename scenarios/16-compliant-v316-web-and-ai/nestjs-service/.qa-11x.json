@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 3,
+  "tier": "standard",
+  "tierConfirmedByUser": true,
+  "lang": "en",
+  "ruleZeroEphemeralDocker": true
+}

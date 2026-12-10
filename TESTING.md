@@ -13,5 +13,6 @@
 - `./harness/run-lab.sh benchmark-selftest` (o `make benchmark-selftest`): autodiagnóstico offline de la suite opt-in A/B en `benchmarks/agentic/` (aislamiento, `goodRef`/`badRef` en 8 tareas quirúrgicas incl. `s19-sdd-ears-conformance` y `s21-pg17-view-rls-and-rsc` y comparador estadístico; desacoplado de `all`).
 - `./harness/run-lab.sh clean` (o `make clean`): purga `/tmp/qa-11x-sandbox/`.
 
-## Inmutabilidad de Benchmarks
+## Inmutabilidad y Alcance de Benchmarks
+- **Ejecutables en runtime vs. fixtures estáticos:** `01/api-fastapi`, `04-python-cli-and-bash` y `07-compliant-enterprise-11x` (validado en `sinfallas/base-python-uv:3.15` `--read-only --network none` con `pytest --cov=src --cov-fail-under=95`, `ruff C901 <= 5` y `mypy --strict`) son ejecutables en runtime; los demás subproyectos son fixtures estáticos de contratos/SAST/AST para mantener `./harness/run-lab.sh all` determinista y rápido en 1 sola imagen Docker.
 - Los directorios bajo `scenarios/01-*`..`22-*` contienen defectos o líneas base controladas (`07-*`, `13-*`, `16-*`, `18-*`, `20-*` y `22-*` son benchmarks positivos anti falsos positivos) y **no deben modificarse** salvo al actualizar intencionalmente una especificación junto con su `expected-findings.json`.

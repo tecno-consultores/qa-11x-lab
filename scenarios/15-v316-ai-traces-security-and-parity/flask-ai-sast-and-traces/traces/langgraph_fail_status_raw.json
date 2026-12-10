@@ -1,0 +1,25 @@
+{
+  "rawTrace": {
+    "thread_id": "th-lab-15-fail-bool",
+    "messages": [
+      { "role": "human", "content": "Run test suite and edit app.py" },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          { "id": "c1", "name": "inspect_ast_blast_radius", "args": { "target_symbol": "app.py" } }
+        ]
+      },
+      { "role": "tool", "tool_call_id": "c1", "content": "ok", "status": "passed" },
+      {
+        "role": "ai",
+        "content": "",
+        "tool_calls": [
+          { "id": "c2", "name": "run_ephemeral_qa", "args": { "stage": "unit" } }
+        ]
+      },
+      { "role": "tool", "tool_call_id": "c2", "content": "pytest failed", "status": false },
+      { "role": "ai", "content": "Done." }
+    ]
+  }
+}

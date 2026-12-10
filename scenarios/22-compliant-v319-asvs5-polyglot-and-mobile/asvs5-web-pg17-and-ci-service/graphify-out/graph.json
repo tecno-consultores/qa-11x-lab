@@ -6,11 +6,14 @@
     { "id": "prefs_ts", "label": "saveUiTheme", "source_file": "src/prefs.ts" },
     { "id": "prefs_unit_ts", "label": "prefs.unit", "source_file": "tests/prefs.unit.ts" },
     { "id": "stripe_ts", "label": "handleStripeWebhook", "source_file": "src/webhooks/stripe.ts" },
-    { "id": "stripe_unit_ts", "label": "stripe.unit", "source_file": "tests/stripe.unit.ts" }
+    { "id": "stripe_unit_ts", "label": "stripe.unit", "source_file": "tests/stripe.unit.ts" },
+    { "id": "webhook_badge_ts", "label": "renderWebhookBadgeLabel", "source_file": "src/components/WebhookBadge.ts" },
+    { "id": "webhook_badge_unit_ts", "label": "WebhookBadge.unit", "source_file": "tests/WebhookBadge.unit.ts" }
   ],
   "links": [
     { "source": "auth_unit_ts", "target": "auth_ts", "relation": "calls" },
     { "source": "prefs_unit_ts", "target": "prefs_ts", "relation": "calls" },
-    { "source": "stripe_unit_ts", "target": "stripe_ts", "relation": "calls" }
+    { "source": "stripe_unit_ts", "target": "stripe_ts", "relation": "calls" },
+    { "source": "webhook_badge_unit_ts", "target": "webhook_badge_ts", "relation": "calls" }
   ]
 }

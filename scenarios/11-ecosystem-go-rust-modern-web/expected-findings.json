@@ -20,8 +20,7 @@
       }
     },
     "web-nextjs": {
-      "expected_stacks": ["react-frontend"],
-      "expected_ecosystem_stacks": ["react-frontend", "node-backend"],
+      "expected_stacks": ["react-frontend", "node-backend"],
       "expected_role": "mixed",
       "strict_flags": {
         "tsconfig_strict": true,
@@ -29,8 +28,7 @@
       }
     },
     "web-sveltekit": {
-      "expected_stacks": ["react-frontend"],
-      "expected_ecosystem_stacks": ["react-frontend", "node-backend"],
+      "expected_stacks": ["react-frontend", "node-backend"],
       "expected_role": "mixed",
       "strict_flags": {
         "tsconfig_strict": true,

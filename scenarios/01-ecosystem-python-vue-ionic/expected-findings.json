@@ -223,7 +223,7 @@
       {
         "project_slug": "api-fastapi",
         "protocol": "websocket",
-        "channel_or_path": "/ws/orders"
+        "channel_or_path": "/api/v1/ws/orders"
       }
     ],
     "expected_improvement_ids": ["IMP-01", "IMP-02", "IMP-03", "IMP-05", "IMP-07", "IMP-08"],

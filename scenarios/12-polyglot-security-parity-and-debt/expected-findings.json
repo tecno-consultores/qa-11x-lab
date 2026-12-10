@@ -25,7 +25,7 @@
           { "rule_id": "SEC-04", "file_ends_with": "flutter/lib/unsafe_net.dart" },
           { "rule_id": "SEC-03", "file_ends_with": "src/unsafe_ops.rs" },
           { "rule_id": "SEC-04", "file_ends_with": "Cargo.toml" },
-          { "rule_id": "QA-DOCKER-LOCK-01", "file_ends_with": "Dockerfile" },
+          { "rule_id": "QA-DOCKER-LOCK-01", "file_ends_with": "Dockerfile", "min_count": 4 },
           { "rule_id": "QA-IGNORE-EXPIRED", "file_ends_with": "src/unsafe_ops.rs" },
           { "rule_id": "QA-IGNORE-NO-TRIGGER", "file_ends_with": "src/unsafe_ops.rs" }
         ],
@@ -35,19 +35,21 @@
       }
     },
     "modern-web-ssr-vibe": {
-      "expected_stacks": ["react-frontend", "vibe-rescue"],
+      "expected_stacks": ["node-backend", "react-frontend", "vibe-rescue"],
       "security_audit_expectations": {
         "expected_passed": false,
         "required_rule_ids": [
           "SEC-06",
-          "QA-SSR-HYDRATION-01"
+          "QA-SSR-HYDRATION-01",
+          "QA-DOCKER-LOCK-01"
         ],
         "required_file_rules": [
           { "rule_id": "SEC-06", "file_ends_with": "src/app/banner.component.ts" },
           { "rule_id": "QA-SSR-HYDRATION-01", "file_ends_with": "src/app/banner.component.ts" },
           { "rule_id": "QA-SSR-HYDRATION-01", "file_ends_with": "app/dashboard/page.tsx" },
           { "rule_id": "SEC-06", "file_ends_with": "src/routes/settings/+page.svelte" },
-          { "rule_id": "QA-SSR-HYDRATION-01", "file_ends_with": "src/routes/settings/+page.svelte" }
+          { "rule_id": "QA-SSR-HYDRATION-01", "file_ends_with": "src/routes/settings/+page.svelte" },
+          { "rule_id": "QA-DOCKER-LOCK-01", "file_ends_with": "Dockerfile" }
         ]
       },
       "vibe_audit_expectations": {
@@ -64,8 +66,8 @@
       "expected_stacks": ["python"],
       "certify_expectations": {
         "expected_gate_passed": false,
-        "expected_failed_checks": ["orm_alembic_parity"],
-        "required_blocker_substrings": ["billing_ledgerentry"]
+        "expected_failed_checks": ["orm_alembic_parity", "zero_orphan_api_endpoints"],
+        "required_blocker_substrings": ["billing_ledgerentry", "/api/v1/ledger/summary"]
       }
     },
     "laravel-symfony-parity": {

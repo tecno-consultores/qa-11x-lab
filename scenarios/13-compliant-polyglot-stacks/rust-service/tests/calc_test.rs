@@ -1,4 +1,6 @@
 #[test]
 fn test_calc_unit() {
-    assert_eq!(2 + 2, 4);
+    let sample: i32 = 42;
+    let copy = compliant_rust_service::calc::read_aligned_copy(&sample);
+    assert_eq!(copy, 42);
 }

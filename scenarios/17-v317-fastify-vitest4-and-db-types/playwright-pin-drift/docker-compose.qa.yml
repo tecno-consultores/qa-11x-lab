@@ -1,6 +1,10 @@
 services:
   e2e:
     image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+    user: "${QA_UID:-1000}:${QA_GID:-1000}"
+    restart: "no"
+    mem_limit: 2g
+    pids_limit: 512
     read_only: true
     security_opt:
       - no-new-privileges:true

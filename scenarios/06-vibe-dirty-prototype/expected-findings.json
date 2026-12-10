@@ -19,7 +19,8 @@
       "VIBE-TYPE-003",
       "VIBE-ARCH-004",
       "VIBE-QA-005"
-    ]
+    ],
+    "require_actionable_4_fields": true
   },
   "security_audit_expectations": {
     "expected_passed": false,

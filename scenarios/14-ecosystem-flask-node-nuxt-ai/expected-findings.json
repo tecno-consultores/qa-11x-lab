@@ -35,8 +35,7 @@
       }
     },
     "web-nuxt-nitro": {
-      "expected_stacks": ["vue3"],
-      "expected_ecosystem_stacks": ["vue3", "node-backend"],
+      "expected_stacks": ["vue3", "node-backend"],
       "expected_role": "mixed",
       "strict_flags": {
         "tsconfig_strict": true,
@@ -127,6 +126,11 @@
         "project_slug": "api-hono",
         "status": "SKIPPED",
         "api_docs_status": "runtime_swagger"
+      },
+      {
+        "project_slug": "web-nuxt-nitro",
+        "status": "GENERATED",
+        "api_docs_status": "none"
       }
     ],
     "expected_improvement_ids": ["IMP-01", "IMP-05"],

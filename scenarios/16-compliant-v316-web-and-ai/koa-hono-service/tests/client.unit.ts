@@ -1,3 +1,8 @@
+import { describe, expect, it } from 'vitest';
 import { fetchAll } from '../frontend/src/client';
 
-void fetchAll;
+describe('koa-hono client', () => {
+  it('exposes fetchAll API consumer function', () => {
+    expect(typeof fetchAll).toBe('function');
+  });
+});

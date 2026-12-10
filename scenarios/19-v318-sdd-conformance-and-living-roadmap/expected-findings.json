@@ -10,6 +10,7 @@
         "npmrc_ignore_scripts": true
       },
       "pyramid_expectations": {
+        "min_pyramid_score_pct": 1,
         "expected_layer_statuses": {
           "1": "COVERED",
           "2": "COVERED",
@@ -74,6 +75,7 @@
         "npmrc_ignore_scripts": true
       },
       "pyramid_expectations": {
+        "min_pyramid_score_pct": 1,
         "expected_layer_statuses": {
           "1": "COVERED",
           "2": "COVERED",

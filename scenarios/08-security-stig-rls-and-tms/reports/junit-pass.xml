@@ -1,6 +1,8 @@
 <testsuites>
   <testsuite name="payments-suite" tests="2" failures="0" errors="0">
-    <testcase classname="payments" name="test_create_payment"/>
+    <testcase classname="payments" name="test_create_payment @JIRA-QA11X-101">
+      <system-out><![CDATA[<?php echo "ok"; ?> <!-- harmless diagnostic snippet inside CDATA -->]]></system-out>
+    </testcase>
     <testcase classname="audit" name="test_worm_chain"/>
   </testsuite>
 </testsuites>

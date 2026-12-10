@@ -1,0 +1,49 @@
+{
+  "unique-id": "unicode-mcp-and-ci-trap-arch",
+  "name": "Unicode MCP and CI Trap Architecture",
+  "description": "Minimal valid FINOS CALM baseline for causal isolation of SEC-17 and SEC-CI rules.",
+  "nodes": [
+    {
+      "unique-id": "app-service",
+      "node-type": "service",
+      "name": "App Service",
+      "description": "Fixture service"
+    },
+    {
+      "unique-id": "app-db",
+      "node-type": "database",
+      "name": "App DB",
+      "description": "Fixture datastore"
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "rel-app-db",
+      "description": "Service connects to datastore",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "app-service" },
+          "destination": { "node": "app-db" }
+        }
+      }
+    }
+  ],
+  "controls": {
+    "zero-trust-baseline": {
+      "enabled": true,
+      "description": "Baseline architecture control",
+      "requirements": [
+        {
+          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "config": {
+            "control-id": "QA-11X-SEC-17",
+            "name": "Unicode and CI Security",
+            "description": "Enforce SEC-17 and SEC-CI rules"
+          }
+        }
+      ],
+      "nodes": ["app-service", "app-db"],
+      "relationships": ["rel-app-db"]
+    }
+  }
+}

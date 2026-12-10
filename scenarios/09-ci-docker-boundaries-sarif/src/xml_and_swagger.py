@@ -8,7 +8,7 @@ class FastAPI:
 
 
 # Intentional SEC-04 (XXE) & SEC-07 (Swagger in prod) & SEC-10 (hardcoded secret)
-API_KEY = "FAKE_TEST_ONLY_SEC10_VALUE_9999"
+API_KEY = "prod_sec10_synthetic_fixture_value_9999"
 app = FastAPI()
 
 
@@ -23,3 +23,11 @@ def suppressed_cmd(cmd: str) -> None:
 
 def active_short_ignore(expr: str) -> object:
     return eval(expr)  # qa-11x-ignore SEC-03: short
+
+
+def expired_ignore_trap(cmd: str) -> None:
+    subprocess.run(cmd, shell=True, check=False)  # qa-11x-ignore SEC-03: expired waiver fixture (expires=2020-01-01)
+
+
+def bare_ignore_trap(expr: str) -> object:
+    return eval(expr)  # qa-11x-ignore SEC-03

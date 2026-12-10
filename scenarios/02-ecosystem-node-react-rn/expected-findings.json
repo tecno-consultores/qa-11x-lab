@@ -20,8 +20,7 @@
       }
     },
     "mobile-rn": {
-      "expected_stacks": ["react-frontend"],
-      "expected_ecosystem_stacks": ["react-frontend", "mobile-appium"],
+      "expected_stacks": ["react-frontend", "mobile-appium"],
       "expected_role": "mobile",
       "strict_flags": {
         "tsconfig_strict": true,
@@ -52,11 +51,6 @@
         "provider_slug": "api-node",
         "method": "GET",
         "normalized_path": "/api/v1/internal/metrics-dump"
-      },
-      {
-        "provider_slug": "api-node",
-        "method": "GET",
-        "normalized_path": "/api/v1/tickets/export"
       }
     ],
     "channel_asymmetry": [
@@ -155,6 +149,11 @@
       {
         "consumer_slug": "mobile-rn",
         "ui_entry": "mobile-rn/src/screens/TicketsScreen.tsx",
+        "provider_slug": "api-node"
+      },
+      {
+        "consumer_slug": "web-react",
+        "ui_entry": "web-react/src/components/TicketList.tsx",
         "provider_slug": "api-node"
       }
     ]

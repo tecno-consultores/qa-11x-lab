@@ -1,7 +1,7 @@
 {
   "scenario": "17-v317-fastify-vitest4-and-db-types",
   "kind": "polyglot-security-and-parity",
-  "description": "Negative v3.17 benchmark covering Fastify multi-hop register/autoPrefix/.route orphan parity (with .inject anti-FP), SEC-08 @fastify/helmet contentSecurityPolicy:false, VIBE-TYPE-003 Fastify mutating routes, Vitest 4+ missing coverage.include & obsolete coverage.all in audit_test_pyramid_gaps L03, and Playwright 1.52.0 vs v1.65.2 QA-PLAYWRIGHT-PIN-01 drift.",
+  "description": "Negative v3.17 benchmark covering Fastify multi-hop register/autoPrefix/.route (incl. method: ['POST', 'PUT']) orphan parity (with .inject anti-FP), SEC-08 @fastify/helmet contentSecurityPolicy:false, VIBE-TYPE-003 Fastify mutating routes, Vitest 4+ missing coverage.include & obsolete coverage.all in audit_test_pyramid_gaps L03, and Playwright mutable caret ^1.65.2 vs v1.65.2 QA-PLAYWRIGHT-PIN-01 drift. (Note: Python QA-DB-TYPES-01 is exercised in Scenario 09 and upstream unit suites.)",
   "subprojects": {
     "fastify-parity-and-vibe": {
       "expected_stacks": ["node-backend", "vibe-rescue"],
