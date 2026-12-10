@@ -4,8 +4,8 @@
   "tierConfirmedByUser": true,
   "lang": "es",
   "stacks": [
-    "php",
-    "mobile-appium"
+    "node-backend",
+    "bash-scripts"
   ],
   "governanceDocs": {
     "CHANGELOG.md": "enabled",

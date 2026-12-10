@@ -6,7 +6,7 @@
 | `0.1.0` | ✅ Sí |
 
 ## Alcance de los Benchmarks Negativos (`scenarios/`)
-Este repositorio contiene **defectos intencionales y sintéticos** en `scenarios/01-*`..`06-*`, `08-*`..`12-*` y `14-*`..`15-*` (llamadas rotas, patrones `eval`/`shell=True`/políglotas/IA agéntica inseguros, workflows CI sin pin SHA-40, políticas RLS permisivas, supresiones expiradas, trampas `.gitignore.fixture` y marcadores `FAKE_TEST_ONLY_...`; `07-*`, `13-*` y `16-*` son benchmarks positivos) con el único propósito de validar el comportamiento de `@sinfallas/mcp-qa-11x`.
+Este repositorio contiene **defectos intencionales y sintéticos** en todos los escenarios bajo `scenarios/` **excepto los benchmarks positivos Gold Standard `*-compliant-*`** (incluyendo llamadas rotas, patrones `eval`/`shell=True`/políglotas/IA agéntica inseguros, workflows CI sin pin SHA-40 o con inyección de plantillas, políticas/vistas RLS permisivas, vectores sintéticos Unicode BiDi/Variation-Selectors y `.mcp.json` no fijados, supresiones expiradas, trampas `.gitignore.fixture` y marcadores `FAKE_TEST_ONLY_...`) con el único propósito de validar el comportamiento determinista de `@sinfallas/mcp-qa-11x`.
 
 - Ningún archivo de `scenarios/` contiene credenciales reales ni código de producción de clientes.
 - Los marcadores secretos usan exclusivamente prefijos sintéticos (`FAKE_TEST_ONLY_...`).

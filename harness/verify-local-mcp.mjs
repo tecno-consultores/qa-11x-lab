@@ -1781,6 +1781,66 @@ async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenari
   };
 }
 
+const VALID_EXPECTED_KINDS = new Set([
+  'ecosystem',
+  'ai-evals',
+  'vibe-rescue',
+  'compliant-reference',
+  'security-and-tms',
+  'ci-docker-boundaries-sarif',
+  'polyglot-security-and-parity',
+  'compliant-polyglot-reference',
+  'non-http-tools',
+]);
+
+function validateExpectedManifest(expected, expectedPath) {
+  assert.ok(expected && typeof expected === 'object' && !Array.isArray(expected), `Invalid manifest object: ${expectedPath}`);
+  assert.ok(
+    VALID_EXPECTED_KINDS.has(expected.kind),
+    `Unknown expected.kind '${String(expected.kind)}' in ${expectedPath} (allowed: ${[...VALID_EXPECTED_KINDS].join(', ')})`
+  );
+  if (expected.subprojects !== undefined) {
+    assert.ok(expected.subprojects && typeof expected.subprojects === 'object' && !Array.isArray(expected.subprojects), `Invalid subprojects map in ${expectedPath}`);
+    for (const [slug, spec] of Object.entries(expected.subprojects)) {
+      assert.ok(spec && typeof spec === 'object' && !Array.isArray(spec), `Invalid subproject '${slug}' in ${expectedPath}`);
+      assert.equal('certify' in spec, false, `[${slug}] Misnamed key 'certify' in ${expectedPath}; use 'certify_expectations'`);
+      if (expected.kind === 'compliant-polyglot-reference') {
+        assert.equal(
+          'expected_passed_checks' in spec,
+          false,
+          `[${slug}] Misplaced 'expected_passed_checks' in compliant-polyglot-reference (${expectedPath}); use 'required_passed_checks'`
+        );
+      }
+      if (spec.certify_expectations && typeof spec.certify_expectations === 'object') {
+        assert.equal(
+          'required_passed_checks' in spec.certify_expectations,
+          false,
+          `[${slug}] Misplaced 'required_passed_checks' inside certify_expectations (${expectedPath}); use 'expected_passed_checks'`
+        );
+      }
+    }
+  }
+}
+
+function runGovernancePreflight() {
+  const agentsPath = path.join(LAB_ROOT, 'AGENTS.md');
+  assert.ok(fs.existsSync(agentsPath), `Missing AGENTS.md at ${agentsPath}`);
+  const agentsBytes = Buffer.byteLength(fs.readFileSync(agentsPath));
+  assert.ok(agentsBytes <= 8192, `AGENTS.md exceeds 8192 B cognitive budget (${agentsBytes} B)`);
+  const cfg = readJsonFile(path.join(LAB_ROOT, '.qa-11x.json'));
+  assert.equal(cfg.schemaVersion, 3, `.qa-11x.json must declare schemaVersion=3 (got ${cfg.schemaVersion})`);
+  assert.ok(Array.isArray(cfg.stacks) && cfg.stacks.length > 0, '.qa-11x.json stacks must be a non-empty array');
+  assert.equal(cfg.stacks.includes('php') || cfg.stacks.includes('mobile-appium'), false, `.qa-11x.json contains stale stacks: ${JSON.stringify(cfg.stacks)}`);
+  if (fs.existsSync(path.join(LAB_ROOT, '.git'))) {
+    const ignored = execFileSync(
+      'git',
+      ['-c', 'safe.directory=*', '-C', LAB_ROOT, 'ls-files', '--others', '--ignored', '--exclude-standard', 'scenarios/'],
+      { encoding: 'utf8' }
+    ).trim();
+    assert.equal(ignored.length, 0, `Ignored untracked files detected under scenarios/:\n${ignored}`);
+  }
+}
+
 async function runScenarioCheck(client, toolSet, scenarioName, sandboxDir, withGraphs) {
   const scenarioDir = path.join(sandboxDir, scenarioName);
   const expectedPath = path.join(LAB_ROOT, 'scenarios', scenarioName, 'expected-findings.json');
@@ -1792,6 +1852,7 @@ async function runScenarioCheck(client, toolSet, scenarioName, sandboxDir, withG
   );
 
   const expected = readJsonFile(expectedPath);
+  validateExpectedManifest(expected, expectedPath);
   const repoDirs = await verifySubprojectsInspect(client, scenarioDir, expected);
 
   if (expected.kind === 'ecosystem') {
@@ -1844,6 +1905,7 @@ function printSummaryTable(results) {
 
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
+  runGovernancePreflight();
   const upstreamMcpDir = path.join(opts.upstreamDir, 'mcp-server');
   const distIndexJs = path.join(upstreamMcpDir, 'dist', 'index.js');
 

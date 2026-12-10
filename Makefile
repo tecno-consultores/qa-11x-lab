@@ -8,18 +8,23 @@ SHELL := /usr/bin/env bash
 QA11X_UPSTREAM_DIR ?= ../qa-testing-blueprints
 SANDBOX_DIR ?= /tmp/qa-11x-sandbox
 QA_NODE_IMAGE ?= sinfallas/base-node-ionic:26
+QA_PYTHON_IMAGE ?= sinfallas/base-python-uv:3.15
 QA_MAX_CONCURRENT_CONTAINERS ?= 1
 SCENARIO ?=
+ANALYSIS_DIR ?=
+STRICT_PRESENT ?= 0
 
 LAB_ENV := \
 	QA11X_UPSTREAM_DIR="$(abspath $(QA11X_UPSTREAM_DIR))" \
 	SANDBOX_DIR="$(abspath $(SANDBOX_DIR))" \
 	QA_NODE_IMAGE="$(QA_NODE_IMAGE)" \
+	QA_PYTHON_IMAGE="$(QA_PYTHON_IMAGE)" \
 	QA_MAX_CONCURRENT_CONTAINERS="$(QA_MAX_CONCURRENT_CONTAINERS)"
 
 SCENARIO_FLAG := $(if $(strip $(SCENARIO)),--scenario "$(strip $(SCENARIO))",)
+STRICT_PRESENT_FLAG := $(if $(filter 1 true yes,$(STRICT_PRESENT)),--strict-present,)
 
-.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-resources verify-cli verify-images verify-all benchmark-selftest clean
+.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-mutations-only verify-resources verify-cli verify-images verify-reverse-specs-selftest grade-reverse-specs verify-dual-consumer verify-all benchmark-selftest clean
 
 help:
 	@echo "qa-11x-lab — Ground-Truth Testbed for @sinfallas/mcp-qa-11x"
@@ -30,9 +35,13 @@ help:
 	@echo "  make verify-scenario SCENARIO=<dir-name>     Spawn & verify a single scenario"
 	@echo "  make verify-local-graphs                     Run MCP verification with live Graphify AST builds (--with-graphs)"
 	@echo "  make verify-mutations                        Run read-only + mutating/governance MCP suite (--with-mutations)"
+	@echo "  make verify-mutations-only                   Run mutating/governance MCP suite only"
 	@echo "  make verify-resources                        Run MCP resources (13/13) and --toolset checks"
 	@echo "  make verify-cli                              Run @sinfallas/mcp-qa-11x CLI E2E suite"
-	@echo "  make verify-images                           Verify offline contracts of cached sinfallas/* Docker images"
+	@echo "  make verify-images [STRICT_PRESENT=1]        Verify offline contracts of cached sinfallas/* Docker images"
+	@echo "  make verify-reverse-specs-selftest           Run deterministic reverse-specs grader self-test (10/10)"
+	@echo "  make grade-reverse-specs SCENARIO=<name> ANALYSIS_DIR=<dir>  Grade reverse-specs deliverables in Docker"
+	@echo "  make verify-dual-consumer                    Opt-in Python dual-consumer parity smoke (no PYTHONPATH)"
 	@echo "  make verify-all                              Run full lab verification sequentially (MCP + CLI + grader)"
 	@echo "  make benchmark-selftest                      Run opt-in agentic benchmark offline self-tests"
 	@echo "  make clean                                   Safely purge $(SANDBOX_DIR)"
@@ -56,6 +65,9 @@ verify-local-graphs:
 verify-mutations:
 	@$(LAB_ENV) ./harness/run-lab.sh mutations
 
+verify-mutations-only:
+	@$(LAB_ENV) ./harness/run-lab.sh mutations-only
+
 verify-resources:
 	@$(LAB_ENV) ./harness/run-lab.sh resources
 
@@ -63,7 +75,20 @@ verify-cli:
 	@$(LAB_ENV) ./harness/run-lab.sh cli
 
 verify-images:
-	@$(LAB_ENV) ./harness/run-lab.sh images
+	@$(LAB_ENV) ./harness/run-lab.sh images $(STRICT_PRESENT_FLAG)
+
+verify-reverse-specs-selftest:
+	@$(LAB_ENV) ./harness/run-lab.sh reverse-specs-selftest
+
+grade-reverse-specs:
+	@if [ -z "$(strip $(SCENARIO))" ] || [ -z "$(strip $(ANALYSIS_DIR))" ]; then \
+		echo "ERROR: SCENARIO and ANALYSIS_DIR are required." >&2; \
+		exit 2; \
+	fi
+	@$(LAB_ENV) ./harness/run-lab.sh grade-reverse-specs --scenario "$(strip $(SCENARIO))" --analysis-dir "$(strip $(ANALYSIS_DIR))"
+
+verify-dual-consumer:
+	@$(LAB_ENV) ./harness/run-lab.sh dual-consumer
 
 verify-all:
 	@$(LAB_ENV) ./harness/run-lab.sh all

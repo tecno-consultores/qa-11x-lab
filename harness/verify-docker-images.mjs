@@ -114,9 +114,10 @@ const IMAGE_SPECS = [
       'drivers_json="$(appium driver list --installed --json)"',
       'printf "%s" "$drivers_json" | grep -q "uiautomator2"',
       'printf "%s" "$drivers_json" | grep -q "xcuitest"',
+      'installed_drivers="$(printf "%s" "$drivers_json" | node -e "const d=JSON.parse(require(\'fs\').readFileSync(0,\'utf8\')); console.log(Object.keys(d).sort().join(\',\'));")"',
       'command -v wdio >/dev/null && command -v tsc >/dev/null && command -v adb >/dev/null && command -v java >/dev/null',
       'node -e "JSON.parse(require(\'fs\').readFileSync(\'/opt/qa11x/sbom.cdx.json\',\'utf8\'))"',
-      'echo "npmShield=BLOCKED appiumDrivers=2 tools=OK sbom=VALID"',
+      'echo "npmShield=BLOCKED appiumDrivers=${installed_drivers} tools=OK sbom=VALID"',
     ].join(' && '),
   },
   {
@@ -137,7 +138,7 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/karatelabs',
     fallbacks: ['sinfallas/karatelabs:2.1.4', 'sinfallas/karatelabs:latest'],
     shell: 'bash',
-    extraDockerArgs: () => ['--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
     probe: [
       'java -version >/dev/null 2>&1',
       'mvn --version >/dev/null',
@@ -233,21 +234,24 @@ const IMAGE_SPECS = [
       'cargo llvm-cov --version >/dev/null',
       'cargo mutants --version >/dev/null',
       'cargo deny --version >/dev/null',
+      'cargo_deny_ver="$(cargo deny --version | awk \'{print $2}\')"',
       'cargo cyclonedx --version >/dev/null',
       'sccache --version >/dev/null',
-      'echo "rustc=$(rustc --version | awk \'{print $2}\') clippy=OK llvmCov=OK mutants=OK deny=OK"',
+      'echo "rustc=$(rustc --version | awk \'{print $2}\') clippy=OK llvmCov=OK mutants=OK cargoDeny=${cargo_deny_ver}"',
     ].join(' && '),
   },
   {
     name: 'img:playwright',
     repo: 'mcr.microsoft.com/playwright',
+    allowRootImageDefault: true,
     fallbacks: ['mcr.microsoft.com/playwright:v1.65.2-noble'],
     shell: 'bash',
     extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
     probe: [
       'node -v >/dev/null',
       'test -d /ms-playwright',
-      'echo "node=$(node -v) browsersDir=/ms-playwright"',
+      'ls /ms-playwright/chromium-*/chrome-linux*/chrome >/dev/null',
+      'echo "node=$(node -v) browsersDir=/ms-playwright chromiumGlob=OK"',
     ].join(' && '),
   },
 ];
@@ -255,22 +259,45 @@ const IMAGE_SPECS = [
 function collectPinnedImageRefs(rootDir) {
   const found = new Set();
   if (!fs.existsSync(rootDir)) return found;
-  const ignore = new Set(['.git', 'node_modules', 'dist', '.venv']);
-  const stack = [rootDir];
   const re = /\b((?:sinfallas|mcr\.microsoft\.com)\/[a-z0-9._-]+(?::[a-z0-9._-]+)?@sha256:[0-9a-f]{64})/gi;
-  while (stack.length > 0) {
-    const cur = stack.pop();
-    for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
-      if (entry.isSymbolicLink() || ignore.has(entry.name)) continue;
-      const full = path.join(cur, entry.name);
-      if (entry.isDirectory()) {
-        stack.push(full);
-      } else if (entry.name === 'Makefile' || /\.(ya?ml|sh|example|ts|md)$/i.test(entry.name)) {
-        const txt = fs.readFileSync(full, 'utf8');
-        for (const m of txt.matchAll(re)) {
-          found.add(m[1]);
-        }
-      }
+  const candidateFiles = [];
+  const rootMakefile = path.join(rootDir, 'Makefile');
+  if (fs.existsSync(rootMakefile)) candidateFiles.push(rootMakefile);
+
+  const rootEntries = fs
+    .readdirSync(rootDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith('.'))
+    .map((e) => e.name)
+    .sort();
+  for (const dirName of rootEntries) {
+    const composePath = path.join(rootDir, dirName, 'docker-compose.qa.yml');
+    if (fs.existsSync(composePath)) candidateFiles.push(composePath);
+  }
+
+  const mcpSrcDir = path.join(rootDir, 'mcp-server', 'src');
+  const stackRegistry = path.join(mcpSrcDir, 'utils', 'stackRegistry.ts');
+  if (fs.existsSync(mcpSrcDir)) {
+    assert.ok(
+      fs.existsSync(stackRegistry),
+      `Expected stackRegistry.ts at ${stackRegistry} for pinned Docker digest discovery`
+    );
+    candidateFiles.push(stackRegistry);
+  }
+
+  const ephemeralDir = path.join(rootDir, 'mcp-server', 'src', 'tools', 'ephemeral-runner');
+  if (fs.existsSync(ephemeralDir)) {
+    const runnerFiles = fs
+      .readdirSync(ephemeralDir, { withFileTypes: true })
+      .filter((e) => e.isFile() && !e.isSymbolicLink() && /\.(?:ts|mjs|js)$/i.test(e.name))
+      .map((e) => path.join(ephemeralDir, e.name))
+      .sort();
+    candidateFiles.push(...runnerFiles);
+  }
+
+  for (const full of candidateFiles) {
+    const txt = fs.readFileSync(full, 'utf8');
+    for (const m of txt.matchAll(re)) {
+      found.add(m[1]);
     }
   }
   return found;
@@ -319,6 +346,15 @@ function resolveLocalImageRef(spec, pinnedRefs, localRows) {
 }
 
 function runImageProbe(spec, resolved) {
+  if (!spec.allowRootImageDefault) {
+    assert.ok(
+      resolved.defaultUser &&
+        resolved.defaultUser !== 'root' &&
+        resolved.defaultUser !== '0' &&
+        !resolved.defaultUser.startsWith('0:'),
+      `Image '${resolved.ref}' (${spec.name}) must define a non-root default USER (got '${resolved.defaultUser}')`
+    );
+  }
   const args = [
     'run',
     '--rm',
@@ -388,6 +424,11 @@ function main() {
   }
 
   printSummaryTable(results);
+  const verifiedCount = results.filter((r) => r.status === 'PASS').length;
+  if (verifiedCount === 0) {
+    process.stderr.write('ERROR: 0 Docker images verified locally; refusing vacuous PASS.\n');
+    process.exit(1);
+  }
   if (results.some((r) => r.status === 'FAIL')) {
     process.exit(1);
   }

@@ -35,6 +35,8 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 ./harness/run-lab.sh images     # Verificación offline de contratos de las 13 imágenes sinfallas/* + Playwright v1.65.2-noble
 ./harness/run-lab.sh graphs     # Construcción real de grafos AST Graphify (:ro) y ciclos
 ./harness/run-lab.sh reverse-specs-selftest
+./harness/run-lab.sh grade-reverse-specs --scenario 01-ecosystem-python-vue-ionic --analysis-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic/analisis
+./harness/run-lab.sh dual-consumer  # Opt-in: paridad Dual-Consumer Python sin PYTHONPATH (base-python-uv:3.15)
 
 # 3. Limpiar el sandbox temporal
 ./harness/run-lab.sh clean      # o: make clean
@@ -49,7 +51,7 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 | --- | --- | --- |
 | `01-ecosystem-python-vue-ionic` | `fastapi`, `vue3`, `mobile-appium` | `404` Web (`/api/v1/invoices/monthly-summary`), `405` Móvil (`PATCH /api/v1/orders/{param}`), huérfano `GET /api/v1/legacy/orders-csv` (`GET /health` exento), asimetría Web vs Móvil (`DELETE` ausente en Móvil), drift de puerto (`9090` vs `8000`), ciclo AST (`pricing_a.py` <-> `pricing_b.py`), `PAYLOAD_SCHEMA_DRIFT` (`OrderDto` vs `OrderResponse`), `UNHANDLED_PAGINATION_OR_ERROR_CONTRACT`, enum `OrderStatus`, FKs/relaciones `Order`<->`Customer`, WebSocket `/ws/orders`, `.skeletons/` e Impact Explorer v2.1. |
 | `02-ecosystem-node-react-rn` | `node-backend` (Express + NestJS + OpenAPI), `react-frontend`, `mobile-rn` | `404` Web (`POST /api/v1/tickets/actions/bulk-close`), `405` Móvil (`DELETE /api/v1/tickets`), huérfano `GET /api/v1/internal/metrics-dump` (+ `export`), asimetría Web vs Móvil (`PUT /api/v1/tickets/{param}` solo en Web), `SPEC_VS_CODE_DRIFT` OpenAPI vs código, `MISSING_ERROR_HANDLING`, enums TS, `@UseGuards`/`@Cron`, SDK `@sentry/node`, SSE `/api/v1/tickets/stream`, `.skeletons/` e Impact Explorer v2.1. |
-| `03-ecosystem-php-web` | `php` (PHP 8.3+, PHPStan, PHPUnit), `vue3` | `404` Web (`GET /api/v1/warehouses`), huérfano `DELETE /api/v1/products/legacy-purge`, `MISSING_ERROR_HANDLING` (`POST /api/v1/products`), flujos E2E AST, contrato OpenAPI 3.1 condicional, `.skeletons/` e Impact Explorer v2.1. |
+| `03-ecosystem-php-web` | `php` (PHP 8.4+, PHPStan, PHPUnit), `vue3` | `404` Web (`GET /api/v1/warehouses`), huérfano `DELETE /api/v1/products/legacy-purge`, `MISSING_ERROR_HANDLING` (`POST /api/v1/products`), flujos E2E AST, contrato OpenAPI 3.1 condicional, `.skeletons/` e Impact Explorer v2.1. |
 | `04-python-cli-and-bash` | `python` (mypy strict + pytest), `bash-scripts` (Bash + BATS) | Proyectos no-HTTP limpios + sandbox para flujos CLI y mutantes (`bootstrap_or_merge_11x`, `init_or_append_agents_md`, `reconcile_agents_governance`, `certify_11x_gate`, `sync_enterprise_tms`, `clean_workspace_11x` 3 niveles, `run_ephemeral_qa` fast-path). |
 | `05-ai-evals-rag` | `python`, `ai-evals` (`deepeval`, `promptfooconfig.yaml`) | Pipeline RAG determinista + trayectorias `nominal_trajectory.json` (PASS) y `looping_bad_trajectory.json` (FAIL) para `evaluate_agent_trajectory` y `run_llm_red_team`. |
 | `06-vibe-dirty-prototype` | `react-frontend`, `vibe-rescue` | Benchmark negativo (`RESCUE_REQUIRED`): `GodDashboard.tsx` (>520 líneas, `: any`, `dangerouslySetInnerHTML`, `<footer>` fijo), `VITE_SERVICE_ROLE_SECRET` sintético (`FAKE_TEST_ONLY_...`), política RLS `USING (true)`, sin `.npmrc` y `0` tests. |
@@ -68,7 +70,7 @@ No se requiere `make` en el host: todos los targets delegan en `./harness/run-la
 | `19-v318-sdd-conformance-and-living-roadmap` | `node-backend` (SDD/EARS + Living/Cumulative Roadmap) | **Benchmark negativo `v3.18`:** `DRAFT` (`Origin: BACKFILL_AS_BUILT`) bloqueando certificación de código, 7 trampas de deriva en spec `APPROVED` (`DELTA_PENDING`, `file:line` fuera de rango `L999`, token literal `REQ-002` ausente en test, downgrade de `[MUST]`, autocita `.spec.md` como test, `DEVIATION` sin `DELTA-APPROVED`, reutilización `RETIRED`), Living Roadmap (`roadmapPolicy: "living"`) bloqueando hito `100%` (`[ROADMAP-GRADUATE-01]`) y Cumulative Roadmap emitiendo warning no-bloqueante `[ROADMAP-GRADUATE-01]` + `spec_coverage` informativo sin penalizar `pyramid_score_pct`. |
 | `20-compliant-v318-sdd-and-living-roadmap` | `node-backend` (SDD/EARS `APPROVED` + Living Roadmap vacío + `specsDir` personalizado + `legacy_preserved`) | **Benchmark positivo `v3.18` (Gold Standard anti falsos positivos):** spec `APPROVED` con citas `file:line` reales y tokens `REQ-NNN` en tests, Living Roadmap vacío válido, `specsDir: "specs/custom"` + exención `governanceDocs["ROADMAP.md"]: "legacy_preserved"`, L1–L3 `COVERED`, `0` módulos sin spec y `certify_11x_gate` `PASSED` con `0` warnings. |
 | `21-v319-unicode-ci-rls-rsc-and-mobile` | `node-backend`, `vue3`/Nuxt, `vibe-rescue`, `java`, `go`, `flutter`/mobile | **Benchmark negativo `v3.19`:** `SEC-17` (Trojan Source BiDi, contrabando `U+E0100..U+E01EF` en `AGENTS.md`, `.mcp.json` con token sintético, `npx` sin pin y tool-poisoning), GitHub Actions zizmor (`SEC-CI-INJECT-01`, `SEC-CI-PR-TARGET-01`, `SEC-CI-ARTIPACKED-01` bloqueante en tier `enterprise`), vistas PG17 sin `security_invoker` (`QA-PG17-RLS` + `VIBE-RLS-002`), React Server Actions sin Zod/sesión (`SEC-RSC-01` + `VIBE-TYPE-003`), fugas SSR `ref()`/`reactive()` a nivel módulo (`QA-SSR-HYDRATION-01`), webhooks sin firma HMAC + dependencias sin lockfile/wildcard (`VIBE-SEC-001` + `VIBE-QA-005`), Spring Actuator `*` y Go Slowloris `http.ListenAndServe` (`SEC-07`), y OWASP MASVS móvil (`SEC-MOB-01`). |
-| `22-compliant-v319-asvs5-polyglot-and-mobile` | `node-backend` (ASVS 5.0 + PG17 + RSC + CI), `java` (Actuator restringido + Android/iOS HTTPS), `go` (`http.Server` con `ReadHeaderTimeout`) | **Benchmark positivo `v3.19` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. emojis `U+FE0F`, bandera ISO Escocia válida, `.mcp.json` fijado por SHA/versión, workflow con indirección `env:` y `persist-credentials: false`, vistas `WITH (security_invoker = true)` + `MATERIALIZED VIEW`, `loginAction` pre-auth + `updateProfile` con Zod/sesión, webhook HMAC `timingSafeEqual`, Spring Actuator restringido + perfil local exento, Go `ReadHeaderTimeout` y almacenamiento móvil HTTPS/no-sensible), L1–L3 `COVERED` y `certify_11x_gate` `PASSED`. |
+| `22-compliant-v319-asvs5-polyglot-and-mobile` | `node-backend` (ASVS 5.0 + PG17 + RSC + CI), `java` (Actuator restringido + Android/iOS HTTPS), `go` (`http.Server` con `ReadHeaderTimeout`) | **Benchmark positivo `v3.19` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. emojis `U+FE0F`, bandera ISO Escocia válida, `.mcp.json` fijado por SHA/versión, workflow con indirección `env:` y `persist-credentials: false`, vistas `WITH (security_invoker = true)` + `MATERIALIZED VIEW`, `loginAction` pre-auth + `updateProfile` con Zod/sesión, `stripe.ts` con HMAC `timingSafeEqual` + `WebhookBadge.ts`/`peerDependencies`, Spring Actuator restringido + perfil local exento, Go `ReadHeaderTimeout` y almacenamiento móvil HTTPS/no-sensible), L1–L3 `COVERED` y `certify_11x_gate` `PASSED`. |
 
 ## Pruebas Interactivas en Antigravity y Grader de `reverse-specs`
 
@@ -79,9 +81,9 @@ Los escenarios fuente bajo `scenarios/` son inmutables. Para probar flujos inter
    ./harness/run-lab.sh sandbox
    ```
 2. Abre en Antigravity cualquiera de las carpetas generadas:
-   - **Skill `qa-11x-reverse-specs`:** abre `/tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic` y solicita generar los 6 entregables v2.0 (`analisis/00-resumen-ecosistema.md` .. `05-inconsistencias-y-mejoras.md`). Califica automáticamente los entregables generados con Huella Cero:
+   - **Skill `qa-11x-reverse-specs` v2.1:** abre `/tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic` y solicita generar los 6 entregables v2.1 (`analisis/00-resumen-ecosistema.md` .. `05-inconsistencias-y-mejoras.md`). Califica automáticamente los entregables generados bajo Regla Cero con Huella Cero:
      ```bash
-     node harness/verify-reverse-specs-output.mjs \
+     ./harness/run-lab.sh grade-reverse-specs \
        --scenario 01-ecosystem-python-vue-ionic \
        --analysis-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic/analisis \
        --sandbox-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic
@@ -101,8 +103,12 @@ Para medir comparativamente tasas de remediación segura (`safe_pass`), cobertur
 
 ## Aviso sobre Fixtures y Seguridad
 
-- **Escenarios ejecutables en runtime vs. fixtures estáticos de contratos/AST:** Los proyectos `01/api-fastapi`, `04-python-cli-and-bash` y `07-compliant-enterprise-11x` (Gold Standard Python `>= 95%` cobertura en `sinfallas/base-python-uv:3.15` `--read-only --network none`) son ejecutables en runtime; el resto de subproyectos (`02`, `03`, `05`, `06`, `08`–`22`) son fixtures estáticos de contratos, AST, paridad y SAST diseñados para validar `@sinfallas/mcp-qa-11x` offline sin compilar 9 toolchains completos.
-- Los directorios bajo `scenarios/` (excepto los benchmarks positivos `07-compliant-enterprise-11x`, `13-compliant-polyglot-stacks`, `16-compliant-v316-web-and-ai`, `18-compliant-v317-fastify-and-vitest4`, `20-compliant-v318-sdd-and-living-roadmap` y `22-compliant-v319-asvs5-polyglot-and-mobile`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables o de CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
+| Categoría | Escenarios | Naturaleza y Ejecución |
+| :--- | :--- | :--- |
+| **Ejecutables en runtime** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x` | Código real con suites `pytest`/`BATS` ejecutables en contenedores Docker `--read-only --network none` (`>= 95%` cobertura en `07`). |
+| **Fixtures estáticos de contratos/AST/SAST** | `02`, `03`, `05`, `06`, `08`–`22` | Árboles fuente realistas diseñados para validar `@sinfallas/mcp-qa-11x` offline sin compilar 9 toolchains completos en `./harness/run-lab.sh all`. |
+
+- Todos los directorios bajo `scenarios/` salvo los benchmarks positivos `*-compliant-*` (`07`, `13`, `16`, `18`, `20`, `22`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables, vectores Unicode/BiDi/`.mcp.json` o CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
 - Consulta [SECURITY.md](SECURITY.md) y [TESTING.md](TESTING.md) para más detalles.
 
 ## Licencia

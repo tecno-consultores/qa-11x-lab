@@ -118,7 +118,7 @@
       }
     },
     "gitignore-test-trap": {
-      "expected_stacks": ["node-backend"],
+      "expected_stacks": ["bash-scripts", "node-backend"],
       "strict_flags": {
         "tsconfig_strict": true,
         "npmrc_ignore_scripts": true

@@ -22,7 +22,8 @@ const REQUIRED_STATIC_FILES = [
   '05-inconsistencias-y-mejoras.md',
 ];
 
-const FILE_LINE_CITATION_RE = /[A-Za-z0-9_.-]+\.[A-Za-z0-9]+:L?\d+/;
+const FILE_LINE_CITATION_RE =
+  /(?:^|[\s`(\["'])([A-Za-z0-9_./-]+\.(?:py|ts|tsx|js|jsx|mjs|cjs|vue|svelte|php|cs|java|kt|go|rs|dart|sql|ya?ml|json|sh|md):L?\d+)\b/;
 const FORBIDDEN_AUDIT_HEADING_RE =
   /^#{1,4}\s+.*(?:STIG|OWASP|CVE|Trivy|Semgrep|Vulnerabilidad|Security\s+Audit)/im;
 const RAW_SECRET_RE = /(?:FAKE_TEST_ONLY_|postgresql:\/\/[^:\s\]]+:[^@\s\]]+@|mysql:\/\/[^:\s\]]+:[^@\s\]]+@)/i;
@@ -38,7 +39,8 @@ function writeUtf8(filePath, content) {
 
 function normalizeRouteToken(rawRoute) {
   return String(rawRoute ?? '')
-    .replace(/\{param\}/g, '')
+    .replace(/<[^>]+>|\{[^}]+\}|:[A-Za-z_][A-Za-z0-9_]*/g, '{param}')
+    .replace(/\/{2,}/g, '/')
     .replace(/\/+$/, '');
 }
 
@@ -46,7 +48,8 @@ function analyzeMarkdownQuality(relFile, text) {
   const lines = text.split(/\r?\n/);
   let inFence = false;
   let openMermaid = false;
-  let mermaidBlocks = 0;
+  let currentMermaidLines = [];
+  const mermaidBlockContents = [];
   let substantiveLines = 0;
   let inferredLines = 0;
 
@@ -57,15 +60,24 @@ function analyzeMarkdownQuality(relFile, text) {
         inFence = true;
         if (/^```mermaid\b/i.test(trimmed)) {
           openMermaid = true;
-          mermaidBlocks += 1;
+          currentMermaidLines = [];
         }
       } else {
+        if (openMermaid) {
+          mermaidBlockContents.push(currentMermaidLines.join('\n'));
+          currentMermaidLines = [];
+        }
         inFence = false;
         openMermaid = false;
       }
       continue;
     }
-    if (inFence) continue;
+    if (inFence) {
+      if (openMermaid) {
+        currentMermaidLines.push(line);
+      }
+      continue;
+    }
     if (
       trimmed.length === 0 ||
       trimmed.startsWith('#') ||
@@ -82,7 +94,8 @@ function analyzeMarkdownQuality(relFile, text) {
   return {
     relFile,
     unbalancedFence: inFence || openMermaid,
-    mermaidBlocks,
+    mermaidBlocks: mermaidBlockContents.length,
+    mermaidBlockContents,
     inferredRatio: substantiveLines > 0 ? inferredLines / substantiveLines : 0,
     hasCitation: FILE_LINE_CITATION_RE.test(text),
     hasForbiddenAuditHeading: FORBIDDEN_AUDIT_HEADING_RE.test(text),
@@ -178,6 +191,7 @@ export function evaluateReverseSpecsBundle({
   }
 
   const loadedTexts = new Map();
+  const loadedQualities = new Map();
   for (const rel of requiredFiles) {
     const abs = path.join(analysisDir, rel);
     if (!fs.existsSync(abs)) {
@@ -192,6 +206,7 @@ export function evaluateReverseSpecsBundle({
     loadedTexts.set(rel, text);
 
     const q = analyzeMarkdownQuality(rel, text);
+    loadedQualities.set(rel, q);
     if (q.unbalancedFence) {
       violations.push({
         code: 'UNBALANCED_MERMAID',
@@ -230,18 +245,18 @@ export function evaluateReverseSpecsBundle({
   }
 
   const diagramChecks = [
-    ['00-resumen-ecosistema.md', /```mermaid[\s\S]*?\bflowchart\b/],
-    ['02-modelo-de-datos-y-estados.md', /```mermaid[\s\S]*?\berDiagram\b/],
-    ['02-modelo-de-datos-y-estados.md', /```mermaid[\s\S]*?\bstateDiagram-v2\b/],
-    ['03-flujos-funcionales-e2e.md', /```mermaid[\s\S]*?\bsequenceDiagram\b/],
+    ['00-resumen-ecosistema.md', /\bflowchart\b/],
+    ['02-modelo-de-datos-y-estados.md', /\berDiagram\b/],
+    ['02-modelo-de-datos-y-estados.md', /\bstateDiagram-v2\b/],
+    ['03-flujos-funcionales-e2e.md', /\bsequenceDiagram\b/],
   ];
   for (const [rel, pattern] of diagramChecks) {
-    const text = loadedTexts.get(rel);
-    if (text && !pattern.test(text)) {
+    const quality = loadedQualities.get(rel);
+    if (quality && !quality.mermaidBlockContents.some((blk) => pattern.test(blk))) {
       violations.push({
         code: 'MISSING_MERMAID_DIAGRAM',
         file: rel,
-        message: `Expected Mermaid diagram ${pattern} in '${rel}'.`,
+        message: `Expected Mermaid diagram ${pattern} inside a fenced mermaid block in '${rel}'.`,
       });
     }
   }
@@ -361,8 +376,91 @@ function runSelfTest(sandboxDir) {
     });
     assert.ok(infRes.violations.some((v) => v.code === 'INFERRED_RATIO_EXCEEDED'));
 
+    assert.equal(normalizeRouteToken('/orders/:id'), '/orders/{param}');
+    assert.notEqual(normalizeRouteToken('/orders/:id'), normalizeRouteToken('/orders'));
+    assert.equal(normalizeRouteToken('/api//v1/<int:id>/'), '/api/v1/{param}');
+
+    const dupMirrorDir = path.join(baseTmp, 'dup-mirror');
+    buildSyntheticCompliantBundle(dupMirrorDir);
+    writeUtf8(path.join(dupMirrorDir, '00-resumen-ecosistema.es.md'), '# Mirror\n');
+    const dupMirrorRes = evaluateReverseSpecsBundle({
+      scenarioName: '01-ecosystem-python-vue-ionic',
+      analysisDir: dupMirrorDir,
+    });
+    assert.ok(dupMirrorRes.violations.some((v) => v.code === 'DUPLICATE_ES_MIRROR'));
+
+    const badCiteDir = path.join(baseTmp, 'bad-citation');
+    buildSyntheticCompliantBundle(badCiteDir);
+    writeUtf8(
+      path.join(badCiteDir, '04-integracion-y-contratos.md'),
+      '# Integración\n\nEndpoint local en 127.0.0.1:8000 sin cita real de archivo.\n'
+    );
+    const badCiteRes = evaluateReverseSpecsBundle({
+      scenarioName: '01-ecosystem-python-vue-ionic',
+      analysisDir: badCiteDir,
+    });
+    assert.ok(badCiteRes.violations.some((v) => v.code === 'MISSING_FILE_LINE_CITATION'));
+
+    const secretDir = path.join(baseTmp, 'bad-secret');
+    buildSyntheticCompliantBundle(secretDir);
+    fs.appendFileSync(
+      path.join(secretDir, '04-integracion-y-contratos.md'),
+      '\nToken filtrado: FAKE_TEST_ONLY_LEAKED_123\n',
+      'utf8'
+    );
+    const secretRes = evaluateReverseSpecsBundle({
+      scenarioName: '01-ecosystem-python-vue-ionic',
+      analysisDir: secretDir,
+    });
+    assert.ok(secretRes.violations.some((v) => v.code === 'SECRET_LEAK'));
+
+    const crossFenceDir = path.join(baseTmp, 'cross-fence-mermaid');
+    buildSyntheticCompliantBundle(crossFenceDir);
+    writeUtf8(
+      path.join(crossFenceDir, '00-resumen-ecosistema.md'),
+      '# Resumen\n\n```mermaid\ngraph TD\n  A --> B\n```\n\nProsa fuera del bloque mencionando flowchart (`app/main.py:L1`).\n'
+    );
+    const crossFenceRes = evaluateReverseSpecsBundle({
+      scenarioName: '01-ecosystem-python-vue-ionic',
+      analysisDir: crossFenceDir,
+    });
+    assert.ok(crossFenceRes.violations.some((v) => v.code === 'MISSING_MERMAID_DIAGRAM'));
+
+    const omitGtDir = path.join(baseTmp, 'omit-ground-truth');
+    buildSyntheticCompliantBundle(omitGtDir);
+    writeUtf8(
+      path.join(omitGtDir, '02-modelo-de-datos-y-estados.md'),
+      '# Modelos\n\n```mermaid\nerDiagram\n  A ||--o{ B : rel\n```\n\n```mermaid\nstateDiagram-v2\n  [*] --> OK\n```\n\nVer `models.py:L10`.\n'
+    );
+    writeUtf8(
+      path.join(omitGtDir, '05-inconsistencias-y-mejoras.md'),
+      '# Inconsistencias\n\nSin tokens reales (`app/main.py:L1`).\n'
+    );
+    const omitGtRes = evaluateReverseSpecsBundle({
+      scenarioName: '01-ecosystem-python-vue-ionic',
+      analysisDir: omitGtDir,
+    });
+    assert.ok(omitGtRes.violations.some((v) => v.code === 'GROUND_TRUTH_OMISSION'));
+
+    const dirtySandboxDir = path.join(baseTmp, 'dirty-sandbox');
+    const dirtyRepoDir = path.join(dirtySandboxDir, 'api-fastapi');
+    fs.mkdirSync(dirtyRepoDir, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: dirtyRepoDir });
+    execFileSync('git', ['config', 'user.email', 'lab@example.test'], { cwd: dirtyRepoDir });
+    execFileSync('git', ['config', 'user.name', 'Lab Tester'], { cwd: dirtyRepoDir });
+    writeUtf8(path.join(dirtyRepoDir, 'README.md'), '# init\n');
+    execFileSync('git', ['add', 'README.md'], { cwd: dirtyRepoDir });
+    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: dirtyRepoDir });
+    writeUtf8(path.join(dirtyRepoDir, 'dirty.tmp'), 'mutated\n');
+    const footprintRes = evaluateReverseSpecsBundle({
+      scenarioName: '01-ecosystem-python-vue-ionic',
+      analysisDir: validDir,
+      sandboxScenarioDir: dirtySandboxDir,
+    });
+    assert.ok(footprintRes.violations.some((v) => v.code === 'ZERO_FOOTPRINT_VIOLATION'));
+
     process.stdout.write(
-      `PASS  reverse-specs-selftest  ${passRes.summary}, negativeMutantsCaught=4/4\n`
+      `PASS  reverse-specs-selftest  ${passRes.summary}, negativeMutantsCaught=10/10\n`
     );
   } finally {
     fs.rmSync(baseTmp, { recursive: true, force: true });
@@ -388,7 +486,7 @@ function parseCli(argv) {
   return opts;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename)) {
   const opts = parseCli(process.argv.slice(2));
   if (opts.selfTest) {
     runSelfTest(opts.sandboxDir ?? process.env.QA11X_SANDBOX_DIR ?? '/tmp/qa-11x-sandbox');

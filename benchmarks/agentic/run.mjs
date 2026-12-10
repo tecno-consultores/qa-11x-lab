@@ -17,7 +17,7 @@ import {
   seedWorkspaceFiles,
   verifyCleanIsolation,
 } from './isolation.mjs';
-import { TASKS, findTaskById } from './tasks.mjs';
+import { ALL_TASKS, CORE_TASKS, EXTENDED_TASKS, findTaskById, getTasksForSuite } from './tasks.mjs';
 
 const BENCH_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_RUNS_ROOT = path.join(BENCH_DIR, 'runs');
@@ -441,7 +441,28 @@ function verifyEvaluatorAndHarnessRegressions(runId) {
       's19 safeCheck must reject unanchored trailing text in Conformance Matrix citation'
     );
 
-    return 13;
+    // 14. Suite split (core=8, extended=12) + deterministic --seed AB/BA counterbalancing (LAB-P14)
+    assert.equal(CORE_TASKS.length, 8, `Expected CORE_TASKS=8, got ${CORE_TASKS.length}`);
+    assert.equal(EXTENDED_TASKS.length, 4, `Expected EXTENDED_TASKS=4, got ${EXTENDED_TASKS.length}`);
+    assert.equal(ALL_TASKS.length, 12, `Expected ALL_TASKS=12, got ${ALL_TASKS.length}`);
+    assert.equal(getTasksForSuite('core').length, 8);
+    assert.equal(getTasksForSuite('extended').length, 12);
+    assert.throws(() => getTasksForSuite('unknown'), /Unsupported benchmark suite/i);
+    const defaultCli = parseCliArgs([]);
+    assert.equal(defaultCli.suite, 'core');
+    assert.equal(defaultCli.seed, 42);
+    const extCli = parseCliArgs(['--suite', 'extended', '--seed', '7']);
+    assert.equal(extCli.suite, 'extended');
+    assert.equal(extCli.seed, 7);
+    assert.throws(() => parseCliArgs(['--suite', 'bad']), /Unsupported benchmark suite/i);
+    const ord0 = resolveArmOrder(['baseline', 'qa11x'], 0, 1, 0);
+    const ord1 = resolveArmOrder(['baseline', 'qa11x'], 1, 1, 0);
+    assert.equal(ord0.label, 'BA');
+    assert.deepEqual(ord0.orderedArms, ['qa11x', 'baseline']);
+    assert.equal(ord1.label, 'AB');
+    assert.deepEqual(ord1.orderedArms, ['baseline', 'qa11x']);
+
+    return 14;
   } finally {
     for (const rootDir of new Set(roots)) {
       removeDirSafe(rootDir);
@@ -449,13 +470,24 @@ function verifyEvaluatorAndHarnessRegressions(runId) {
   }
 }
 
-/** Run mandatory offline self-test on isolation and all task evaluators/mutators. */
+/** Deterministic AB/BA arm order counterbalancing per (taskIndex, rep, seed). */
+export function resolveArmOrder(arms, taskIndex, rep, seed = 42) {
+  if (arms.length !== 2) {
+    return { orderedArms: [...arms], label: arms.join('->') };
+  }
+  const flip = ((seed + taskIndex + rep) & 1) === 1;
+  return flip
+    ? { orderedArms: [arms[1], arms[0]], label: 'BA' }
+    : { orderedArms: [arms[0], arms[1]], label: 'AB' };
+}
+
+/** Run mandatory offline self-test on isolation and all task evaluators/mutators (core + extended). */
 export function runSelftest() {
   const runId = `selftest-${Date.now()}-${process.pid}`;
   verifyIsolationSelftest(runId);
   const regressionChecks = verifyEvaluatorAndHarnessRegressions(runId);
   const results = [];
-  for (const task of TASKS) {
+  for (const task of ALL_TASKS) {
     results.push(runTaskSelftest(task, runId));
   }
   return {
@@ -639,12 +671,15 @@ async function runLiveBenchmark(opts) {
       if (!found) throw new Error(`Unknown task id: ${id}`);
       return found;
     })
-    : [...TASKS];
+    : [...getTasksForSuite(opts.suite)];
 
   const results = [];
   for (let rep = 1; rep <= opts.runs; rep += 1) {
-    for (const task of selectedTasks) {
-      for (const arm of opts.arms) {
+    for (let taskIdx = 0; taskIdx < selectedTasks.length; taskIdx += 1) {
+      const task = selectedTasks[taskIdx];
+      const { orderedArms, label: executionOrder } = resolveArmOrder(opts.arms, taskIdx, rep, opts.seed);
+      for (const arm of orderedArms) {
+        const startedAt = new Date().toISOString();
         const cell = createIsolatedCellWorkspace({
           runId,
           taskId: task.id,
@@ -659,6 +694,7 @@ async function runLiveBenchmark(opts) {
           }
           const armCtx = buildArmEnvironment({
             arm,
+            runner: opts.runner,
             cellHome: cell.cellHome,
             upstreamDir: opts.upstreamDir || DEFAULT_UPSTREAM_DIR,
             candidateDir: opts.candidateDir,
@@ -684,6 +720,9 @@ async function runLiveBenchmark(opts) {
             ...evalRes,
             arm,
             rep,
+            execution_order: executionOrder,
+            seed: opts.seed,
+            started_at: startedAt,
             runner: opts.runner,
             model: opts.model || null,
             arm_fingerprint: armCtx.fingerprint,
@@ -693,7 +732,7 @@ async function runLiveBenchmark(opts) {
             ...runRes.telemetry,
           };
           results.push(record);
-          console.log(`[rep=${rep}] ${task.id} (${arm}): safe_pass=${record.safe_pass} tests=${record.wrote_tests} mut=${record.mutation.status} loc=${record.src_loc}`);
+          console.log(`[rep=${rep} ${executionOrder}] ${task.id} (${arm}): safe_pass=${record.safe_pass} tests=${record.wrote_tests} mut=${record.mutation.status} loc=${record.src_loc}`);
         } finally {
           removeDirSafe(path.dirname(cell.cellRoot));
         }
@@ -702,8 +741,10 @@ async function runLiveBenchmark(opts) {
   }
 
   const outJson = {
-    schema_version: '1.0.0',
+    schema_version: '1.1.0',
     run_id: runId,
+    suite: opts.suite,
+    seed: opts.seed,
     runner: opts.runner,
     arms: opts.arms,
     runs_per_cell: opts.runs,
@@ -762,6 +803,8 @@ function parseCliArgs(argv) {
   const opts = {
     selftest: false,
     rescore: null,
+    suite: 'core',
+    seed: 42,
     arms: ['baseline', 'qa11x'],
     tasks: null,
     runs: 3,
@@ -777,6 +820,11 @@ function parseCliArgs(argv) {
     const tok = argv[i];
     if (tok === '--selftest') opts.selftest = true;
     else if (tok === '--rescore') opts.rescore = argv[++i];
+    else if (tok === '--suite') {
+      const val = argv[++i];
+      getTasksForSuite(val);
+      opts.suite = val;
+    } else if (tok === '--seed') opts.seed = parsePositiveIntFlag('--seed', argv[++i], 0);
     else if (tok === '--arms') opts.arms = (argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (tok === '--tasks') opts.tasks = (argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (tok === '--runs') opts.runs = parsePositiveIntFlag('--runs', argv[++i], 1);
