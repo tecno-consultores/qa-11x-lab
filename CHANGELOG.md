@@ -4,6 +4,12 @@ Todos los cambios notables de **qa-11x-lab** se documentan en este archivo (form
 
 ## [Unreleased]
 
+### Añadido
+- **Sincronización Ola 4 y Milestone 42 (`14/14` CLI, plugins multi-marketplace, hook `SessionStart` y `find_test_polluter.py`):**
+  - Añadido check CLI `cli:m42-diagnose-session` en `harness/verify-cli.mjs` cubriendo el 14.º subcomando `qa-11x diagnose-session` (`--help` EN/ES, análisis de las 5 dimensiones forenses con citas `path:line`, exportación redactada `0600` con `--redact evidence --export-dir`, bloqueo `[SEC-PATH-01]` ante path traversal y `--discover --json` solo lectura), además de cobertura Ola 4 para `blast-radius --max-tokens/--max-items`, rechazo `tms-sync --timeout-ms > 600000` e instalación de las 4 referencias nuevas de Milestone 42 en `install-skill`.
+  - Añadido check `m42:plugins-and-session-hook` y aserciones de manifiesto M42 (`16-harness-tools-and-worktrees.md`, `subagent-execution-and-review.md`, `test-pollution-and-waiting.md`, `session-forensics-playbook.md`, `find_test_polluter.py`) en `harness/verify-resources-and-toolsets.mjs` validando los 7 manifiestos de plugins multi-marketplace (Antigravity, Claude Code, Cursor, Codex, Devin, Hermes, `marketplace.json`), las 6 evaluaciones adversariales de `promptfoo_skills_matrix.yaml` y el hook `hooks/qa-11x-session-start.cjs` (`claude`, `cursor`, `copilot`, detección `ACTIVE_TASK.md` y opt-out `QA_11X_HOOKS=0`).
+  - Ampliado `harness/verify-dual-consumer-parity.py` (`10 -> 12` checks sin `PYTHONPATH`) con bisección binaria `O(log N)` y guardia `[SEC-PATH-01]` sobre `.agents/scripts/find_test_polluter.py`.
+
 ### Cambiado
 - **Sincronización Ola 3 (`B-042`, `LAB-P03`, `LAB2-P08`, `LAB-P04`, `LAB-P14`, `LAB-P16`, `LAB-P17`):**
   - Actualizados manifiestos de escenarios (`01/api-fastapi` y `04/py-core-lib` a Python `>=3.13`, `02/api-node` a `express ^4.21.2`/`vitest ^4.1.0`/`@types/node ^24`, `03/api-php` a `php >=8.4`/`phpunit ^11.5`/`phpstan ^2.1`).

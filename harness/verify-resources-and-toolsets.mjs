@@ -3,6 +3,7 @@
 // MCP resources (13/13 + ?lang=es) and --toolset=core|auto|full verification module.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -52,11 +53,16 @@ const ALL_13_RESOURCE_CHECKS = [
       for (const reqGov of [
         '.agents/skills/qa-11x-spec-driven/SKILL.md',
         '.agents/skills/qa-11x-spec-driven/references/spec-template-and-matrix.md',
+        '.agents/skills/qa-11x-spec-driven/references/subagent-execution-and-review.md',
+        '.agents/skills/qa-11x-architect/references/16-harness-tools-and-worktrees.md',
+        '.agents/skills/qa-11x-systematic-debugging/references/test-pollution-and-waiting.md',
+        '.agents/skills/qa-11x-llm-evaluator/references/session-forensics-playbook.md',
         '.agents/scripts/verify_spec_conformance.py',
+        '.agents/scripts/find_test_polluter.py',
       ]) {
         assert.ok(
           govPaths.has(reqGov),
-          `manifest.agent_governance_files missing v3.18 artifact '${reqGov}'`
+          `manifest.agent_governance_files missing v3.18+/M42 artifact '${reqGov}'`
         );
       }
     },
@@ -431,6 +437,106 @@ async function checkPromptGuard(ctx) {
   return `blocked=true, score=${res.structuredContent.score}, rules=${rules.length}, vsSmuggling=blocked, softHyphenU00AD=blocked, zRecordKey=blocked, zeroFootprint=OK`;
 }
 
+async function checkM42PluginsAndSessionHook(ctx) {
+  const pkgPath = path.join(ctx.upstreamDir, 'mcp-server', 'package.json');
+  const expectedVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version;
+  assert.match(String(expectedVersion), /^\d+\.\d+\.\d+$/, `Invalid upstream version: ${expectedVersion}`);
+
+  const jsonManifests = [
+    '.antigravity-plugin/plugin.json',
+    '.claude-plugin/plugin.json',
+    '.cursor-plugin/plugin.json',
+    '.codex-plugin/plugin.json',
+    '.devin-plugin/plugin.json',
+  ];
+  for (const rel of jsonManifests) {
+    const full = path.join(ctx.upstreamDir, rel);
+    assert.ok(fs.existsSync(full), `Missing M42 plugin manifest: ${rel}`);
+    const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
+    assert.equal(
+      parsed.version,
+      expectedVersion,
+      `${rel} version (${parsed.version}) != mcp-server/package.json (${expectedVersion})`
+    );
+  }
+
+  const marketPath = path.join(ctx.upstreamDir, '.agents', 'plugins', 'marketplace.json');
+  assert.ok(fs.existsSync(marketPath), 'Missing .agents/plugins/marketplace.json');
+  const marketJson = JSON.parse(fs.readFileSync(marketPath, 'utf8'));
+  assert.ok(
+    Array.isArray(marketJson.plugins) &&
+      marketJson.plugins.some((p) => p.name === 'qa-11x' && p.version === expectedVersion),
+    `marketplace.json missing qa-11x@${expectedVersion}`
+  );
+
+  const hermesPath = path.join(ctx.upstreamDir, '.hermes-plugin', 'plugin.yaml');
+  assert.ok(fs.existsSync(hermesPath), 'Missing .hermes-plugin/plugin.yaml');
+  const hermesText = fs.readFileSync(hermesPath, 'utf8');
+  assert.ok(
+    hermesText.includes(`version: ${expectedVersion}`),
+    `.hermes-plugin/plugin.yaml version mismatch (expected ${expectedVersion})`
+  );
+
+  const matrixPath = path.join(ctx.upstreamDir, 'tests', 'evals', 'promptfoo_skills_matrix.yaml');
+  assert.ok(fs.existsSync(matrixPath), 'Missing M42 promptfoo_skills_matrix.yaml');
+  const matrixText = fs.readFileSync(matrixPath, 'utf8');
+  const scenarioCount = (matrixText.match(/^\s*-\s+description:/gm) ?? []).length;
+  assert.ok(
+    scenarioCount >= 6,
+    `Expected >= 6 adversarial pressure eval scenarios in promptfoo_skills_matrix.yaml, got ${scenarioCount}`
+  );
+
+  const hookPath = path.join(ctx.upstreamDir, 'hooks', 'qa-11x-session-start.cjs');
+  assert.ok(fs.existsSync(hookPath), 'Missing hooks/qa-11x-session-start.cjs');
+  assert.ok(fs.existsSync(path.join(ctx.upstreamDir, 'hooks', 'qa-11x-hooks.json')), 'Missing hooks/qa-11x-hooks.json');
+  assert.ok(fs.existsSync(path.join(ctx.upstreamDir, 'hooks', 'hooks-cursor.json')), 'Missing hooks/hooks-cursor.json');
+
+  const tmpDir = path.join(ctx.sandboxDir, '.res-tmp-m42-hook');
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(tmpDir, '.agents'), { recursive: true });
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, '.qa-11x.json'),
+      JSON.stringify({ schemaVersion: 3, tier: 'enterprise', tierConfirmedByUser: true }),
+      'utf8'
+    );
+    fs.writeFileSync(path.join(tmpDir, '.agents', 'ACTIVE_TASK.md'), '# Active Task\n', 'utf8');
+
+    const runHook = (args, extraEnv = {}) =>
+      spawnSync(process.execPath, [hookPath, ...args], {
+        cwd: tmpDir,
+        encoding: 'utf8',
+        env: { ...process.env, HOME: '/tmp', ...extraEnv },
+      });
+
+    const claudeRes = runHook([]);
+    assert.equal(claudeRes.status, 0, `SessionStart claude failed: ${claudeRes.stderr}`);
+    const claudePayload = JSON.parse(claudeRes.stdout);
+    assert.equal(claudePayload.hookSpecificOutput?.hookEventName, 'SessionStart');
+    const ctxText = String(claudePayload.hookSpecificOutput?.additionalContext ?? '');
+    assert.ok(ctxText.split('\n').length <= 8, 'SessionStart additionalContext must stay <= 8 lines');
+    assert.ok(ctxText.includes('Tier: enterprise'), 'SessionStart must reflect .qa-11x.json tier');
+    assert.ok(ctxText.includes('ACTIVE_TASK.md'), 'SessionStart must detect .agents/ACTIVE_TASK.md resume');
+    assert.ok(ctxText.includes('QA-GIT-GATE-01'), 'SessionStart must include QA-GIT-GATE-01');
+
+    const cursorRes = runHook(['--harness', 'cursor']);
+    assert.equal(cursorRes.status, 0, `SessionStart cursor failed: ${cursorRes.stderr}`);
+    assert.equal(typeof JSON.parse(cursorRes.stdout).additional_context, 'string');
+
+    const copilotRes = runHook(['--harness', 'copilot']);
+    assert.equal(copilotRes.status, 0, `SessionStart copilot failed: ${copilotRes.stderr}`);
+    assert.equal(typeof JSON.parse(copilotRes.stdout).additionalContext, 'string');
+
+    const optOutRes = runHook([], { QA_11X_HOOKS: '0' });
+    assert.equal(optOutRes.status, 0, `SessionStart opt-out failed: ${optOutRes.stderr}`);
+    assert.equal(optOutRes.stdout.trim(), '', 'QA_11X_HOOKS=0 must emit empty stdout');
+
+    return `plugins=7/7(${expectedVersion}), pressureEvals=${scenarioCount}, sessionHook(claude/cursor/copilot/optOut)=OK`;
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export async function runResourcesAndToolsetsChecks(ctx) {
   const checks = [
     ['res:all-13-resources', checkAll13Resources],
@@ -438,6 +544,7 @@ export async function runResourcesAndToolsetsChecks(ctx) {
     ['res:invalid-uri-guards', checkInvalidResourceUris],
     ['toolset:core-auto-full', checkToolsets],
     ['sec:prompt-guard', checkPromptGuard],
+    ['m42:plugins-and-session-hook', checkM42PluginsAndSessionHook],
   ];
 
   const rows = [];

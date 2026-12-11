@@ -4,9 +4,12 @@
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 UPSTREAM = Path(os.environ.get("QA11X_UPSTREAM_DIR", "/upstream")).resolve()
@@ -53,6 +56,41 @@ CASES: tuple[tuple[str, str, str, bool], ...] = (
 )
 
 
+def _check_find_test_polluter(clean_env: dict[str, str]) -> list[str]:
+    failures: list[str] = []
+    script = str(SCRIPTS / "find_test_polluter.py")
+    tmp_dir = Path(tempfile.mkdtemp(prefix="qa11x-polluter-", dir=str(SANDBOX)))
+    try:
+        for i in range(1, 5):
+            body = "from pathlib import Path\n" + (
+                "Path('leaked.tmp').write_text('x')\n" if i == 3 else "pass\n"
+            )
+            (tmp_dir / f"test_{i}.py").write_text(body, encoding="utf-8")
+        runner = f"{sys.executable} -c \"import runpy,sys; [runpy.run_path(p) for p in sys.argv[1:]]\" {{tests}}"
+        proc = subprocess.run(
+            [sys.executable, script, "--root", str(tmp_dir), "--artifact", "leaked.tmp",
+             "--glob", "test_*.py", "--cmd-template", runner, "--clean-between-runs", "--json"],
+            env=clean_env, capture_output=True, text=True, check=False,
+        )
+        data = json.loads(proc.stdout) if proc.stdout.strip().startswith("{") else {}
+        ok = proc.returncode == 1 and data.get("status") == "FOUND" and data.get("polluter") == "test_3.py"
+        print(f"{'PASS' if ok else 'FAIL':5s} {'polluter:m42-bin':18s} rc={proc.returncode} polluter={data.get('polluter')}")
+        if not ok:
+            failures.append(f"polluter:m42-bin: rc={proc.returncode} {proc.stdout} {proc.stderr}")
+        trav = subprocess.run(
+            [sys.executable, script, "--root", str(tmp_dir), "--artifact", "../escape.tmp",
+             "--glob", "test_*.py", "--json"],
+            env=clean_env, capture_output=True, text=True, check=False,
+        )
+        ok_t = trav.returncode == 2 and "SEC-PATH-01" in trav.stdout
+        print(f"{'PASS' if ok_t else 'FAIL':5s} {'polluter:sec-path':18s} rc={trav.returncode} expected=2")
+        if not ok_t:
+            failures.append(f"polluter:sec-path: rc={trav.returncode} {trav.stdout} {trav.stderr}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return failures
+
+
 def main() -> int:
     clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     failures: list[str] = []
@@ -69,10 +107,12 @@ def main() -> int:
         if not ok:
             detail = f"{proc.stdout.strip()} {proc.stderr.strip()}".strip()
             failures.append(f"{label}: rc={proc.returncode} {detail}")
+    failures.extend(_check_find_test_polluter(clean_env))
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
-    print(f"\nPASS  dual-consumer  checks={len(CASES)}/{len(CASES)} (no PYTHONPATH)")
+    total = len(CASES) + 2
+    print(f"\nPASS  dual-consumer  checks={total}/{total} (no PYTHONPATH)")
     return 0
 
 

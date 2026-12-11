@@ -1,6 +1,6 @@
 # `qa-11x-lab` — Laboratorio Local Multi-Stack y Polyrepo para `@sinfallas/mcp-qa-11x`
 
-Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.19.0` — `15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `13/13` subcomandos CLI E2E, `13/13` skills modulares incl. `qa-11x-spec-driven`, compuerta SDD/EARS + `spec_coverage` + Living Roadmap Patrón A, `13/13` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`, `45` reglas estáticas alineadas a OWASP ASVS 5.0 + MASVS + zizmor CI/CD + `SEC-17` Unicode/MCP Anti-Rug-Pull `mcp_tools_catalog_sha256` + PG17 Views `security_invoker` + `SEC-RSC-01` + `SEC-MOB-01` + Spring Actuator/Go Slowloris, auditoría Vitest 4 `coverage.include`, compuerta `QA-GITIGNORE-TEST-01`, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1, `qa-11x-vibe-rescue` y `qa-11x-spec-driven`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
+Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.19.0` + Milestone 42 — `15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `14/14` subcomandos CLI E2E incl. `diagnose-session`, `13/13` skills modulares con `16` referencias en `qa-11x-architect`, plugins multi-marketplace + hook `SessionStart`, `find_test_polluter.py` `O(log N)`, compuerta SDD/EARS + `spec_coverage` + Living Roadmap Patrón A, `13/13` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`, `45` reglas estáticas alineadas a OWASP ASVS 5.0 + MASVS + zizmor CI/CD + `SEC-17` Unicode/MCP Anti-Rug-Pull `mcp_tools_catalog_sha256` + PG17 Views `security_invoker` + `SEC-RSC-01` + `SEC-MOB-01` + Spring Actuator/Go Slowloris, auditoría Vitest 4 `coverage.include`, compuerta `QA-GITIGNORE-TEST-01`, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1, `qa-11x-vibe-rescue` y `qa-11x-spec-driven`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
 
 ## Requisitos Previos
 
@@ -22,16 +22,16 @@ Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíri
 No se requiere `make` en el host: todos los targets delegan en `./harness/run-lab.sh`.
 
 ```bash
-# 1. Suite completa del laboratorio (40/40 MCP+Resources+PromptGuard+Mutations, 13/13 CLI E2E, grader reverse-specs)
+# 1. Suite completa del laboratorio (41/41 MCP+Resources+PromptGuard+M42+Mutations, 12/12 checks CLI -> 14/14 subcomandos, grader reverse-specs)
 ./harness/run-lab.sh all        # o: make verify-all
 
 # 2. Suites individuales
 ./harness/run-lab.sh sandbox    # Generar sandboxes desechables en /tmp/qa-11x-sandbox/
 ./harness/run-lab.sh local      # 22/22 escenarios en solo-lectura con Huella Cero
 ./harness/run-lab.sh scenario 22-compliant-v319-asvs5-polyglot-and-mobile
-./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks + v3.19 manifest/mcp_tools_catalog_sha256, --toolset=core|auto|full y promptGuard (incl. Variation Selectors)
+./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks + v3.19/M42 manifest, --toolset=core|auto|full, promptGuard y plugins+hook SessionStart
 ./harness/run-lab.sh mutations  # Escenarios solo-lectura + 13 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN, SDD/Living Roadmap)
-./harness/run-lab.sh cli        # Suite CLI E2E (13/13 checks -> 13/13 subcomandos incl. 13 skills, uninstall, --share/--badge, v3.16, v3.17, v3.18 y v3.19)
+./harness/run-lab.sh cli        # Suite CLI E2E (12/12 checks -> 14/14 subcomandos incl. diagnose-session, 13 skills+M42 refs, uninstall, --share/--badge, v3.16–v3.19)
 ./harness/run-lab.sh images     # Verificación offline de contratos de las 13 imágenes sinfallas/* + Playwright v1.65.2-noble
 ./harness/run-lab.sh graphs     # Construcción real de grafos AST Graphify (:ro) y ciclos
 ./harness/run-lab.sh reverse-specs-selftest

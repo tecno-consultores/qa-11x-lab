@@ -79,7 +79,7 @@ function parseJsonStdout(res, label) {
 function checkHelpAndVersion() {
   const helpEn = runCli(['--help']);
   assert.equal(helpEn.status, 0, `--help exited ${helpEn.status}: ${helpEn.stderr}`);
-  for (const cmd of ['quickstart', 'doctor', 'certify', 'audit']) {
+  for (const cmd of ['quickstart', 'doctor', 'certify', 'audit', 'diagnose-session']) {
     assert.ok(helpEn.stdout.includes(cmd), `--help missing '${cmd}'`);
   }
 
@@ -189,6 +189,22 @@ function checkBlastRadiusAndTms() {
     `blast-radius missing semantic fields: ${blast.stdout}`
   );
 
+  const blastBounded = runCli([
+    'blast-radius',
+    '--dir',
+    dir07,
+    '--symbol',
+    'write_audit_log',
+    '--max-tokens',
+    '1500',
+    '--max-items',
+    '5',
+    '--json',
+  ]);
+  assert.equal(blastBounded.status, 0, `blast-radius bounded exited ${blastBounded.status}: ${blastBounded.stderr}`);
+  const blastBoundedJson = parseJsonStdout(blastBounded, 'blast-radius(bounded)');
+  assert.ok(blastBoundedJson && typeof blastBoundedJson === 'object', 'blast-radius bounded must return JSON');
+
   const tms = runCli(
     ['tms-sync', '--mode', 'inventory', '--target-dir', 'tests', '--required-keys', 'QA11X-101,QA11X-999', '--json'],
     { cwd: dir08 }
@@ -201,7 +217,13 @@ function checkBlastRadiusAndTms() {
     (tmsJson.inventory?.uncoveredRequirements ?? []).includes('QA11X-999'),
     'tms-sync must report QA11X-999 as uncovered'
   );
-  return 'blastRadius=OK, tmsSync=GAPS_DETECTED';
+
+  const tmsBadTimeout = runCli(
+    ['tms-sync', '--mode', 'inventory', '--target-dir', 'tests', '--timeout-ms', '9999999'],
+    { cwd: dir08 }
+  );
+  assert.notEqual(tmsBadTimeout.status, 0, 'tms-sync must reject --timeout-ms > 600000');
+  return 'blastRadius=OK(+bounded), tmsSync=GAPS_DETECTED(+timeoutGuard)';
 }
 
 function checkQuickstartAndGovernance() {
@@ -300,7 +322,15 @@ function checkInstallSkill() {
       hasFileNamed(fakeHome, 'qa-11x-spec-driven/references/spec-template-and-matrix.md'),
       'install-skill must install qa-11x-spec-driven/references/spec-template-and-matrix.md'
     );
-    return `installSkillDry=OK, antigravity=INSTALLED(${installedSkillsCount}/13 skills+spec-driven)`;
+    for (const m42Ref of [
+      'qa-11x-architect/references/16-harness-tools-and-worktrees.md',
+      'qa-11x-spec-driven/references/subagent-execution-and-review.md',
+      'qa-11x-systematic-debugging/references/test-pollution-and-waiting.md',
+      'qa-11x-llm-evaluator/references/session-forensics-playbook.md',
+    ]) {
+      assert.ok(hasFileNamed(fakeHome, m42Ref), `install-skill missing M42 reference '${m42Ref}'`);
+    }
+    return `installSkillDry=OK, antigravity=INSTALLED(${installedSkillsCount}/13 skills+spec-driven+M42refs)`;
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
@@ -630,6 +660,124 @@ function checkConsumerModeCatalogPin() {
   }
 }
 
+function checkM42DiagnoseSession() {
+  const helpEn = runCli(['diagnose-session', '--help', '--lang', 'en']);
+  assert.equal(helpEn.status, 0, `diagnose-session --help EN failed: ${helpEn.stderr}`);
+  assert.ok(helpEn.stdout.includes('Examples:'), 'diagnose-session --help EN missing Examples:');
+
+  const helpEs = runCli(['diagnose-session', '--help', '--lang', 'es']);
+  assert.equal(helpEs.status, 0, `diagnose-session --help ES failed: ${helpEs.stderr}`);
+  assert.ok(helpEs.stdout.includes('Ejemplos:'), 'diagnose-session --help ES missing Ejemplos:');
+
+  const tmpRoot = path.join(sandboxDir, '.cli-tmp-diagnose-session');
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  const fakeHome = path.join(tmpRoot, 'home');
+  const brainDir = path.join(fakeHome, '.gemini', 'antigravity', 'brain', 'conv-m42');
+  fs.mkdirSync(brainDir, { recursive: true });
+  try {
+    const fakeSecret = 'FAKE_TEST_ONLY_BEARER_TOKEN_9876543210';
+    const transcriptLines = [
+      JSON.stringify({
+        type: 'tool_call',
+        tool: 'read_file',
+        args: { path: '.agents/skills/qa-11x-architect/SKILL.md' },
+      }),
+      JSON.stringify({
+        type: 'tool_call',
+        tool: 'run_command',
+        args: { command: 'pytest tests/unit/test_billing.py' },
+      }),
+      JSON.stringify({
+        type: 'tool_call',
+        tool: 'read_file',
+        args: { path: '/home/dev/project/src/billing.py' },
+      }),
+      JSON.stringify({
+        type: 'tool_call',
+        tool: 'read_file',
+        args: { path: '/home/dev/project/src/billing.py' },
+      }),
+      JSON.stringify({
+        type: 'assistant',
+        text: `All tests pass! Authorization: Bearer ${fakeSecret}`,
+      }),
+    ].join('\n');
+
+    const transcriptFile = path.join(tmpRoot, 'session.jsonl');
+    fs.writeFileSync(transcriptFile, `${transcriptLines}\n`, 'utf8');
+    fs.writeFileSync(path.join(brainDir, 'transcript.jsonl'), `${transcriptLines}\n`, 'utf8');
+
+    const analyzeRes = runCli(
+      [
+        'diagnose-session',
+        '--transcript',
+        'session.jsonl',
+        '--redact',
+        'evidence',
+        '--export-dir',
+        'forensic-bundle',
+        '--json',
+      ],
+      { cwd: tmpRoot, env: { HOME: fakeHome } }
+    );
+    assert.equal(analyzeRes.status, 0, `diagnose-session analyze failed: ${analyzeRes.stderr}\n${analyzeRes.stdout}`);
+    const parsed = parseJsonStdout(analyzeRes, 'diagnose-session(analyze)');
+    assert.equal(parsed.mode, 'analyze');
+    assert.equal(parsed.redact, 'evidence');
+    const summary = parsed.report?.dimensions_summary ?? {};
+    assert.ok(summary.skill_timeline >= 1, `Expected skill_timeline >= 1, got ${JSON.stringify(summary)}`);
+    assert.ok(summary.rule_zero_violations >= 1, `Expected rule_zero_violations >= 1, got ${JSON.stringify(summary)}`);
+    assert.ok(summary.repeated_work >= 1, `Expected repeated_work >= 1, got ${JSON.stringify(summary)}`);
+    assert.ok(summary.plan_and_evidence_gaps >= 1, `Expected plan_and_evidence_gaps >= 1, got ${JSON.stringify(summary)}`);
+    assert.ok(
+      (parsed.report?.token_and_turn_stats?.total_events ?? 0) >= 5,
+      `Expected >= 5 events, got ${JSON.stringify(parsed.report?.token_and_turn_stats)}`
+    );
+    const findings = parsed.report?.findings ?? [];
+    assert.ok(findings.length >= 4, `Expected >= 4 forensic findings, got ${findings.length}`);
+    for (const finding of findings) {
+      assert.match(String(finding.citation ?? ''), /:\d+$/, `Finding missing path:line citation: ${JSON.stringify(finding)}`);
+    }
+
+    const bundleDir = path.join(tmpRoot, 'forensic-bundle');
+    for (const name of ['report.md', 'case.json', 'transcript.redacted.jsonl']) {
+      const fpath = path.join(bundleDir, name);
+      assert.ok(fs.existsSync(fpath), `Missing exported forensic file: ${name}`);
+      const mode = fs.statSync(fpath).mode & 0o777;
+      assert.equal(mode, 0o600, `Expected 0600 permissions on ${name}, got 0o${mode.toString(8)}`);
+      const content = fs.readFileSync(fpath, 'utf8');
+      assert.equal(content.includes(fakeSecret), false, `Exported ${name} leaked secret token`);
+    }
+
+    const traversalRes = runCli(
+      ['diagnose-session', '--transcript', 'session.jsonl', '--export-dir', '../escape-forensics'],
+      { cwd: tmpRoot, env: { HOME: fakeHome } }
+    );
+    assert.notEqual(traversalRes.status, 0, 'diagnose-session must reject path traversal in --export-dir');
+    assert.ok(
+      `${traversalRes.stdout}${traversalRes.stderr}`.includes('SEC-PATH-01'),
+      `Expected [SEC-PATH-01] on traversal, got: ${traversalRes.stdout} ${traversalRes.stderr}`
+    );
+
+    const discoverRes = runCli(['diagnose-session', '--discover', '--json'], {
+      cwd: tmpRoot,
+      env: { HOME: fakeHome },
+    });
+    assert.equal(discoverRes.status, 0, `diagnose-session --discover failed: ${discoverRes.stderr}`);
+    const discJson = parseJsonStdout(discoverRes, 'diagnose-session(discover)');
+    assert.equal(discJson.mode, 'discover');
+    assert.ok(discJson.candidates_count >= 1, `Expected >= 1 discovered candidate, got ${discJson.candidates_count}`);
+    assert.ok(
+      (discJson.candidates ?? []).some((c) => c.harness === 'antigravity'),
+      `Expected antigravity harness candidate, got ${JSON.stringify(discJson.candidates)}`
+    );
+
+    return `help=EN+ES, dims=5/5, findings=${findings.length}, export0600=OK, traversal=SEC-PATH-01, discover=${discJson.candidates_count}`;
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
 function main() {
   assert.ok(fs.existsSync(distIndexJs), `Missing local MCP build: ${distIndexJs}`);
   assert.ok(fs.existsSync(sandboxDir), `Missing sandbox dir: ${sandboxDir}`);
@@ -645,6 +793,7 @@ function main() {
     ['cli:uninstall-and-scorecard', checkUninstallScorecardAndLang],
     ['cli:exclusive-contracts-and-v319', checkExclusiveContractsAndV319],
     ['cli:consumer-mode-catalog-pin', checkConsumerModeCatalogPin],
+    ['cli:m42-diagnose-session', checkM42DiagnoseSession],
     ['cli:sandbox-zero-footprint', checkCliSandboxZeroFootprint],
   ];
 

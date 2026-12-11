@@ -1,7 +1,7 @@
 # AGENTS.md — QA 11X Ground-Truth Testbed (`qa-11x-lab`)
 
 ## 1. Repository Purpose
-`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across all `15/15` hydratable stacks, Zero-New-Image web/AI parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `13/13` CLI subcommands, `13/13` modular skills, all static security/governance/SDD rules, and `13/13` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
+`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across all `15/15` hydratable stacks, Zero-New-Image web/AI parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `14/14` CLI subcommands (incl. `diagnose-session`), `13/13` modular skills (`16` architect refs), Milestone 42 plugins & `SessionStart` hook, all `45` static security/governance/SDD rules, and `13/13` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
 
 ## 2. Strict Operating Rules for AI Agents
 1. **Never mutate `scenarios/` during experiments:**
@@ -26,8 +26,8 @@
   - `local` / `scenario <name>` — read-only MCP verification across all scenarios (`01`..`22`) with Zero-Footprint check and governance preflight.
   - `graphs` — live Graphify AST builds (`:ro`) and circular-dependency verification.
   - `mutations` / `mutations-only` — mutating/governance MCP suites (`20/20` tool coverage, brownfield surgical merge, 3-level clean, `RED -> GREEN`, SDD/Living Roadmap).
-  - `resources` — `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, and `promptGuard` checks.
-  - `cli` — end-to-end `@sinfallas/mcp-qa-11x` CLI suite (`13/13` subcommands).
+  - `resources` — `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `promptGuard`, and M42 multi-marketplace plugins + `SessionStart` hook.
+  - `cli` — end-to-end `@sinfallas/mcp-qa-11x` CLI suite (`14/14` subcommands incl. `diagnose-session`).
   - `images [--strict-present]` — opt-in offline non-root contracts for `13/13` `sinfallas/*` images + Playwright (`allowRootImageDefault`).
   - `reverse-specs-selftest` — deterministic `10/10` negative-mutant self-test for `verify-reverse-specs-output.mjs`.
   - `grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]` — grade `qa-11x-reverse-specs` deliverables inside ephemeral Docker.
