@@ -11,6 +11,7 @@ Todos los cambios notables de **qa-11x-lab** se documentan en este archivo (form
   - Ampliado `harness/verify-dual-consumer-parity.py` (`10 -> 12` checks sin `PYTHONPATH`) con bisección binaria `O(log N)` y guardia `[SEC-PATH-01]` sobre `.agents/scripts/find_test_polluter.py`.
 
 ### Cambiado
+- **Conformidad `QA-GIT-MODE-01` en Escenarios Gold-Standard (`13-compliant-polyglot-stacks` y `16-compliant-v316-web-and-ai`):** Restaurado el modo `100755` y permiso `+x` en los 18 scripts `scripts/{auditar-infra,verificar-secretos}.sh` de ambos escenarios positivos para alinear con la compuerta `executable_scripts_mode_ok` de `@sinfallas/mcp-qa-11x` `v3.20.0`.
 - **Sincronización Ola 3 (`B-042`, `LAB-P03`, `LAB2-P08`, `LAB-P04`, `LAB-P14`, `LAB-P16`, `LAB-P17`):**
   - Actualizados manifiestos de escenarios (`01/api-fastapi` y `04/py-core-lib` a Python `>=3.13`, `02/api-node` a `express ^4.21.2`/`vitest ^4.1.0`/`@types/node ^24`, `03/api-php` a `php >=8.4`/`phpunit ^11.5`/`phpstan ^2.1`).
   - Endurecido `harness/verify-docker-images.mjs` (aserción `defaultUser` no-root en `13/13` `sinfallas/*`, `allowRootImageDefault` exclusivo en `img:playwright`, `--read-only` validado en `img:karatelabs`, fuentes vivas deterministas excluyendo `*.md`, fallo ante `verifiedCount === 0` y 3 micro-sondas autocontenidas: glob Chromium `chrome-linux*`, `cargoDeny=<semver>` y listado ordenado de drivers Appium).
