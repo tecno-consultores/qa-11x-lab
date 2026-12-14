@@ -9,6 +9,8 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
 ### Added
 - **Milestone 1 (`v0.2.0`) — Rule Zero Hardening, `results.json` `1.2.0` Contract (`R4`) & Enterprise Governance (`SPEC-LAB-V020-RULE-ZERO-AND-RESULTS`):**
   - Authored `APPROVED` EARS feature specification [`docs/specs/features/v020-rule-zero-and-results-v12.spec.md`](docs/specs/features/v020-rule-zero-and-results-v12.spec.md) with full `REQ-001`..`REQ-006` conformance traceability.

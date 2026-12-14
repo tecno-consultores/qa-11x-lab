@@ -9,6 +9,8 @@ Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (fo
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
 ### Añadido
 - **Hito 1 (`v0.2.0`) — Endurecimiento Rule Zero, Contrato `results.json` `1.2.0` (`R4`) y Gobernanza Enterprise (`SPEC-LAB-V020-RULE-ZERO-AND-RESULTS`):**
   - Redactada especificación EARS `APPROVED` [`docs/specs/features/v020-rule-zero-and-results-v12.spec.md`](docs/specs/features/v020-rule-zero-and-results-v12.spec.md) con matriz completa de trazabilidad `REQ-001`..`REQ-006`.
