@@ -111,6 +111,11 @@ Para medir comparativamente tasas de remediación segura (`safe_pass`), cobertur
 - Todos los directorios bajo `scenarios/` salvo los benchmarks positivos `*-compliant-*` (`07`, `13`, `16`, `18`, `20`, `22`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables, vectores Unicode/BiDi/`.mcp.json` o CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
 - Consulta [SECURITY.md](SECURITY.md) y [TESTING.md](TESTING.md) para más detalles.
 
+## Contribución y Comunidad
+
+- Lee [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) ([English](CONTRIBUTING.md)) antes de proponer cambios o ejecutar validaciones locales.
+- Todas las personas participantes deben cumplir nuestro [`CODE_OF_CONDUCT.es.md`](CODE_OF_CONDUCT.es.md) ([English](CODE_OF_CONDUCT.md)) y reportar vulnerabilidades de forma privada mediante [`SECURITY.md`](SECURITY.md).
+
 ## Licencia
 
 Distribuido bajo licencia [MIT](LICENSE).
