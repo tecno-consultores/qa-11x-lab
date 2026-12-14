@@ -1,20 +1,30 @@
-# 🔒 Política de Seguridad — `qa-11x-lab`
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) -->
 
-## Versiones Soportadas
-| Versión | Soportada |
-| :--- | :--- |
-| `0.1.0` | ✅ Sí |
+# 🔒 Security Policy (`SECURITY.md`) — `qa-11x-lab`
 
-## Alcance de los Benchmarks Negativos (`scenarios/`)
-Este repositorio contiene **defectos intencionales y sintéticos** en todos los escenarios bajo `scenarios/` **excepto los benchmarks positivos Gold Standard `*-compliant-*`** (incluyendo llamadas rotas, patrones `eval`/`shell=True`/políglotas/IA agéntica inseguros, workflows CI sin pin SHA-40 o con inyección de plantillas, políticas/vistas RLS permisivas, vectores sintéticos Unicode BiDi/Variation-Selectors y `.mcp.json` no fijados, supresiones expiradas, trampas `.gitignore.fixture` y marcadores `FAKE_TEST_ONLY_...`) con el único propósito de validar el comportamiento determinista de `@sinfallas/mcp-qa-11x`.
+> 🌐 **Language:** **English (Canonical)** · [🇪🇸 Leer en Español](SECURITY.es.md)
 
-- Ningún archivo de `scenarios/` contiene credenciales reales ni código de producción de clientes.
-- Los marcadores secretos usan exclusivamente prefijos sintéticos (`FAKE_TEST_ONLY_...`).
+## Supported Versions
 
-## Controles Activos en Harness
-- Ejecución aislada sin privilegios y offline en Docker efímero (`Rule Zero`: `--rm --restart=no --network none --cap-drop=ALL --security-opt=no-new-privileges:true`).
-- Verificación de Huella Cero (`:ro` lógico vía `git status --porcelain`) en cada ejecución solo-lectura.
-- Protección `QA-GIT-GATE-01` antes de cada `git commit` local.
+| Version | Supported |
+| :--- | :---: |
+| `0.2.0` (`Unreleased`) | ✅ Yes |
+| `0.1.0` | ✅ Yes |
 
-## Reporte de Vulnerabilidades Reales
-Si encuentras una vulnerabilidad real en el propio harness (`harness/`, `Makefile`) o en `@sinfallas/mcp-qa-11x` (fuera de los defectos sintéticos intencionales bajo `scenarios/`), repórtala de forma privada a `soporte@tecnoconsultores.net` antes de abrir una incidencia pública.
+## Scope of Negative Benchmarks (`scenarios/`)
+
+This repository contains **intentional synthetic defects** across all scenarios under `scenarios/` **except positive Gold-Standard benchmarks (`*-compliant-*`)** — including broken HTTP calls, insecure `eval`/`shell=True`/polyglot/agentic-AI patterns, unpinned or template-injection CI workflows, permissive RLS policies/views, synthetic Unicode BiDi/Variation-Selector vectors and unpinned `.mcp.json` configs, expired suppressions, `.gitignore.fixture` traps, and synthetic `FAKE_TEST_ONLY_...` markers — strictly to verify deterministic detection by `@sinfallas/mcp-qa-11x`.
+
+- Zero files under `scenarios/` contain real credentials or proprietary client source code.
+- Synthetic secret markers strictly use the `FAKE_TEST_ONLY_...` prefix (`SEC-06`).
+
+## Active Harness Security Controls
+
+- **Rule Zero & Zero `docker.sock`:** Every verifier, Graphify AST build, image contract probe, and agentic benchmark self-test executes inside immutable `@sha256:`-pinned non-root ephemeral Docker containers (`--rm --restart=no --network none --cap-drop=ALL --security-opt=no-new-privileges:true`, `QA_MAX_CONCURRENT_CONTAINERS=1`) orchestrated sequentially from host Bash with **zero `/var/run/docker.sock` container mounts**.
+- **Zero-Footprint & Path Containment (`SEC-PATH-01`):** Source scenarios (`01`..`22`) remain immutable; read-only suites verify clean `git status --porcelain` on every subproject, and disposable sandbox paths are confined via `harness/_sandbox-path-guard.sh`.
+- **Executable Integrity & Local Sovereignty (`QA-GIT-MODE-01`, `QA-GIT-GATE-01`):** All shebang scripts preserve mode `100755` / `+x`, and every workflow terminates at local `git commit` with zero automated `git push`.
+
+## Reporting a Real Vulnerability
+
+If you discover a genuine security vulnerability in the harness itself (`harness/`, `benchmarks/agentic/`, `Makefile`) or in `@sinfallas/mcp-qa-11x` (outside the intentional synthetic defects under `scenarios/`), report it privately to `soporte@tecnoconsultores.net` or via GitHub Security Advisories on `tecno-consultores/qa-11x-lab` before opening a public issue.

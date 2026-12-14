@@ -11,8 +11,8 @@
 
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
-> 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.md`](CHANGELOG.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
-> 3. **Historial Entregado (`v0.1.0` + Escenarios `01`–`22` + Paridad Milestone 42):** Preservado permanentemente en [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md) y `git log`.
+> 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
+> 3. **Historial Entregado (`v0.1.0`, Hito 1 `v0.2.0` Rule Zero y `results.json` `1.2.0`, Escenarios `01`–`22` y Paridad Milestone 42):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
 
 ---
 
@@ -20,20 +20,10 @@
 
 | Hito | Alcance y Versión Objetivo | Prioridad · Ola · Dependencias | Estado | Progreso |
 | :--- | :--- | :--- | :---: | :---: |
-| **Hito 1** | `v0.2.0` — Endurecimiento Rule Zero (Cero `docker.sock` y Pines `@sha256:`), Contrato `results.json` v1.2.0 y Alineación de Gobernanza | Alta · Ola 1 · Ninguna (desbloquea `qa-11x-bench` v0.2.0 y E2E Ola 3) | ⏳ Pendiente | `0%` |
 | **Hito 2** | `v0.3.0` — Escenario Dedicado `23-ecosystem-e2e-golden` y Harness Cross-Repo `E2E-01` / `E2E-02` (`< 90s` Offline) | Alta · Ola 3 · Ola 1 (`qa-testing-blueprints`, `qa-11x-fleet-sync`, Hito 1) + Ola 2 (5 satélites v0.2.0) + Ola 3 (`qa-11x-website`) | ⏳ Pendiente | `0%` |
 | **Hito 3** | `v1.0.0` — Congelación de Certificación del Ecosistema de 9 Repos y Paridad de Contratos | Media · Ola 3 · Hito 2 + congelación `v1.0.0` de los 6 satélites y `qa-testing-blueprints` | ⏳ Pendiente | `0%` |
 
 ---
-
-## ⏳ Hito 1: `v0.2.0` — Endurecimiento Rule Zero (Cero `docker.sock` y Pines `@sha256:`), Contrato `results.json` v1.2.0 y Alineación de Gobernanza
-
-- [ ] Eliminar `run_docker_node_with_sock` y todo montaje de `/var/run/docker.sock` en contenedores dentro de `harness/run-lab.sh`, reestructurando `graphs` e `images` como invocaciones Docker efímeras secuenciales orquestadas desde Bash en host (`--rm --restart=no --network none --cap-drop=ALL --security-opt=no-new-privileges:true`, `QA_MAX_CONCURRENT_CONTAINERS=1`).
-- [ ] Fijar por digest inmutable `@sha256:` las imágenes por defecto en `Makefile` y `harness/run-lab.sh` (`sinfallas/base-node-ionic:26@sha256:3349056a95914ff0d8ea2373ef21f9519d2350c5fbf14cbc99b5b87b1904ccf9` y `sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653`) alineadas con `fleet.lock.json` `1.0` de `qa-11x-fleet-sync`.
-- [ ] Actualizar `benchmarks/agentic/run.mjs` y `benchmarks/agentic/isolation.mjs` para emitir `results.json` con `schema_version: "1.2.0"`, `arm_fingerprints` SHA-256 completos de 64 hex (retirando `'baseline-none'` y el truncado a 16 hex), campos raíz `selftest_passed`, `started_at`, `model`, `qa11x_version`, `synthetic_demo` y `runs_per_task` (conservando `runs_per_cell` como alias retrocompatible), más el enum congelado `runner` `claude | codex | custom` (regresión R4 con `qa-11x-bench`).
-- [ ] Redactar especificación EARS `APPROVED` (`docs/specs/features/v020-rule-zero-and-results-v12.spec.md`), subir `.qa-11x.json` a `tier: "enterprise"` (`"governanceDocs": { "ROADMAP.md": "enabled" }`, `"roadmapPolicy": "living"`), crear los espejos de gobernanza en español faltantes (`README.es.md`, `CHANGELOG.es.md`, `TESTING.es.md`, `SECURITY.es.md`), sincronizar el bloque unificado de `10` repositorios (`tecno-consultores/*`) y verificar `0` regresiones en `./harness/run-lab.sh benchmark-selftest` (`12/12` tareas quirúrgicas) y `./harness/run-lab.sh all`.
-
-**Criterios de Salida:** Cero ocurrencias de `/var/run/docker.sock` en `harness/run-lab.sh`; `100%` de imágenes por defecto fijadas por `@sha256:`; `./harness/run-lab.sh all` y `./harness/run-lab.sh benchmark-selftest` terminan con código `0` offline (`$0` de gasto API); el archivo `results.json` `1.2.0` generado pasa la validación de `qa-11x-bench` sin adaptadores.
 
 ## ⏳ Hito 2: `v0.3.0` — Escenario Dedicado `23-ecosystem-e2e-golden` y Harness Cross-Repo `E2E-01` / `E2E-02` (`< 90s` Offline)
 

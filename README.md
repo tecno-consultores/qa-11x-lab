@@ -1,122 +1,143 @@
-# `qa-11x-lab` — Laboratorio Local Multi-Stack y Polyrepo para `@sinfallas/mcp-qa-11x`
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) -->
 
-Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`v3.19.0` + Milestone 42 — `15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro, `20/20` tools MCP, `13/13` MCP resources, `--toolset=core|auto|full`, `14/14` subcomandos CLI E2E incl. `diagnose-session`, `13/13` skills modulares con `16` referencias en `qa-11x-architect`, plugins multi-marketplace + hook `SessionStart`, `find_test_polluter.py` `O(log N)`, compuerta SDD/EARS + `spec_coverage` + Living Roadmap Patrón A, `13/13` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`, `45` reglas estáticas alineadas a OWASP ASVS 5.0 + MASVS + zizmor CI/CD + `SEC-17` Unicode/MCP Anti-Rug-Pull `mcp_tools_catalog_sha256` + PG17 Views `security_invoker` + `SEC-RSC-01` + `SEC-MOB-01` + Spring Actuator/Go Slowloris, auditoría Vitest 4 `coverage.include`, compuerta `QA-GITIGNORE-TEST-01`, limpieza segura en 3 niveles, compuerta opt-in `RED -> GREEN`, garantías de Huella Cero `:ro` y skills `qa-11x-architect`, `qa-11x-reverse-specs` v2.1, `qa-11x-vibe-rescue` y `qa-11x-spec-driven`) sobre código fuente real ejecutable y benchmarks controlados (positivos y negativos).
+# 🧪 `qa-11x-lab` — Multi-Stack & Polyrepo Ground-Truth Testbed for `@sinfallas/mcp-qa-11x`
 
-## Requisitos Previos
+> 🌐 **Language:** **English (Canonical)** · [🇪🇸 Leer en Español](README.es.md)
 
-1. **Docker** operativo para el usuario actual (Regla Cero: ejecución efímera no-root con `sinfallas/base-node-ionic:26`, 1 contenedor a la vez).
-2. **Repositorio hermano [`qa-testing-blueprints`](https://github.com/tecno-consultores/qa-testing-blueprints)** compilado en `mcp-server/dist/index.js` (por defecto se busca en `../qa-testing-blueprints` o vía `QA11X_UPSTREAM_DIR`):
+[![License: MIT](https://img.shields.io/badge/License-MIT-46b074.svg)](LICENSE)
+[![Tier: Enterprise](https://img.shields.io/badge/QA--11X-Enterprise-22d3ee.svg)](.qa-11x.json)
+[![Local Sovereignty](https://img.shields.io/badge/Policy-QA--GIT--GATE--01-0ea5e9.svg)](SECURITY.md)
+
+Local **Ground-Truth Testbed** designed to empirically validate the local development build of `@sinfallas/mcp-qa-11x` (`15/15` hydratable stacks + Zero-New-Image parity for Flask, 5 agentic-AI frameworks, Fastify, NestJS, Koa, Hono HTTP/OpenAPI, and Nuxt 3–4 / Nitro; `20/20` canonical MCP tools; `13/13` MCP resources; `--toolset=core|auto|full`; `14/14` CLI subcommands incl. `diagnose-session`; `13/13` modular skills with `16` references in `qa-11x-architect`; multi-marketplace plugins + `SessionStart` hook; `find_test_polluter.py` `O(log N)`; SDD/EARS conformance + `spec_coverage` + Pattern A Living Roadmap; `13/13` `sinfallas/*` base images + `mcr.microsoft.com/playwright:v1.65.2-noble`; `45` static OWASP ASVS 5.0 / MASVS / zizmor / `SEC-17` / PG17 / `SEC-RSC-01` / `SEC-MOB-01` / Actuator / Go Slowloris rules; Vitest 4 `coverage.include`; `QA-GITIGNORE-TEST-01`; 3-level safe cleanup; opt-in `RED -> GREEN` gate; and Zero-Footprint `:ro` guarantees) over real source trees and controlled positive/negative benchmarks.
+
+## Prerequisites
+
+1. **Docker Engine** available to the current user (Rule Zero: digest-pinned `@sha256:` non-root ephemeral containers serialized `1` container at a time via `QA_MAX_CONCURRENT_CONTAINERS=1`, with **zero `/var/run/docker.sock` container mounts**).
+2. **Sibling repository [`tecno-consultores/qa-11x`](https://github.com/tecno-consultores/qa-11x)** *(local folder: `../qa-testing-blueprints` or `QA11X_UPSTREAM_DIR`)* built at `mcp-server/dist/index.js`:
    ```bash
    export QA11X_UPSTREAM_DIR="../qa-testing-blueprints"
    ```
-   Si aún no existe `dist/index.js`, compílalo en Docker efímero no-root:
+   If `dist/index.js` is not built yet, build it inside pinned non-root ephemeral Docker:
    ```bash
-   docker run --rm --restart=no --network none \
+   docker run --rm --restart=no --network none --cap-drop=ALL --security-opt=no-new-privileges:true \
      -u "$(id -u):$(id -g)" -e HOME=/tmp \
      -v "${QA11X_UPSTREAM_DIR}/mcp-server:/work" -w /work \
-     sinfallas/base-node-ionic:26 pnpm run build
+     sinfallas/base-node-ionic:26@sha256:3349056a95914ff0d8ea2373ef21f9519d2350c5fbf14cbc99b5b87b1904ccf9 \
+     pnpm run build
    ```
 
-## Guía Rápida de Ejecución (`./harness/run-lab.sh` o `make`)
+## Quickstart (`./harness/run-lab.sh` or `make`)
 
-No se requiere `make` en el host: todos los targets delegan en `./harness/run-lab.sh`.
+Host `make` is optional: every `Makefile` target delegates 1:1 to `./harness/run-lab.sh` using `@sha256:`-pinned default images (`QA_NODE_IMAGE`, `QA_PYTHON_IMAGE`, `QA_GRAPHIFY_IMAGE`).
 
 ```bash
-# 1. Suite completa del laboratorio (41/41 MCP+Resources+PromptGuard+M42+Mutations, 12/12 checks CLI -> 14/14 subcomandos, grader reverse-specs)
-./harness/run-lab.sh all        # o: make verify-all
+# 1. Full lab suite (41/41 MCP+Resources+PromptGuard+M42+Mutations, 12/12 CLI checks -> 14/14 subcommands, reverse-specs grader)
+./harness/run-lab.sh all        # or: make verify-all
 
-# 2. Suites individuales
-./harness/run-lab.sh sandbox    # Generar sandboxes desechables en /tmp/qa-11x-sandbox/
-./harness/run-lab.sh local      # 22/22 escenarios en solo-lectura con Huella Cero
+# 2. Individual verification suites
+./harness/run-lab.sh sandbox    # Spawn disposable sandboxes under /tmp/qa-11x-sandbox/
+./harness/run-lab.sh local      # 22/22 read-only scenarios with strict Zero-Footprint verification
 ./harness/run-lab.sh scenario 22-compliant-v319-asvs5-polyglot-and-mobile
-./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks + v3.19/M42 manifest, --toolset=core|auto|full, promptGuard y plugins+hook SessionStart
-./harness/run-lab.sh mutations  # Escenarios solo-lectura + 13 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN, SDD/Living Roadmap)
-./harness/run-lab.sh cli        # Suite CLI E2E (12/12 checks -> 14/14 subcomandos incl. diagnose-session, 13 skills+M42 refs, uninstall, --share/--badge, v3.16–v3.19)
-./harness/run-lab.sh images     # Verificación offline de contratos de las 13 imágenes sinfallas/* + Playwright v1.65.2-noble
-./harness/run-lab.sh graphs     # Construcción real de grafos AST Graphify (:ro) y ciclos
+./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks, --toolset=core|auto|full, promptGuard, M42 plugins+hook
+./harness/run-lab.sh mutations  # Read-only scenarios + 13 mutating checks (20/20 MCP tools, 3-level clean, RED->GREEN, SDD/Living Roadmap)
+./harness/run-lab.sh cli        # End-to-end CLI suite (12/12 checks -> 14/14 subcommands incl. diagnose-session)
+./harness/run-lab.sh images     # Socketless plan + sequential host-orchestrated offline probes for 13 sinfallas/* + Playwright
+./harness/run-lab.sh graphs     # Sequential host-orchestrated Graphify AST builds (:ro) + socketless MCP verification
 ./harness/run-lab.sh reverse-specs-selftest
 ./harness/run-lab.sh grade-reverse-specs --scenario 01-ecosystem-python-vue-ionic --analysis-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic/analisis
-./harness/run-lab.sh dual-consumer  # Opt-in: paridad Dual-Consumer Python sin PYTHONPATH (base-python-uv:3.15)
+./harness/run-lab.sh dual-consumer      # Opt-in Python Dual-Consumer parity smoke (no PYTHONPATH, pinned base-python-uv:3.15)
+./harness/run-lab.sh benchmark-selftest # Opt-in agentic A/B suite $0 offline self-test (12/12 surgical tasks + results.json 1.2.0 / R4)
 
-# 3. Limpiar el sandbox temporal
-./harness/run-lab.sh clean      # o: make clean
+# 3. Clean disposable sandbox
+./harness/run-lab.sh clean      # or: make clean
 ```
 
-> Puedes personalizar `QA11X_UPSTREAM_DIR` y `SANDBOX_DIR` mediante variables de entorno:
-> `QA11X_UPSTREAM_DIR=/ruta/a/qa-testing-blueprints SANDBOX_DIR=/tmp/mi-sandbox ./harness/run-lab.sh all`
+> Override upstream or sandbox locations via environment variables:
+> `QA11X_UPSTREAM_DIR=../qa-testing-blueprints SANDBOX_DIR=/tmp/my-sandbox ./harness/run-lab.sh all`
 
-## Escenarios y Ground Truth (`01`..`22`)
+## Ground-Truth Scenarios (`01`..`22`)
 
-| Escenario | Stacks / Alcance | Defectos / Señales Sembradas (`expected-findings.json`) |
-| --- | --- | --- |
-| `01-ecosystem-python-vue-ionic` | `fastapi`, `vue3`, `mobile-appium` | `404` Web (`/api/v1/invoices/monthly-summary`), `405` Móvil (`PATCH /api/v1/orders/{param}`), huérfano `GET /api/v1/legacy/orders-csv` (`GET /health` exento), asimetría Web vs Móvil (`DELETE` ausente en Móvil), drift de puerto (`9090` vs `8000`), ciclo AST (`pricing_a.py` <-> `pricing_b.py`), `PAYLOAD_SCHEMA_DRIFT` (`OrderDto` vs `OrderResponse`), `UNHANDLED_PAGINATION_OR_ERROR_CONTRACT`, enum `OrderStatus`, FKs/relaciones `Order`<->`Customer`, WebSocket `/ws/orders`, `.skeletons/` e Impact Explorer v2.1. |
-| `02-ecosystem-node-react-rn` | `node-backend` (Express + NestJS + OpenAPI), `react-frontend`, `mobile-rn` | `404` Web (`POST /api/v1/tickets/actions/bulk-close`), `405` Móvil (`DELETE /api/v1/tickets`), huérfano `GET /api/v1/internal/metrics-dump` (+ `export`), asimetría Web vs Móvil (`PUT /api/v1/tickets/{param}` solo en Web), `SPEC_VS_CODE_DRIFT` OpenAPI vs código, `MISSING_ERROR_HANDLING`, enums TS, `@UseGuards`/`@Cron`, SDK `@sentry/node`, SSE `/api/v1/tickets/stream`, `.skeletons/` e Impact Explorer v2.1. |
-| `03-ecosystem-php-web` | `php` (PHP 8.4+, PHPStan, PHPUnit), `vue3` | `404` Web (`GET /api/v1/warehouses`), huérfano `DELETE /api/v1/products/legacy-purge`, `MISSING_ERROR_HANDLING` (`POST /api/v1/products`), flujos E2E AST, contrato OpenAPI 3.1 condicional, `.skeletons/` e Impact Explorer v2.1. |
-| `04-python-cli-and-bash` | `python` (mypy strict + pytest), `bash-scripts` (Bash + BATS) | Proyectos no-HTTP limpios + sandbox para flujos CLI y mutantes (`bootstrap_or_merge_11x`, `init_or_append_agents_md`, `reconcile_agents_governance`, `certify_11x_gate`, `sync_enterprise_tms`, `clean_workspace_11x` 3 niveles, `run_ephemeral_qa` fast-path). |
-| `05-ai-evals-rag` | `python`, `ai-evals` (`deepeval`, `promptfooconfig.yaml`) | Pipeline RAG determinista + trayectorias `nominal_trajectory.json` (PASS) y `looping_bad_trajectory.json` (FAIL) para `evaluate_agent_trajectory` y `run_llm_red_team`. |
-| `06-vibe-dirty-prototype` | `react-frontend`, `vibe-rescue` | Benchmark negativo (`RESCUE_REQUIRED`): `GodDashboard.tsx` (>520 líneas, `: any`, `dangerouslySetInnerHTML`, `<footer>` fijo), `VITE_SERVICE_ROLE_SECRET` sintético (`FAKE_TEST_ONLY_...`), política RLS `USING (true)`, sin `.npmrc` y `0` tests. |
-| `07-compliant-enterprise-11x` | `python` (`enterprise`, RLS + WORM + FINOS CALM) | **Benchmark positivo (Gold Standard anti falsos positivos):** `audit_security_stig_owasp` limpio (`0` CRITICAL/HIGH), `validate_calm_architecture` válido, pirámide L1–L3 `COVERED` (`0` huérfanos) y `certify_11x_gate` en `PASSED`. |
-| `08-security-stig-rls-and-tms` | `python` (`SEC-01/02/03/12/13/14`, `QA-COV-01`, `QA-KARATE-IDEMP`) + TMS/JUnit/XXE | Benchmark negativo de seguridad, trazabilidad BDD (`GAPS_DETECTED` + bloqueo anti-XXE en `sync_enterprise_tms`), bloqueo de `certify_11x_gate` y decisiones `GO`/`NO_GO` en `evaluate_release_gate`. |
-| `09-ci-docker-boundaries-sarif` | `python` (CI workflows, Docker Compose, SQL RLS, AST boundaries, SARIF) | `SEC-03/04/07/10`, `SEC-CI-ACTION-REF`, `QA-CI-ESCAPE-01`, `QA-DOCKER-LOOP-01`, `QA-DOCKER-TTY-01`, `QA-PG17-RLS`, supresión `qa-11x-ignore`, ingesta `.sarif` externa y bloqueo `.agents/boundaries.json` en `certify_11x_gate`. |
-| `10-ecosystem-dotnet-java-flutter` | `dotnet` (ASP.NET Core + EF Core), `java` (Spring Boot + JPA), `flutter` (Dart + Dio + GoRouter) | `404` Móvil (`/api/v1/customs/manifests`), `405` Móvil (`DELETE /api/v1/shipments`), huérfanos en `.NET` (`/api/v1/legacy/shipments-csv`) y `Java` (`DELETE /api/v1/warehouses/legacy-sync`), redacción `appsettings.json` (`ConnectionStrings:DefaultConnection`), drift `Fulfillment:ServicePort`, generación condicional OpenAPI 3.1 YAML (`contracts/*.openapi.yaml`), `ecosystem-impact.json`/`impact-explorer.html` y correlación cross-repo `SHARED_TABLE` (`shipments`). |
-| `11-ecosystem-go-rust-modern-web` | `go` (`net/http`/chi), `rust` (Axum + Actix-web), `react-frontend`/`node-backend` (Angular + Next.js App Router + SvelteKit) | `404` Angular (`/api/v1/metrics/nonexistent-rollup`), `405` Next.js (`DELETE /api/v1/billing/invoices`), huérfanos en Go (`/api/v1/metrics/legacy-dump`) y Rust (`DELETE /api/v1/billing/legacy-audit`), rutas full-stack Next.js `route.ts` y SvelteKit `+server.ts`, vistas UI multi-framework, enums/structs Go/Rust y OpenAPI 3.1 condicional. |
-| `12-polyglot-security-parity-and-debt` | `dotnet`, `java`, `go`, `flutter`, `rust`, Angular/Next.js/SvelteKit, Django/DRF, Laravel/Symfony | Reglas políglotas `SEC-03`/`SEC-04`/`QA-DOCKER-LOCK-01` (con guardia anti-falso-positivo Rust `#[cfg(test)]`), deuda de supresión `QA-IGNORE-EXPIRED` + `QA-IGNORE-NO-TRIGGER`, `SEC-06`/`QA-SSR-HYDRATION-01` y Vibe-Rescue 4 campos (`NG_APP_*`, `PUBLIC_*`), paridad ORM Django (`billing_ledgerentry`) y rutas huérfanas Laravel/Symfony (`routes/api.php`, `#[Route]`, `config/routes.yaml`). |
-| `13-compliant-polyglot-stacks` | `dotnet`, `java`, `go`, `flutter`, `rust` (`standard`) | **Benchmark positivo políglota (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. `// SAFETY:`, `#[cfg(test)]` y Dockerfiles con flags de lockfile), paridad ORM (EF Core, Flyway, Diesel), pirámide L1–L3 validada y `certify_11x_gate` `PASSED` en los 5 stacks nuevos. |
-| `14-ecosystem-flask-node-nuxt-ai` | `python` (Flask), `ai-evals` (LangGraph/CrewAI), `node-backend` (NestJS/Koa/Hono HTTP/OpenAPI), `vue3` (Nuxt 3–4 / Nitro) | `404` Nuxt (`/api/v1/hono/nonexistent-manifest`), `405` Nuxt (`DELETE /api/v1/tags`), huérfanos en Flask, NestJS, Koa y Hono, detección `runtime_swagger` (`koa2-swagger-ui`, `@hono/zod-openapi`) vs generación condicional OpenAPI 3.1 (Flask/NestJS), integraciones SDK IA (`LangGraph`, `CrewAI`) y rutas Nitro (`server/api/**`, `server/routes/**`). |
-| `15-v316-ai-traces-security-and-parity` | `python` (Flask), `ai-evals` (5 frameworks IA), `node-backend` (NestJS/Koa/Hono), `vue3` (Nuxt 3–4 / Nitro), `vibe-rescue` | Adaptadores de trazas crudas `rawTrace` para los 5 frameworks de IA (`LangChain`, `LangGraph`, `LlamaIndex`, `CrewAI`, `AutoGen` + passthrough `promptGuard`), SAST `SEC-03` RCE agéntico y `SEC-07` (`Flask debug=True` + LangGraph sin `recursion_limit`, con guardias anti-FP), Nuxt `QA-SSR-HYDRATION-01` + `VIBE-SEC-001` (`NUXT_PUBLIC_*`) + NestJS `VIBE-TYPE-003`, huérfanos Gate 4/5 multi-framework y compuerta `QA-GITIGNORE-TEST-01` (`zero_ignored_tests`). |
-| `16-compliant-v316-web-and-ai` | `python` (Flask), `ai-evals` (LangGraph), `node-backend` (NestJS/Koa/Hono), `vue3` (Nuxt 3–4 / Nitro) | **Benchmark positivo `v3.16` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. `debug` condicional, `recursion_limit`, `onMounted`/`import.meta.client`, exclusión `.nuxt`, exenciones `app.vue`/`error.vue`/`layouts/*.vue` y pragma `# qa-gitignore-test-ok`), pirámide L1–L3 `COVERED` (incl. `nuxi typecheck`), Gate 4/5 y `certify_11x_gate` `PASSED`. |
-| `17-v317-fastify-vitest4-and-db-types` | `node-backend` (Fastify + Vitest 4), `vibe-rescue`, `vue3` (Playwright drift) | **Benchmark negativo `v3.17`:** rutas huérfanas Fastify multi-salto (`autoPrefix`, `register(..., { prefix })`, `.route({ method, url })` con guardia anti-FP `.inject()`), `SEC-08` (`@fastify/helmet` con `contentSecurityPolicy: false`), `VIBE-TYPE-003` en rutas mutantes Fastify, degradación L03 a `PARTIAL` en Vitest 4 sin `coverage.include` y con `coverage.all: true`, y drift `QA-PLAYWRIGHT-PIN-01` (`1.52.0` vs `v1.65.2-noble`). |
-| `18-compliant-v317-fastify-and-vitest4` | `node-backend` (Fastify + `@fastify/helmet`/`@fastify/swagger` + Vitest 4 + ESLint 10), `vue3` (Vitest 4 + Playwright `1.65.2`) | **Benchmark positivo `v3.17` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH, pirámide L1–L3 `COVERED` con evidencia explícita `Vitest 4+ coverage.include explícito verificado`, pin Playwright `1.65.2` alineado al digest multi-arquitectura, Gate 4/5 y `certify_11x_gate` `PASSED`. |
-| `19-v318-sdd-conformance-and-living-roadmap` | `node-backend` (SDD/EARS + Living/Cumulative Roadmap) | **Benchmark negativo `v3.18`:** `DRAFT` (`Origin: BACKFILL_AS_BUILT`) bloqueando certificación de código, 7 trampas de deriva en spec `APPROVED` (`DELTA_PENDING`, `file:line` fuera de rango `L999`, token literal `REQ-002` ausente en test, downgrade de `[MUST]`, autocita `.spec.md` como test, `DEVIATION` sin `DELTA-APPROVED`, reutilización `RETIRED`), Living Roadmap (`roadmapPolicy: "living"`) bloqueando hito `100%` (`[ROADMAP-GRADUATE-01]`) y Cumulative Roadmap emitiendo warning no-bloqueante `[ROADMAP-GRADUATE-01]` + `spec_coverage` informativo sin penalizar `pyramid_score_pct`. |
-| `20-compliant-v318-sdd-and-living-roadmap` | `node-backend` (SDD/EARS `APPROVED` + Living Roadmap vacío + `specsDir` personalizado + `legacy_preserved`) | **Benchmark positivo `v3.18` (Gold Standard anti falsos positivos):** spec `APPROVED` con citas `file:line` reales y tokens `REQ-NNN` en tests, Living Roadmap vacío válido, `specsDir: "specs/custom"` + exención `governanceDocs["ROADMAP.md"]: "legacy_preserved"`, L1–L3 `COVERED`, `0` módulos sin spec y `certify_11x_gate` `PASSED` con `0` warnings. |
-| `21-v319-unicode-ci-rls-rsc-and-mobile` | `node-backend`, `vue3`/Nuxt, `vibe-rescue`, `java`, `go`, `flutter`/mobile | **Benchmark negativo `v3.19`:** `SEC-17` (Trojan Source BiDi, contrabando `U+E0100..U+E01EF` en `AGENTS.md`, `.mcp.json` con token sintético, `npx` sin pin y tool-poisoning), GitHub Actions zizmor (`SEC-CI-INJECT-01`, `SEC-CI-PR-TARGET-01`, `SEC-CI-ARTIPACKED-01` bloqueante en tier `enterprise`), vistas PG17 sin `security_invoker` (`QA-PG17-RLS` + `VIBE-RLS-002`), React Server Actions sin Zod/sesión (`SEC-RSC-01` + `VIBE-TYPE-003`), fugas SSR `ref()`/`reactive()` a nivel módulo (`QA-SSR-HYDRATION-01`), webhooks sin firma HMAC + dependencias sin lockfile/wildcard (`VIBE-SEC-001` + `VIBE-QA-005`), Spring Actuator `*` y Go Slowloris `http.ListenAndServe` (`SEC-07`), y OWASP MASVS móvil (`SEC-MOB-01`). |
-| `22-compliant-v319-asvs5-polyglot-and-mobile` | `node-backend` (ASVS 5.0 + PG17 + RSC + CI), `java` (Actuator restringido + Android/iOS HTTPS), `go` (`http.Server` con `ReadHeaderTimeout`) | **Benchmark positivo `v3.19` (Gold Standard anti falsos positivos):** `0` hallazgos CRITICAL/HIGH (incl. emojis `U+FE0F`, bandera ISO Escocia válida, `.mcp.json` fijado por SHA/versión, workflow con indirección `env:` y `persist-credentials: false`, vistas `WITH (security_invoker = true)` + `MATERIALIZED VIEW`, `loginAction` pre-auth + `updateProfile` con Zod/sesión, `stripe.ts` con HMAC `timingSafeEqual` + `WebhookBadge.ts`/`peerDependencies`, Spring Actuator restringido + perfil local exento, Go `ReadHeaderTimeout` y almacenamiento móvil HTTPS/no-sensible), L1–L3 `COVERED` y `certify_11x_gate` `PASSED`. |
+| Scenario | Stacks / Scope | Seeded Defects / Positive Signals (`expected-findings.json`) |
+| :--- | :--- | :--- |
+| `01-ecosystem-python-vue-ionic` | `fastapi`, `vue3`, `mobile-appium` | Web `404` (`/api/v1/invoices/monthly-summary`), Mobile `405` (`PATCH /api/v1/orders/{param}`), orphan `GET /api/v1/legacy/orders-csv` (`GET /health` exempt), Web vs Mobile asymmetry (`DELETE` missing in Mobile), port drift (`9090` vs `8000`), AST cycle (`pricing_a.py` <-> `pricing_b.py`), `PAYLOAD_SCHEMA_DRIFT`, `UNHANDLED_PAGINATION_OR_ERROR_CONTRACT`, WebSocket `/ws/orders`, `.skeletons/`, and Impact Explorer v2.1. |
+| `02-ecosystem-node-react-rn` | `node-backend` (Express + NestJS + OpenAPI), `react-frontend`, `mobile-rn` | Web `404` (`POST /api/v1/tickets/actions/bulk-close`), Mobile `405` (`DELETE /api/v1/tickets`), orphan `GET /api/v1/internal/metrics-dump`, Web vs Mobile asymmetry, `SPEC_VS_CODE_DRIFT`, `MISSING_ERROR_HANDLING`, TS enums, `@UseGuards`/`@Cron`, SSE `/api/v1/tickets/stream`, `.skeletons/`, and Impact Explorer v2.1. |
+| `03-ecosystem-php-web` | `php` (PHP 8.4+, PHPStan, PHPUnit), `vue3` | Web `404` (`GET /api/v1/warehouses`), orphan `DELETE /api/v1/products/legacy-purge`, `MISSING_ERROR_HANDLING` (`POST /api/v1/products`), AST E2E flows, conditional OpenAPI 3.1 contract, `.skeletons/`, and Impact Explorer v2.1. |
+| `04-python-cli-and-bash` | `python` (mypy strict + pytest), `bash-scripts` (Bash + BATS) | Clean non-HTTP projects + sandbox for CLI and mutating workflows (`bootstrap_or_merge_11x`, `init_or_append_agents_md`, `reconcile_agents_governance`, `certify_11x_gate`, `sync_enterprise_tms`, 3-level `clean_workspace_11x`, `run_ephemeral_qa` fast-path). |
+| `05-ai-evals-rag` | `python`, `ai-evals` (`deepeval`, `promptfooconfig.yaml`) | Deterministic RAG pipeline + `nominal_trajectory.json` (PASS) and `looping_bad_trajectory.json` (FAIL) for `evaluate_agent_trajectory` and `run_llm_red_team`. |
+| `06-vibe-dirty-prototype` | `react-frontend`, `vibe-rescue` | Negative benchmark (`RESCUE_REQUIRED`): `GodDashboard.tsx` (>520 lines, `: any`, `dangerouslySetInnerHTML`, fixed `<footer>`), synthetic `VITE_SERVICE_ROLE_SECRET` (`FAKE_TEST_ONLY_...`), permissive RLS `USING (true)`, missing `.npmrc`, and `0` tests. |
+| `07-compliant-enterprise-11x` | `python` (`enterprise`, RLS + WORM + FINOS CALM) | **Positive Gold-Standard benchmark (zero false positives):** clean `audit_security_stig_owasp` (`0` CRITICAL/HIGH), valid `validate_calm_architecture`, L1–L3 `COVERED` (`0` orphans), and `certify_11x_gate` `PASSED`. |
+| `08-security-stig-rls-and-tms` | `python` (`SEC-01/02/03/12/13/14`, `QA-COV-01`, `QA-KARATE-IDEMP`) + TMS/JUnit/XXE | Negative security/BDD traceability benchmark (`GAPS_DETECTED` + anti-XXE block in `sync_enterprise_tms`), `certify_11x_gate` block, and `GO`/`NO_GO` release gate decisions. |
+| `09-ci-docker-boundaries-sarif` | `python` (CI workflows, Docker Compose, SQL RLS, AST boundaries, SARIF) | `SEC-03/04/07/10`, `SEC-CI-ACTION-REF`, `QA-CI-ESCAPE-01`, `QA-DOCKER-LOOP-01`, `QA-DOCKER-TTY-01`, `QA-PG17-RLS`, `qa-11x-ignore`, external `.sarif` ingest, and `.agents/boundaries.json` enforcement. |
+| `10-ecosystem-dotnet-java-flutter` | `dotnet`, `java`, `flutter` | Mobile `404`/`405`, `.NET`/`Java` orphans, `appsettings.json` redaction, port drift, conditional OpenAPI 3.1 YAML, Impact Explorer, and cross-repo `SHARED_TABLE` (`shipments`). |
+| `11-ecosystem-go-rust-modern-web` | `go`, `rust`, Angular, Next.js App Router, SvelteKit | Angular `404`, Next.js `405`, Go/Rust orphans, full-stack `route.ts`/`+server.ts`, multi-framework UI views, Go/Rust enums/structs, and conditional OpenAPI 3.1. |
+| `12-polyglot-security-parity-and-debt` | `dotnet`, `java`, `go`, `flutter`, `rust`, Angular/Next.js/SvelteKit, Django/DRF, Laravel/Symfony | Polyglot `SEC-03`/`SEC-04`/`QA-DOCKER-LOCK-01` (with Rust `#[cfg(test)]` anti-FP guard), suppression debt (`QA-IGNORE-EXPIRED`, `QA-IGNORE-NO-TRIGGER`), `SEC-06`/`QA-SSR-HYDRATION-01`, Django ORM parity, and Laravel/Symfony route parity. |
+| `13-compliant-polyglot-stacks` | `dotnet`, `java`, `go`, `flutter`, `rust` (`standard`) | **Positive polyglot Gold-Standard benchmark:** `0` CRITICAL/HIGH findings, ORM parity (EF Core, Flyway, Diesel), L1–L3 `COVERED`, and `certify_11x_gate` `PASSED`. |
+| `14-ecosystem-flask-node-nuxt-ai` | `python` (Flask), `ai-evals` (LangGraph/CrewAI), `node-backend` (NestJS/Koa/Hono), `vue3` (Nuxt 3–4 / Nitro) | Nuxt `404`/`405`, orphans across all 4 providers, `runtime_swagger` detection vs conditional OpenAPI 3.1, AI SDK integrations, and Nitro routes. |
+| `15-v316-ai-traces-security-and-parity` | `python` (Flask), `ai-evals` (5 AI frameworks), `node-backend`, `vue3` (Nuxt), `vibe-rescue` | Raw `rawTrace` adapters for 5 AI frameworks, `SEC-03`/`SEC-07` (`Flask debug=True`, LangGraph missing `recursion_limit`), Nuxt `QA-SSR-HYDRATION-01`, and `QA-GITIGNORE-TEST-01`. |
+| `16-compliant-v316-web-and-ai` | `python` (Flask), `ai-evals` (LangGraph), `node-backend`, `vue3` (Nuxt) | **Positive `v3.16` Gold-Standard benchmark:** `0` CRITICAL/HIGH, L1–L3 `COVERED`, Gate 4/5 clean, and `certify_11x_gate` `PASSED`. |
+| `17-v317-fastify-vitest4-and-db-types` | `node-backend` (Fastify + Vitest 4), `vibe-rescue`, `vue3` | Multi-hop Fastify orphans, `SEC-08`, `VIBE-TYPE-003`, Vitest 4 L03 `PARTIAL` without `coverage.include`, and `QA-PLAYWRIGHT-PIN-01` drift. |
+| `18-compliant-v317-fastify-and-vitest4` | `node-backend` (Fastify + Vitest 4 + ESLint 10), `vue3` (Playwright `1.65.2`) | **Positive `v3.17` Gold-Standard benchmark:** `0` CRITICAL/HIGH, explicit Vitest 4 `coverage.include`, aligned Playwright pin, and `certify_11x_gate` `PASSED`. |
+| `19-v318-sdd-conformance-and-living-roadmap` | `node-backend` (SDD/EARS + Living/Cumulative Roadmap) | Negative SDD/Roadmap benchmark: `DRAFT` backfill block, `7` anti-spoofing/drift traps in `APPROVED` specs, `[ROADMAP-GRADUATE-01]` block vs warning, and `spec_coverage`. |
+| `20-compliant-v318-sdd-and-living-roadmap` | `node-backend` (SDD/EARS `APPROVED` + Living Roadmap + custom `specsDir`) | **Positive `v3.18` Gold-Standard benchmark:** exact `file:line` citations, literal `REQ-NNN` tokens in tests, valid empty Living Roadmap, `legacy_preserved`, and `certify_11x_gate` `PASSED` (`0` warnings). |
+| `21-v319-unicode-ci-rls-rsc-and-mobile` | `node-backend`, `vue3`/Nuxt, `vibe-rescue`, `java`, `go`, `flutter`/mobile | Negative `v3.19` benchmark: `SEC-17` BiDi/Variation-Selector smuggling & unpinned `.mcp.json`, zizmor CI rules, PG17 views without `security_invoker`, `SEC-RSC-01`, SSR leaks, Actuator `*`, Go Slowloris, and `SEC-MOB-01`. |
+| `22-compliant-v319-asvs5-polyglot-and-mobile` | `node-backend`, `java`, `go` | **Positive `v3.19` Gold-Standard benchmark:** `0` CRITICAL/HIGH across `SEC-17`, `SEC-CI-*`, PG17 `security_invoker`, `SEC-RSC-01`, `SEC-07`, and `SEC-MOB-01`, with `certify_11x_gate` `PASSED`. |
 
-## Pruebas Interactivas en Antigravity y Grader de `reverse-specs`
+## Interactive Testing & `reverse-specs` Grader
 
-Los escenarios fuente bajo `scenarios/` son inmutables. Para probar flujos interactivos:
+Source scenarios under `scenarios/` are strictly immutable. To run interactive agent workflows:
 
-1. Genera copias limpias:
+1. Spawn clean disposable copies:
    ```bash
    ./harness/run-lab.sh sandbox
    ```
-2. Abre en Antigravity cualquiera de las carpetas generadas:
-   - **Skill `qa-11x-reverse-specs` v2.1:** abre `/tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic` y solicita generar los 6 entregables v2.1 (`analisis/00-resumen-ecosistema.md` .. `05-inconsistencias-y-mejoras.md`). Califica automáticamente los entregables generados bajo Regla Cero con Huella Cero:
-     ```bash
-     ./harness/run-lab.sh grade-reverse-specs \
-       --scenario 01-ecosystem-python-vue-ionic \
-       --analysis-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic/analisis \
-       --sandbox-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic
-     ```
-   - **Bootstrap / Merge (`quickstart` / `bootstrap_or_merge_11x`):** abre `/tmp/qa-11x-sandbox/04-python-cli-and-bash/py-core-lib` o `/tmp/qa-11x-sandbox/02-ecosystem-node-react-rn/api-node`.
-   - **Rescate Vibe (`qa-11x-vibe-rescue`):** abre `/tmp/qa-11x-sandbox/06-vibe-dirty-prototype/app`.
-   - **SDD/EARS y Living Roadmap (`qa-11x-spec-driven`):** abre `/tmp/qa-11x-sandbox/19-v318-sdd-conformance-and-living-roadmap/sdd-approved-drift-trap` o `living-roadmap-ungraduated-trap`.
-3. Al finalizar, ejecuta `./harness/run-lab.sh clean`.
+2. Open any generated sandbox folder in your IDE (for example `/tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic`) and grade `qa-11x-reverse-specs` v2.1 deliverables offline under Rule Zero:
+   ```bash
+   ./harness/run-lab.sh grade-reverse-specs \
+     --scenario 01-ecosystem-python-vue-ionic \
+     --analysis-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic/analisis \
+     --sandbox-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic
+   ```
+3. Tear down the temporary sandbox when done: `./harness/run-lab.sh clean`.
 
-## Suite Opcional de Benchmark Agéntico A/B (`benchmarks/agentic/`)
+## Opt-In Agentic A/B Benchmark Suite (`benchmarks/agentic/`)
 
-Para medir comparativamente tasas de remediación segura (`safe_pass`), cobertura de tests propios, supervivencia de mutantes y costo/LOC entre un agente `baseline` sin skill y `@sinfallas/mcp-qa-11x` (sin acoplar LLM en vivo al gate offline `./harness/run-lab.sh all`), consulta [benchmarks/agentic/README.md](benchmarks/agentic/README.md) y ejecuta el autodiagnóstico offline bajo Regla Cero:
+Measure comparative safe remediation (`safe_pass`), test quality, mutant kill rates, and cost/LOC between a `baseline` arm and `@sinfallas/mcp-qa-11x` without coupling live LLM spend to `./harness/run-lab.sh all`. Emits `results.json` `schema_version: "1.2.0"` with full 64-hex lowercase SHA-256 `arm_fingerprints` (including `baseline = sha256("baseline:v1")`), root `selftest_passed`, `started_at`, `model`, `qa11x_version`, `synthetic_demo`, `runs_per_task` (`runs_per_cell` alias), and frozen `runner` enum `claude | codex | custom` (`R4` with `qa-11x-bench`). See [benchmarks/agentic/README.md](benchmarks/agentic/README.md) and run the `$0` offline self-test:
 
 ```bash
 ./harness/run-lab.sh benchmark-selftest
 ```
 
-## Aviso sobre Fixtures y Seguridad
+## Fixtures & Security Notice
 
-| Categoría | Escenarios | Naturaleza y Ejecución |
+| Category | Scenarios | Execution Model |
 | :--- | :--- | :--- |
-| **Ejecutables en runtime** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x` | Código real con suites `pytest`/`BATS` ejecutables en contenedores Docker `--read-only --network none` (`>= 95%` cobertura en `07`). |
-| **Fixtures estáticos de contratos/AST/SAST** | `02`, `03`, `05`, `06`, `08`–`22` | Árboles fuente realistas diseñados para validar `@sinfallas/mcp-qa-11x` offline sin compilar 9 toolchains completos en `./harness/run-lab.sh all`. |
+| **Runtime-executable** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x` | Real code with `pytest`/`BATS` suites verified in `--read-only --network none` Docker (`>= 95%` coverage in `07`). |
+| **Static contract/AST/SAST fixtures** | `02`, `03`, `05`, `06`, `08`–`22` | Realistic multi-stack source trees validating `@sinfallas/mcp-qa-11x` offline inside one pinned Node container. |
 
-- Todos los directorios bajo `scenarios/` salvo los benchmarks positivos `*-compliant-*` (`07`, `13`, `16`, `18`, `20`, `22`) incluyen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`, ejemplos vulnerables, vectores Unicode/BiDi/`.mcp.json` o CI insegura) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
-- Consulta [SECURITY.md](SECURITY.md) y [TESTING.md](TESTING.md) para más detalles.
+- All scenarios except positive Gold-Standard benchmarks (`07`, `13`, `16`, `18`, `20`, `22`) contain **intentional synthetic defects** (`FAKE_TEST_ONLY_...`) strictly to validate `@sinfallas/mcp-qa-11x`.
+- See [SECURITY.md](SECURITY.md), [TESTING.md](TESTING.md), [ROADMAP.md](ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md).
 
-## Contribución y Comunidad
+## 🗺️ Official 10-Repository QA-11X Ecosystem Map
 
-- Lee [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) ([English](CONTRIBUTING.md)) antes de proponer cambios o ejecutar validaciones locales.
-- Todas las personas participantes deben cumplir nuestro [`CODE_OF_CONDUCT.es.md`](CODE_OF_CONDUCT.es.md) ([English](CODE_OF_CONDUCT.md)) y reportar vulnerabilidades de forma privada mediante [`SECURITY.md`](SECURITY.md).
+| Role | Repository | Purpose | Distribution Channel(s) |
+| :--- | :--- | :--- | :--- |
+| **Control Plane** | [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) | Global wave order (`ROADMAP`), shared contracts (`CONTRACTS`), suite changelog, and cross-repo EARS specs | Git (`DOCS_ONLY` governance) |
+| **Core Engine** | [`tecno-consultores/qa-11x`](https://github.com/tecno-consultores/qa-11x) *(local: `qa-testing-blueprints`)* | Standard QA-11X blueprints (`15` stacks), `13` modular skills, `20` canonical MCP tools, `14` CLI commands | `npmjs` (`@sinfallas/mcp-qa-11x`) + MCP Registry |
+| **Public Portal** | [`tecno-consultores/qa-11x-website`](https://github.com/tecno-consultores/qa-11x-website) | Official unified end-user portal for the entire QA-11X suite (bilingual SSG, `/ecosystem/`, `/benchmarks/`, `llms.txt`) | Cloudflare Pages (`https://qa-11x.tecnoconsultores.net/`) |
+| **Ground-Truth Lab** | [`tecno-consultores/qa-11x-lab`](https://github.com/tecno-consultores/qa-11x-lab) | Multi-stack polyrepo testbed, opt-in A/B runner (`benchmarks/agentic/`), and chained 9-repo E2E (`E2E-01`/`E2E-02`) | Local Git clone + Rule Zero Docker |
+| **Fleet Ops** | [`tecno-consultores/qa-11x-fleet-sync`](https://github.com/tecno-consultores/qa-11x-fleet-sync) | Local OCI digest verifier, runtime contract certifier, and atomic `@sha256:` rotator (`33` images) | Standalone Git clone + `.deb` (`Architecture: all`, `v0.3.0`) |
+| **CI Adapters** | [`tecno-consultores/qa-11x-ci-adapters`](https://github.com/tecno-consultores/qa-11x-ci-adapters) | Verification-only CI templates for GitLab CI Components, Azure DevOps, Bitbucket, and Forgejo/Gitea | Git ref/SHA-40 (direct GitHub + GitLab mirror) |
+| **Compliance** | [`tecno-consultores/qa-11x-compliance-bundle`](https://github.com/tecno-consultores/qa-11x-compliance-bundle) | Deterministic zero-source NIST OSCAL 1.1.3, traceability matrix, and in-toto/SLSA Release Evidence Bundler | Standalone Git clone + `.deb` (`Architecture: all`, `v0.3.0`) |
+| **Governance Hub** | [`tecno-consultores/qa-11x-hub`](https://github.com/tecno-consultores/qa-11x-hub) | Self-hosted multi-tenant FastAPI + PG17 RLS + WORM + KeyDB + Vue 3 governance portal (zero source upload) | Docker Compose + Docker Hub (`sinfallas/qa-11x-hub-{api,web}`) |
+| **Visual Studio** | [`tecno-consultores/qa-11x-ui`](https://github.com/tecno-consultores/qa-11x-ui) | Strictly read-only `SEP-1865` single-file MCP App (`< 2 MiB`, `1` model tool) for Antigravity, VS Code & MCP hosts | `npmjs` (`@sinfallas/qa-11x-ui`) + MCP Registry |
+| **Benchmarks** | [`tecno-consultores/qa-11x-bench`](https://github.com/tecno-consultores/qa-11x-bench) | `$0` offline statistical validator (`pass^k`, bootstrap CI), versioned registry, and `dist/leaderboard.json` builder | Local Git clone + feeds `qa-11x-website` |
 
-## Licencia
+## Contributing & Community
 
-Distribuido bajo licencia [MIT](LICENSE).
+- Read [`CONTRIBUTING.md`](CONTRIBUTING.md) ([Español](CONTRIBUTING.es.md)) before proposing changes or running local validations.
+- All participants must follow [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) ([Español](CODE_OF_CONDUCT.es.md)) and report real vulnerabilities privately via [`SECURITY.md`](SECURITY.md).
 
+## License
+
+Distributed under the [MIT](LICENSE) License.

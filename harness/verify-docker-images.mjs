@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-// Offline runtime contract verifier for official sinfallas/* Docker images used by QA-11X.
-// Rule Zero: Runs 1 ephemeral non-root offline container at a time, never pulls from network.
+// Offline runtime contract planner & verifier for official sinfallas/* Docker images used by QA-11X.
+// Rule Zero (REQ-001): 100% socketless Node planner/evaluator; host Bash executes 1 container at a time.
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,9 +16,6 @@ const LAB_ROOT = process.env.QA11X_LAB_DIR
 
 const upstreamDir =
   process.env.QA11X_UPSTREAM_DIR ?? path.resolve(LAB_ROOT, '..', 'qa-testing-blueprints');
-const labHostDir = process.env.QA11X_LAB_HOST_DIR ?? LAB_ROOT;
-const strictPresent = process.argv.includes('--strict-present');
-const uidGid = `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`;
 
 const IMAGE_SPECS = [
   {
@@ -27,7 +23,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-node-ionic',
     fallbacks: ['sinfallas/base-node-ionic:26', 'sinfallas/base-node-ionic:latest'],
     shell: 'bash',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
+    tmpfs: '/tmp',
+    extraRoRel: '',
     probe: [
       'node -v',
       'pnpm -v',
@@ -47,7 +44,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-python-uv',
     fallbacks: ['sinfallas/base-python-uv:3.15', 'sinfallas/base-python-uv:3.13', 'sinfallas/base-python-uv:latest'],
     shell: 'bash',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
+    tmpfs: '/tmp',
+    extraRoRel: '',
     probe: [
       'python3 --version',
       'uv --version >/dev/null',
@@ -67,13 +65,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-bash-qa',
     fallbacks: ['sinfallas/base-bash-qa:latest'],
     shell: 'bash',
-    extraDockerArgs: () => [
-      '--read-only',
-      '--tmpfs',
-      '/tmp',
-      '-v',
-      `${path.join(labHostDir, 'scenarios', '04-python-cli-and-bash', 'ops-scripts')}:/repo:ro`,
-    ],
+    tmpfs: '/tmp',
+    extraRoRel: 'scenarios/04-python-cli-and-bash/ops-scripts:/repo:ro',
     probe: [
       'bats --version >/dev/null',
       'shellcheck --version >/dev/null',
@@ -90,7 +83,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/basephpcomposer',
     fallbacks: ['sinfallas/basephpcomposer:8.5', 'sinfallas/basephpcomposer:8.4', 'sinfallas/basephpcomposer:latest'],
     shell: 'bash',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
+    tmpfs: '/tmp',
+    extraRoRel: '',
     probe: [
       'php -v >/dev/null',
       'mods="$(php -m)"',
@@ -106,7 +100,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-mobile-appium',
     fallbacks: ['sinfallas/base-mobile-appium:26', 'sinfallas/base-mobile-appium:latest'],
     shell: 'bash',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
+    tmpfs: '/tmp',
+    extraRoRel: '',
     probe: [
       'set +e; block_out="$(npm install left-pad 2>&1)"; rc=$?; set -e',
       'test "$rc" -ne 0',
@@ -125,7 +120,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-python-poetry',
     fallbacks: ['sinfallas/base-python-poetry:3.15', 'sinfallas/base-python-poetry:latest'],
     shell: 'bash',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
     probe: [
       'python3 --version >/dev/null',
       'poetry --version >/dev/null',
@@ -138,7 +134,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/karatelabs',
     fallbacks: ['sinfallas/karatelabs:2.1.4', 'sinfallas/karatelabs:latest'],
     shell: 'bash',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
     probe: [
       'java -version >/dev/null 2>&1',
       'mvn --version >/dev/null',
@@ -151,7 +148,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/remote-graphify',
     fallbacks: ['sinfallas/remote-graphify:latest'],
     shell: 'sh',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
+    tmpfs: '/tmp',
+    extraRoRel: '',
     probe: [
       'graphify --help >/dev/null',
       'graphifyy --help >/dev/null',
@@ -164,7 +162,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-dotnet',
     fallbacks: ['sinfallas/base-dotnet:11', 'sinfallas/base-dotnet:10', 'sinfallas/base-dotnet:latest'],
     shell: 'sh',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
     probe: [
       'dotnet --version >/dev/null',
       'dotnet format --version >/dev/null',
@@ -179,7 +178,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-java',
     fallbacks: ['sinfallas/base-java:25', 'sinfallas/base-java:21', 'sinfallas/base-java:latest'],
     shell: 'sh',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
     probe: [
       'java -version >/dev/null 2>&1',
       'mvn -v >/dev/null',
@@ -193,7 +193,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-go',
     fallbacks: ['sinfallas/base-go:1.27', 'sinfallas/base-go:1.26', 'sinfallas/base-go:latest'],
     shell: 'sh',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
     probe: [
       'go version >/dev/null',
       'golangci-lint --version >/dev/null',
@@ -211,7 +212,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-flutter',
     fallbacks: ['sinfallas/base-flutter:3.50', 'sinfallas/base-flutter:stable', 'sinfallas/base-flutter:latest'],
     shell: 'sh',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
     probe: [
       'flutter --version --suppress-analytics >/dev/null',
       'dart --version >/dev/null 2>&1',
@@ -225,7 +227,8 @@ const IMAGE_SPECS = [
     repo: 'sinfallas/base-rust',
     fallbacks: ['sinfallas/base-rust:stable', 'sinfallas/base-rust:latest'],
     shell: 'sh',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev'],
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
     probe: [
       'rustc --version >/dev/null',
       'cargo --version >/dev/null',
@@ -246,7 +249,8 @@ const IMAGE_SPECS = [
     allowRootImageDefault: true,
     fallbacks: ['mcr.microsoft.com/playwright:v1.65.2-noble'],
     shell: 'bash',
-    extraDockerArgs: () => ['--read-only', '--tmpfs', '/tmp'],
+    tmpfs: '/tmp',
+    extraRoRel: '',
     probe: [
       'node -v >/dev/null',
       'test -d /ms-playwright',
@@ -303,84 +307,67 @@ function collectPinnedImageRefs(rootDir) {
   return found;
 }
 
-function listLocalDockerImages() {
-  const res = spawnSync(
-    'docker',
-    ['images', '--no-trunc', '--format', '{{.Repository}}|{{.Tag}}|{{.Digest}}|{{.ID}}'],
-    { encoding: 'utf8' }
+function isRootUser(userSpec) {
+  const val = String(userSpec ?? '').trim();
+  return !val || val === 'root' || val === '0' || val.startsWith('0:');
+}
+
+function parseMetaFile(metaPath) {
+  const out = {};
+  if (!fs.existsSync(metaPath)) return out;
+  for (const line of fs.readFileSync(metaPath, 'utf8').split(/\r?\n/)) {
+    const idx = line.indexOf('=');
+    if (idx <= 0) continue;
+    out[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  return out;
+}
+
+function emitPlan(planDir) {
+  const pinnedRefs = collectPinnedImageRefs(upstreamDir);
+  fs.mkdirSync(path.join(planDir, 'results'), { recursive: true });
+
+  const plan = IMAGE_SPECS.map((spec, i) => {
+    const idx = String(i).padStart(2, '0');
+    const pinnedMatches = [...pinnedRefs].filter(
+      (ref) => ref.startsWith(`${spec.repo}@`) || ref.startsWith(`${spec.repo}:`)
+    );
+    const candidateRefs = [...new Set([...pinnedMatches, ...spec.fallbacks])];
+    return {
+      idx,
+      name: spec.name,
+      repo: spec.repo,
+      allowRootImageDefault: Boolean(spec.allowRootImageDefault),
+      shell: spec.shell,
+      tmpfs: spec.tmpfs,
+      extraRoRel: spec.extraRoRel ?? '',
+      candidateRefs,
+      probe: spec.probe,
+    };
+  });
+
+  fs.writeFileSync(path.join(planDir, 'plan.json'), `${JSON.stringify({ specs: plan }, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(
+    path.join(planDir, 'specs.list'),
+    `${plan.map((item) => item.idx).join('\n')}\n`,
+    'utf8'
   );
-  assert.equal(res.status, 0, `docker images failed: ${res.stderr}`);
-  const rows = [];
-  for (const line of res.stdout.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const [repo, tag, digest, id] = line.split('|');
-    rows.push({ repo, tag, digest, id });
-  }
-  return rows;
-}
 
-function resolveLocalImageRef(spec, pinnedRefs, localRows) {
-  const pinnedMatches = [...pinnedRefs].filter((ref) => ref.startsWith(`${spec.repo}@`) || ref.startsWith(`${spec.repo}:`));
-  for (const ref of [...pinnedMatches, ...spec.fallbacks]) {
-    const inspect = spawnSync('docker', ['image', 'inspect', '--format', '{{.Config.User}}', ref], {
-      encoding: 'utf8',
-    });
-    if (inspect.status === 0) {
-      return { ref, defaultUser: inspect.stdout.trim() || 'root' };
-    }
+  for (const item of plan) {
+    const metaLines = [
+      `NAME=${item.name}`,
+      `REPO=${item.repo}`,
+      `SHELL=${item.shell}`,
+      `ALLOW_ROOT=${item.allowRootImageDefault ? '1' : '0'}`,
+      `TMPFS=${item.tmpfs}`,
+      `EXTRA_RO_REL=${item.extraRoRel}`,
+    ];
+    fs.writeFileSync(path.join(planDir, `${item.idx}.meta`), `${metaLines.join('\n')}\n`, 'utf8');
+    fs.writeFileSync(path.join(planDir, `${item.idx}.refs`), `${item.candidateRefs.join('\n')}\n`, 'utf8');
+    fs.writeFileSync(path.join(planDir, `${item.idx}.probe.sh`), `${item.probe}\n`, 'utf8');
   }
-  const byRepo = localRows.find((r) => r.repo === spec.repo);
-  if (byRepo) {
-    const ref =
-      byRepo.digest && byRepo.digest.startsWith('sha256:')
-        ? `${byRepo.repo}@${byRepo.digest}`
-        : byRepo.id;
-    const inspect = spawnSync('docker', ['image', 'inspect', '--format', '{{.Config.User}}', ref], {
-      encoding: 'utf8',
-    });
-    if (inspect.status === 0) {
-      return { ref, defaultUser: inspect.stdout.trim() || 'root' };
-    }
-  }
-  return null;
-}
 
-function runImageProbe(spec, resolved) {
-  if (!spec.allowRootImageDefault) {
-    assert.ok(
-      resolved.defaultUser &&
-        resolved.defaultUser !== 'root' &&
-        resolved.defaultUser !== '0' &&
-        !resolved.defaultUser.startsWith('0:'),
-      `Image '${resolved.ref}' (${spec.name}) must define a non-root default USER (got '${resolved.defaultUser}')`
-    );
-  }
-  const args = [
-    'run',
-    '--rm',
-    '--restart=no',
-    '--network',
-    'none',
-    '--security-opt=no-new-privileges:true',
-    '--cap-drop=ALL',
-    '-u',
-    uidGid,
-    '-e',
-    'HOME=/tmp',
-    ...spec.extraDockerArgs(),
-    resolved.ref,
-    spec.shell,
-    '-c',
-    spec.probe,
-  ];
-  const res = spawnSync('docker', args, { encoding: 'utf8', timeout: 60_000 });
-  if (res.status !== 0) {
-    throw new Error(
-      `Probe exited ${res.status} on ${resolved.ref}:\nstdout=${res.stdout}\nstderr=${res.stderr}`
-    );
-  }
-  const lastLine = res.stdout.trim().split(/\r?\n/).filter(Boolean).pop() ?? 'OK';
-  return `defaultUser=${resolved.defaultUser}, ${lastLine}`;
+  process.stdout.write(`[verify-docker-images] Emitted ${plan.length} image probe spec(s) to ${planDir}\n`);
 }
 
 function printSummaryTable(rows) {
@@ -396,42 +383,115 @@ function printSummaryTable(rows) {
   process.stdout.write(`${divider}\n`);
 }
 
-function main() {
-  const pinnedRefs = collectPinnedImageRefs(upstreamDir);
-  const localRows = listLocalDockerImages();
-  const results = [];
+function evaluateSingleResult(spec, resultsDir, strictPresent) {
+  const meta = parseMetaFile(path.join(resultsDir, `${spec.idx}.meta`));
+  const status = meta.STATUS ?? 'MISSING';
+  const resolvedRef = meta.REF ?? spec.repo;
+  const defaultUser = meta.DEFAULT_USER || 'root';
 
-  for (const spec of IMAGE_SPECS) {
-    const resolved = resolveLocalImageRef(spec, pinnedRefs, localRows);
-    if (!resolved) {
-      results.push({
-        scenario: spec.name,
-        status: strictPresent ? 'FAIL' : 'SKIP',
-        detail: `${spec.repo} not cached locally (offline mode)`,
-      });
-      continue;
-    }
-    try {
-      const detail = runImageProbe(spec, resolved);
-      results.push({ scenario: spec.name, status: 'PASS', detail });
-    } catch (err) {
-      results.push({
-        scenario: spec.name,
-        status: 'FAIL',
-        detail: err instanceof Error ? err.message : String(err),
-      });
-    }
+  if (status === 'SKIP') {
+    return {
+      scenario: spec.name,
+      status: strictPresent ? 'FAIL' : 'SKIP',
+      detail: `${spec.repo} not cached locally (offline mode)`,
+    };
   }
+  if (!spec.allowRootImageDefault && isRootUser(defaultUser)) {
+    return {
+      scenario: spec.name,
+      status: 'FAIL',
+      detail: `Image '${resolvedRef}' (${spec.name}) must define a non-root default USER (got '${defaultUser}')`,
+    };
+  }
+  if (status !== 'RAN') {
+    return {
+      scenario: spec.name,
+      status: 'FAIL',
+      detail: `Host probe did not complete cleanly for ${spec.name} (status=${status}, reason=${meta.REASON ?? 'unknown'})`,
+    };
+  }
+  const stdoutPath = path.join(resultsDir, `${spec.idx}.stdout`);
+  const stderrPath = path.join(resultsDir, `${spec.idx}.stderr`);
+  const stdout = fs.existsSync(stdoutPath) ? fs.readFileSync(stdoutPath, 'utf8') : '';
+  const stderr = fs.existsSync(stderrPath) ? fs.readFileSync(stderrPath, 'utf8') : '';
+  const rc = Number.parseInt(meta.RC ?? '1', 10);
+  if (rc !== 0) {
+    return {
+      scenario: spec.name,
+      status: 'FAIL',
+      detail: `Probe exited ${rc} on ${resolvedRef}:\nstdout=${stdout}\nstderr=${stderr}`,
+    };
+  }
+  const lastLine = stdout.trim().split(/\r?\n/).filter(Boolean).pop() ?? 'OK';
+  return {
+    scenario: spec.name,
+    status: 'PASS',
+    detail: `defaultUser=${defaultUser}, ${lastLine}`,
+  };
+}
 
-  printSummaryTable(results);
-  const verifiedCount = results.filter((r) => r.status === 'PASS').length;
+function verifyResults(planDir, strictPresent) {
+  const planPath = path.join(planDir, 'plan.json');
+  assert.ok(fs.existsSync(planPath), `Missing image probe plan at ${planPath}`);
+  const parsed = JSON.parse(fs.readFileSync(planPath, 'utf8'));
+  const specs = Array.isArray(parsed.specs) ? parsed.specs : [];
+  assert.ok(specs.length > 0, `Image probe plan contains 0 specs at ${planPath}`);
+
+  const resultsDir = path.join(planDir, 'results');
+  const rows = specs.map((spec) => evaluateSingleResult(spec, resultsDir, strictPresent));
+  printSummaryTable(rows);
+
+  const verifiedCount = rows.filter((r) => r.status === 'PASS').length;
   if (verifiedCount === 0) {
     process.stderr.write('ERROR: 0 Docker images verified locally; refusing vacuous PASS.\n');
     process.exit(1);
   }
-  if (results.some((r) => r.status === 'FAIL')) {
+  if (rows.some((r) => r.status === 'FAIL')) {
     process.exit(1);
   }
+}
+
+function parseCliArgs(argv) {
+  const opts = { emitPlan: false, verifyResults: false, planDir: '', strictPresent: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--emit-plan') opts.emitPlan = true;
+    else if (arg === '--verify-results') opts.verifyResults = true;
+    else if (arg === '--strict-present') opts.strictPresent = true;
+    else if (arg === '--plan-dir') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        throw new Error('Option --plan-dir requires a directory path.');
+      }
+      opts.planDir = path.resolve(next);
+      i += 1;
+    } else {
+      throw new Error(`Unknown CLI argument: ${arg}`);
+    }
+  }
+  return opts;
+}
+
+function main() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  if (opts.emitPlan && opts.verifyResults) {
+    throw new Error('Flags --emit-plan and --verify-results are mutually exclusive.');
+  }
+  if (opts.emitPlan) {
+    const targetDir = opts.planDir || path.join(process.env.QA11X_SANDBOX_DIR || '/tmp/qa-11x-sandbox', 'image-probes');
+    emitPlan(targetDir);
+    return;
+  }
+  if (opts.verifyResults) {
+    const targetDir = opts.planDir || path.join(process.env.QA11X_SANDBOX_DIR || '/tmp/qa-11x-sandbox', 'image-probes');
+    verifyResults(targetDir, opts.strictPresent);
+    return;
+  }
+  process.stderr.write(
+    'ERROR: verify-docker-images.mjs is socketless under Rule Zero (REQ-001).\n' +
+      'Run via ./harness/run-lab.sh images [--strict-present] (or pass --emit-plan / --verify-results --plan-dir <dir>).\n'
+  );
+  process.exit(2);
 }
 
 main();

@@ -75,9 +75,28 @@ export function verifyCleanIsolation(workDir) {
   return { clean: violations.length === 0, violations };
 }
 
+export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+export const BASELINE_FINGERPRINT_SEED = 'baseline:v1';
+
+/** Return full 64-character lowercase hex SHA-256 digest of a string or Buffer. */
+export function sha256Hex(content) {
+  return crypto.createHash('sha256').update(content).digest('hex');
+}
+
+/** Return true iff value is a valid 64-character lowercase hex SHA-256 digest. */
+export function isSha256Hex(value) {
+  return typeof value === 'string' && SHA256_HEX_RE.test(value);
+}
+
+/** Deterministic 64-hex SHA-256 fingerprint for the baseline arm (REQ-003, R4). */
+export function computeBaselineFingerprint() {
+  return sha256Hex(BASELINE_FINGERPRINT_SEED);
+}
+
 function computeTargetFingerprint(targetDir) {
+  const fallbackDescriptor = `external-provided:v1:${targetDir || 'none'}`;
   if (!targetDir || !fs.existsSync(targetDir)) {
-    return 'external-provided';
+    return sha256Hex(fallbackDescriptor);
   }
   const relCandidates = [
     'manifest.json',
@@ -86,6 +105,7 @@ function computeTargetFingerprint(targetDir) {
     '.agents/skills/qa-11x-architect/SKILL.md',
   ];
   const hash = crypto.createHash('sha256');
+  hash.update('arm-target:v1\0');
   let found = 0;
   for (const rel of relCandidates) {
     const filePath = path.join(targetDir, rel);
@@ -96,7 +116,7 @@ function computeTargetFingerprint(targetDir) {
       found += 1;
     }
   }
-  return found > 0 ? hash.digest('hex').slice(0, 16) : 'external-provided';
+  return found > 0 ? hash.digest('hex') : sha256Hex(fallbackDescriptor);
 }
 
 function buildBaselineEnv(cellHome) {
@@ -129,7 +149,7 @@ export function buildArmEnvironment(opts) {
       mcpConfigPath: null,
       codexConfigPath: null,
       mcpServerEntry: null,
-      fingerprint: 'baseline-none',
+      fingerprint: computeBaselineFingerprint(),
     };
   }
   const targetRaw = arm === 'qa11x-candidate' ? (candidateDir || upstreamDir) : upstreamDir;

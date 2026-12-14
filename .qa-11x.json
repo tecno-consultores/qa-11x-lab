@@ -1,19 +1,21 @@
 {
   "schemaVersion": 3,
-  "tier": "standard",
+  "tier": "enterprise",
   "tierConfirmedByUser": true,
-  "lang": "es",
+  "lang": "en",
   "stacks": [
     "node-backend",
     "bash-scripts"
   ],
+  "roadmapPolicy": "living",
+  "specsDir": "docs/specs/features",
   "governanceDocs": {
     "CHANGELOG.md": "enabled",
     "TESTING.md": "enabled",
     "SECURITY.md": "enabled",
-    "ROADMAP.md": "declined",
+    "ROADMAP.md": "enabled",
     ".agents/boundaries.json": "declined",
-    "architecture/calm.json": "declined",
+    "architecture/calm.json": "enabled",
     "docs/adr/0001-record-architecture-decisions.md": "declined",
     ".github/CODEOWNERS": "declined"
   },

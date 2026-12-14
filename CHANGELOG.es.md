@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) -->
+
+# Changelog
+
+> 🌐 **Idioma:** [🇬🇧 English (Canonical)](CHANGELOG.md) · **Español (Espejo 1:1)**
+
+Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (formato Keep a Changelog / SemVer).
+
+## [Unreleased]
+
+### Añadido
+- **Hito 1 (`v0.2.0`) — Endurecimiento Rule Zero, Contrato `results.json` `1.2.0` (`R4`) y Gobernanza Enterprise (`SPEC-LAB-V020-RULE-ZERO-AND-RESULTS`):**
+  - Redactada especificación EARS `APPROVED` [`docs/specs/features/v020-rule-zero-and-results-v12.spec.md`](docs/specs/features/v020-rule-zero-and-results-v12.spec.md) con matriz completa de trazabilidad `REQ-001`..`REQ-006`.
+  - Publicado modelo arquitectónico válido FINOS CALM en [`architecture/qa-11x-lab.calm.json`](architecture/qa-11x-lab.calm.json) documentando orquestación en host, verificadores MCP/CLI/imágenes sin socket, precálculo AST de Graphify, benchmarking agéntico y controles de Huella Cero en sandbox inmutable.
+  - Actualizado `.qa-11x.json` a `tier: "enterprise"` (`lang: "en"`, `roadmapPolicy: "living"`, `specsDir: "docs/specs/features"`, `"ROADMAP.md": "enabled"`, `"architecture/calm.json": "enabled"`).
+  - Migrados `README.md`, `CHANGELOG.md`, `TESTING.md` y `SECURITY.md` a inglés canónico con espejos 1:1 en español (`README.es.md`, `CHANGELOG.es.md`, `TESTING.es.md`, `SECURITY.es.md`) y el bloque unificado del Mapa Oficial de los `10` Repositorios (`tecno-consultores/*`).
+  - Añadida verificación `--precomputed-graphs` y aserciones de preflight de gobernanza `REQ-001`, `REQ-002`, `REQ-004`, `REQ-005` y `REQ-006` en `harness/verify-local-mcp.mjs`, junto con pruebas `results.json` `"1.2.0"` / `R4` (`REQ-003`, `REQ-006`) en `benchmarks/agentic/run.mjs --selftest`.
+- Documentos bilingües de gobernanza comunitaria ([`CONTRIBUTING.md`](CONTRIBUTING.md) / [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) y [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) / [`CODE_OF_CONDUCT.es.md`](CODE_OF_CONDUCT.es.md)).
+- **Sincronización Ola 4 y Milestone 42 (`14/14` CLI, plugins multi-marketplace, hook `SessionStart` y `find_test_polluter.py`):**
+  - Añadido check CLI `cli:m42-diagnose-session` en `harness/verify-cli.mjs` cubriendo el 14.º subcomando `qa-11x diagnose-session` (`--help` EN/ES, análisis de las 5 dimensiones forenses con citas `path:line`, exportación redactada `0600` con `--redact evidence --export-dir`, bloqueo `[SEC-PATH-01]` ante path traversal y `--discover --json` solo lectura), además de cobertura Ola 4 para `blast-radius --max-tokens/--max-items`, rechazo `tms-sync --timeout-ms > 600000` e instalación de las referencias de Milestone 42 en `install-skill`.
+  - Añadido check `m42:plugins-and-session-hook` y aserciones de manifiesto M42 (`16-harness-tools-and-worktrees.md`, `subagent-execution-and-review.md`, `test-pollution-and-waiting.md`, `session-forensics-playbook.md`, `find_test_polluter.py`) en `harness/verify-resources-and-toolsets.mjs` validando los 7 manifiestos multi-marketplace, las 6 evaluaciones de `promptfoo_skills_matrix.yaml` y el hook `hooks/qa-11x-session-start.cjs`.
+  - Ampliado `harness/verify-dual-consumer-parity.py` (`10 -> 12` checks sin `PYTHONPATH`) con bisección binaria `O(log N)` y guardia `[SEC-PATH-01]` sobre `.agents/scripts/find_test_polluter.py`.
+- Escenarios `07`–`22` cubriendo benchmarks positivos Gold Standard (`07`, `13`, `16`, `18`, `20`, `22`) y benchmarks negativos de seguridad/SDD/políglotas/IA/CI/móvil (`08`, `09`, `10`, `11`, `12`, `14`, `15`, `17`, `19`, `21`), cobertura `20/20` tools MCP, `13/13` resources (`?lang=es|en`), `--toolset=core|auto|full`, `13/13` imágenes `sinfallas/*` + Playwright `v1.65.2-noble`, `harness/verify-reverse-specs-output.mjs` (`10/10` mutantes negativos) y suite opt-in `benchmarks/agentic/` (`12/12` tareas quirúrgicas en `--suite core` y `--suite extended`).
+
+### Cambiado
+- **Orquestación Rule Zero sin Socket y Pines `@sha256:` (`REQ-001`, `REQ-002`):**
+  - Eliminados por completo `run_docker_node_with_sock` y todo montaje de `/var/run/docker.sock` en `harness/run-lab.sh`, reestructurando `graphs` (precálculo secuencial desde host con `QA_GRAPHIFY_IMAGE` `:ro` hacia `analisis/.graphs/<slug>/` + `verify-local-mcp.mjs --with-graphs --precomputed-graphs` sin socket) e `images` (`verify-docker-images.mjs --emit-plan` / `--verify-results` sin socket + `docker image inspect` y contenedores sonda `--read-only` secuenciales en host bajo `QA_MAX_CONCURRENT_CONTAINERS=1`).
+  - Fijados por digest inmutable `@sha256:` los valores por defecto de `QA_NODE_IMAGE`, `QA_PYTHON_IMAGE` y `QA_GRAPHIFY_IMAGE` en `Makefile` y `harness/run-lab.sh` alineados con `fleet.lock.json` `"1.0"` de `qa-11x-fleet-sync`.
+  - Aplicada conformidad `QA-GIT-MODE-01` (`100755` / `+x`) en todos los scripts con shebang bajo `harness/` y `benchmarks/agentic/`.
+- **Esquema `results.json` `"1.2.0"` en Benchmark Agéntico (`REQ-003`, Guardia de Regresión `R4`):**
+  - Actualizados `benchmarks/agentic/isolation.mjs` y `benchmarks/agentic/run.mjs` para emitir `schema_version: "1.2.0"` con `arm_fingerprints` SHA-256 completos de 64 hex en minúsculas (incluyendo `baseline = sha256("baseline:v1")`, retirando `'baseline-none'`, `'external-provided'` y el truncado a 16 hex), campos raíz `selftest_passed`, `started_at`, `model`, `qa11x_version`, `synthetic_demo` y `runs_per_task` (conservando alias `runs_per_cell`), y enum congelado `runner` `claude | codex | custom`.
+- **Conformidad `QA-GIT-MODE-01` en Escenarios Gold-Standard (`13-compliant-polyglot-stacks` y `16-compliant-v316-web-and-ai`):** Restaurado el modo `100755` y permiso `+x` en los 18 scripts `scripts/{auditar-infra,verificar-secretos}.sh` de ambos escenarios positivos.
+- **Sincronización Ola 1B y Ola 3 (`B-042`, `LAB-P03`..`LAB-P17`):** Actualizados manifiestos de escenarios (`Python >=3.13`, `express ^4.21.2`/`vitest ^4.1.0`, `php >=8.4`), endurecidos `verify-docker-images.mjs` y `verify-reverse-specs-output.mjs`, añadidos comandos `grade-reverse-specs` y `dual-consumer`, endurecida `benchmarks/agentic/` (`NO_PASSING_TESTS -> 0`, `pass@1`/`pass^k`, IC 95% bootstrap pareado, contrabalanceo `--seed` AB/BA, división modular `tasks-core.mjs` + `tasks-extended.mjs`), y endurecidos los benchmarks positivos Gold Standard `07` y `22` con cero falsos positivos.
+
+## [0.1.0] - 2026-11-27
+
+### Añadido
+- Línea base inicial de `qa-11x-lab` con escenarios `01`..`06`, generador de sandboxes desechables y verificador `stdio` en Docker efímero no-root.

@@ -11,13 +11,19 @@ import { compareArms, renderComparisonMarkdown } from './compare.mjs';
 import { evaluateWorkspace, isTestRelPath, runAgentTests } from './evaluator.mjs';
 import {
   buildArmEnvironment,
+  computeBaselineFingerprint,
   createIsolatedCellWorkspace,
+  isSha256Hex,
   removeDirSafe,
   runWithProcessGroupTimeout,
   seedWorkspaceFiles,
+  sha256Hex,
   verifyCleanIsolation,
 } from './isolation.mjs';
 import { ALL_TASKS, CORE_TASKS, EXTENDED_TASKS, findTaskById, getTasksForSuite } from './tasks.mjs';
+
+export const RESULTS_SCHEMA_VERSION = '1.2.0';
+export const VALID_RUNNERS = Object.freeze(['claude', 'codex', 'custom']);
 
 const BENCH_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_RUNS_ROOT = path.join(BENCH_DIR, 'runs');
@@ -462,7 +468,148 @@ function verifyEvaluatorAndHarnessRegressions(runId) {
     assert.equal(ord1.label, 'AB');
     assert.deepEqual(ord1.orderedArms, ['baseline', 'qa11x']);
 
-    return 14;
+    // 15. REQ-003 / REQ-006 (R4): results.json schema_version 1.2.0, 64-hex arm_fingerprints & frozen runner enum
+    const expectedBaselineFp = sha256Hex('baseline:v1');
+    assert.equal(computeBaselineFingerprint(), expectedBaselineFp);
+    assert.equal(isSha256Hex(expectedBaselineFp), true);
+    const fpCheckCell = makeTmpCell('r4-fingerprints', {});
+    const baseFpCtx = buildArmEnvironment({
+      arm: 'baseline',
+      runner: 'custom',
+      cellHome: fpCheckCell.cellHome,
+      upstreamDir: fakeUpstream,
+      workDir: fpCheckCell.workDir,
+    });
+    assert.equal(baseFpCtx.fingerprint, expectedBaselineFp, 'REQ-003: baseline must emit sha256("baseline:v1")');
+    assert.notEqual(baseFpCtx.fingerprint, 'baseline-none');
+
+    const qaFpCtx = buildArmEnvironment({
+      arm: 'qa11x',
+      runner: 'custom',
+      cellHome: fpCheckCell.cellHome,
+      upstreamDir: fakeUpstream,
+      workDir: fpCheckCell.workDir,
+    });
+    assert.equal(isSha256Hex(qaFpCtx.fingerprint), true, 'REQ-003: qa11x arm must emit full 64-hex SHA-256');
+    assert.notEqual(qaFpCtx.fingerprint, baseFpCtx.fingerprint, 'REQ-003: distinct arms must have distinct SHA-256 digests');
+
+    const missingFpCtx = buildArmEnvironment({
+      arm: 'qa11x',
+      runner: 'custom',
+      cellHome: fpCheckCell.cellHome,
+      upstreamDir: path.join(fpCheckCell.cellRoot, 'nonexistent-upstream'),
+      workDir: fpCheckCell.workDir,
+    });
+    assert.equal(isSha256Hex(missingFpCtx.fingerprint), true, 'REQ-003: missing target fallback must emit 64-hex SHA-256');
+    assert.notEqual(missingFpCtx.fingerprint, 'external-provided');
+    assert.notEqual(missingFpCtx.fingerprint, baseFpCtx.fingerprint);
+
+    for (const allowedRunner of VALID_RUNNERS) {
+      assert.equal(parseCliArgs(['--runner', allowedRunner]).runner, allowedRunner);
+    }
+    assert.throws(() => parseCliArgs(['--runner', 'gemini']), /Unsupported runner/i);
+    assert.throws(() => parseCliArgs(['--runner', 'unknown']), /Unsupported runner/i);
+
+    const sampleDoc = buildResultsDocument({
+      runId: '2026-12-14T00-00-00-000Z',
+      startedAt: '2026-12-14T00:00:00.000Z',
+      suite: 'core',
+      seed: 42,
+      selftestPassed: true,
+      runner: 'custom',
+      model: 'claude-sonnet-4-6',
+      qa11xVersion: '3.20.1',
+      syntheticDemo: false,
+      arms: ['baseline', 'qa11x'],
+      armFingerprints: { baseline: baseFpCtx.fingerprint, qa11x: qaFpCtx.fingerprint },
+      runsPerTask: 3,
+      results: [],
+    });
+    assert.equal(sampleDoc.schema_version, '1.2.0');
+    assert.equal(sampleDoc.selftest_passed, true);
+    assert.equal(sampleDoc.started_at, '2026-12-14T00:00:00.000Z');
+    assert.equal(sampleDoc.model, 'claude-sonnet-4-6');
+    assert.equal(sampleDoc.qa11x_version, '3.20.1');
+    assert.equal(sampleDoc.synthetic_demo, false);
+    assert.equal(sampleDoc.runs_per_task, 3);
+    assert.equal(sampleDoc.runs_per_cell, 3);
+    assert.equal(sampleDoc.arm_fingerprints.baseline, baseFpCtx.fingerprint);
+    assert.equal(sampleDoc.arm_fingerprints.qa11x, qaFpCtx.fingerprint);
+
+    assert.throws(
+      () => buildResultsDocument({
+        runId: 'r-fail-1',
+        startedAt: '2026-12-14T00:00:00.000Z',
+        suite: 'core',
+        seed: 42,
+        selftestPassed: false,
+        runner: 'claude',
+        model: 'unspecified',
+        qa11xVersion: '3.20.1',
+        syntheticDemo: false,
+        arms: ['baseline', 'qa11x'],
+        armFingerprints: { baseline: baseFpCtx.fingerprint, qa11x: qaFpCtx.fingerprint },
+        runsPerTask: 1,
+        results: [],
+      }),
+      /selftest_passed/i
+    );
+    assert.throws(
+      () => buildResultsDocument({
+        runId: 'r-fail-2',
+        startedAt: '2026-12-14T00:00:00.000Z',
+        suite: 'core',
+        seed: 42,
+        selftestPassed: true,
+        runner: 'claude',
+        model: 'unspecified',
+        qa11xVersion: '3.20.1',
+        syntheticDemo: false,
+        arms: ['baseline', 'qa11x'],
+        armFingerprints: { baseline: baseFpCtx.fingerprint, qa11x: qaFpCtx.fingerprint.slice(0, 16) },
+        runsPerTask: 1,
+        results: [],
+      }),
+      /64-hex/i
+    );
+    assert.throws(
+      () => buildResultsDocument({
+        runId: 'r-fail-3',
+        startedAt: '2026-12-14T00:00:00.000Z',
+        suite: 'core',
+        seed: 42,
+        selftestPassed: true,
+        runner: 'gemini',
+        model: 'unspecified',
+        qa11xVersion: '3.20.1',
+        syntheticDemo: false,
+        arms: ['baseline', 'qa11x'],
+        armFingerprints: { baseline: baseFpCtx.fingerprint, qa11x: qaFpCtx.fingerprint },
+        runsPerTask: 1,
+        results: [],
+      }),
+      /Unsupported runner/i
+    );
+    assert.throws(
+      () => buildResultsDocument({
+        runId: 'r-fail-4',
+        startedAt: '2026-12-14T00:00:00.000Z',
+        suite: 'core',
+        seed: 42,
+        selftestPassed: true,
+        runner: 'claude',
+        model: 'unspecified',
+        qa11xVersion: '3.20.1',
+        syntheticDemo: false,
+        arms: ['baseline', 'qa11x'],
+        armFingerprints: { baseline: baseFpCtx.fingerprint, qa11x: baseFpCtx.fingerprint },
+        runsPerTask: 1,
+        results: [],
+      }),
+      /Anti-placebo/i
+    );
+
+    return 15;
   } finally {
     for (const rootDir of new Set(roots)) {
       removeDirSafe(rootDir);
@@ -614,12 +761,111 @@ async function invokeAgentRunner(opts) {
   throw new Error(`Unsupported runner '${runner}'. Use claude, codex, or custom.`);
 }
 
+export function assertValidRunner(runner) {
+  if (typeof runner !== 'string' || !VALID_RUNNERS.includes(runner)) {
+    throw new Error(
+      `Unsupported runner '${runner}'. Allowed runners: ${VALID_RUNNERS.join(', ')}.`
+    );
+  }
+  return runner;
+}
+
+export function resolveQa11xVersion(upstreamDir) {
+  const candidates = [
+    path.join(upstreamDir, 'mcp-server', 'package.json'),
+    path.join(upstreamDir, 'manifest.json'),
+  ];
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+      const ver = parsed?.version ?? parsed?.qa_11x_version;
+      if (typeof ver === 'string' && ver.trim().length > 0) {
+        return ver.trim();
+      }
+    } catch {
+      // Fall through to next candidate.
+    }
+  }
+  return 'unknown';
+}
+
+export function buildResultsDocument(input) {
+  const {
+    runId,
+    startedAt,
+    suite,
+    seed,
+    selftestPassed,
+    runner,
+    model,
+    qa11xVersion,
+    syntheticDemo = false,
+    arms,
+    armFingerprints,
+    runsPerTask,
+    results,
+  } = input;
+
+  if (selftestPassed !== true) {
+    throw new Error('Fail-closed: selftest_passed must be strictly true before emitting results.json.');
+  }
+  assertValidRunner(runner);
+  if (typeof startedAt !== 'string' || !Number.isFinite(Date.parse(startedAt))) {
+    throw new Error(`Invalid started_at ISO-8601 timestamp: '${startedAt}'`);
+  }
+  if (!Number.isSafeInteger(runsPerTask) || runsPerTask < 1) {
+    throw new Error(`Invalid runs_per_task: expected integer >= 1, got '${runsPerTask}'`);
+  }
+  if (!Array.isArray(arms) || arms.length === 0) {
+    throw new Error('Field arms must be a non-empty array.');
+  }
+  const normalizedFingerprints = {};
+  const seenFingerprints = new Map();
+  for (const arm of arms) {
+    const fp = armFingerprints?.[arm];
+    if (!isSha256Hex(fp)) {
+      throw new Error(`Arm '${arm}' must have a valid 64-hex lowercase SHA-256 fingerprint (got '${fp}').`);
+    }
+    if (seenFingerprints.has(fp) && seenFingerprints.get(fp) !== arm) {
+      throw new Error(
+        `Anti-placebo violation: arms '${seenFingerprints.get(fp)}' and '${arm}' share identical SHA-256 fingerprint '${fp}'.`
+      );
+    }
+    seenFingerprints.set(fp, arm);
+    normalizedFingerprints[arm] = fp;
+  }
+
+  return {
+    schema_version: RESULTS_SCHEMA_VERSION,
+    run_id: runId,
+    started_at: startedAt,
+    suite,
+    seed,
+    selftest_passed: true,
+    runner,
+    model: typeof model === 'string' && model.trim().length > 0 ? model.trim() : 'unspecified',
+    qa11x_version:
+      typeof qa11xVersion === 'string' && qa11xVersion.trim().length > 0
+        ? qa11xVersion.trim()
+        : 'unknown',
+    synthetic_demo: Boolean(syntheticDemo),
+    arms: [...arms],
+    arm_fingerprints: normalizedFingerprints,
+    runs_per_task: runsPerTask,
+    runs_per_cell: runsPerTask,
+    results: Array.isArray(results) ? results : [],
+  };
+}
+
 function assertDistinctArmConfigs(opts) {
+  assertValidRunner(opts.runner);
   const uniqueArms = [...new Set(opts.arms)];
-  if (uniqueArms.length === 0) return;
+  if (uniqueArms.length === 0) return {};
   const probeRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'qa-11x-preflight-'));
   try {
     const seen = new Map();
+    const fingerprints = {};
     for (const arm of uniqueArms) {
       const cellHome = path.join(probeRoot, arm);
       fs.mkdirSync(cellHome, { recursive: true });
@@ -631,6 +877,11 @@ function assertDistinctArmConfigs(opts) {
         candidateDir: opts.candidateDir,
         workDir: probeRoot,
       });
+      if (!isSha256Hex(ctx.fingerprint)) {
+        throw new Error(
+          `Invalid arm fingerprint for '${arm}': expected 64-hex lowercase SHA-256, got '${ctx.fingerprint}'.`
+        );
+      }
       if (arm !== 'baseline' && (opts.runner === 'claude' || opts.runner === 'codex')) {
         if (!ctx.mcpServerEntry || !fs.existsSync(ctx.mcpServerEntry)) {
           throw new Error(
@@ -649,18 +900,27 @@ function assertDistinctArmConfigs(opts) {
         }
         seen.set(ctx.fingerprint, arm);
       }
+      fingerprints[arm] = ctx.fingerprint;
     }
+    return fingerprints;
   } finally {
     removeDirSafe(probeRoot);
   }
 }
 
 async function runLiveBenchmark(opts) {
+  assertValidRunner(opts.runner);
+  const runStartedAt = new Date().toISOString();
   const selftest = runSelftest();
+  if (selftest.passed !== true) {
+    throw new Error('Mandatory pre-flight --selftest failed; aborting benchmark run.');
+  }
   console.log(`Pre-flight --selftest PASS (${selftest.totalTaskChecks} task checks, ${selftest.isolationChecks} isolation checks).`);
-  assertDistinctArmConfigs(opts);
+  const upstreamDir = opts.upstreamDir || DEFAULT_UPSTREAM_DIR;
+  const armFingerprints = assertDistinctArmConfigs({ ...opts, upstreamDir });
+  const qa11xVersion = resolveQa11xVersion(upstreamDir);
 
-  const runId = new Date().toISOString().replace(/[:.]/g, '-');
+  const runId = runStartedAt.replace(/[:.]/g, '-');
   const outDir = path.resolve(opts.outDir || path.join(DEFAULT_RUNS_ROOT, runId));
   const workspacesRoot = path.join(outDir, 'workspaces');
   fs.mkdirSync(workspacesRoot, { recursive: true });
@@ -696,10 +956,11 @@ async function runLiveBenchmark(opts) {
             arm,
             runner: opts.runner,
             cellHome: cell.cellHome,
-            upstreamDir: opts.upstreamDir || DEFAULT_UPSTREAM_DIR,
+            upstreamDir,
             candidateDir: opts.candidateDir,
             workDir: cell.workDir,
           });
+          assert.ok(isSha256Hex(armCtx.fingerprint), `Invalid 64-hex arm_fingerprint for ${arm}`);
           const runRes = await invokeAgentRunner({
             runner: opts.runner,
             runnerCmd: opts.runnerCmd,
@@ -724,7 +985,7 @@ async function runLiveBenchmark(opts) {
             seed: opts.seed,
             started_at: startedAt,
             runner: opts.runner,
-            model: opts.model || null,
+            model: opts.model || 'unspecified',
             arm_fingerprint: armCtx.fingerprint,
             exit_code: runRes.exitCode,
             timed_out: runRes.timedOut,
@@ -740,16 +1001,21 @@ async function runLiveBenchmark(opts) {
     }
   }
 
-  const outJson = {
-    schema_version: '1.1.0',
-    run_id: runId,
+  const outJson = buildResultsDocument({
+    runId,
+    startedAt: runStartedAt,
     suite: opts.suite,
     seed: opts.seed,
+    selftestPassed: selftest.passed === true,
     runner: opts.runner,
+    model: opts.model,
+    qa11xVersion,
+    syntheticDemo: Boolean(opts.syntheticDemo),
     arms: opts.arms,
-    runs_per_cell: opts.runs,
+    armFingerprints,
+    runsPerTask: opts.runs,
     results,
-  };
+  });
   fs.writeFileSync(path.join(outDir, 'results.json'), `${JSON.stringify(outJson, null, 2)}\n`, 'utf8');
   console.log(`Saved run output to ${outDir}`);
   if (opts.arms.length >= 2) {
@@ -811,6 +1077,7 @@ function parseCliArgs(argv) {
     runner: 'claude',
     runnerCmd: null,
     model: null,
+    syntheticDemo: false,
     timeoutSec: 300,
     outDir: null,
     upstreamDir: null,
@@ -828,9 +1095,10 @@ function parseCliArgs(argv) {
     else if (tok === '--arms') opts.arms = (argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (tok === '--tasks') opts.tasks = (argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (tok === '--runs') opts.runs = parsePositiveIntFlag('--runs', argv[++i], 1);
-    else if (tok === '--runner') opts.runner = argv[++i];
+    else if (tok === '--runner') opts.runner = assertValidRunner(argv[++i]);
     else if (tok === '--runner-cmd') opts.runnerCmd = argv[++i];
     else if (tok === '--model') opts.model = argv[++i];
+    else if (tok === '--synthetic-demo') opts.syntheticDemo = true;
     else if (tok === '--timeout-sec') opts.timeoutSec = parsePositiveIntFlag('--timeout-sec', argv[++i], 5);
     else if (tok === '--out-dir') opts.outDir = argv[++i];
     else if (tok === '--upstream-dir') opts.upstreamDir = argv[++i];

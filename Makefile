@@ -7,8 +7,9 @@ SHELL := /usr/bin/env bash
 
 QA11X_UPSTREAM_DIR ?= ../qa-testing-blueprints
 SANDBOX_DIR ?= /tmp/qa-11x-sandbox
-QA_NODE_IMAGE ?= sinfallas/base-node-ionic:26
-QA_PYTHON_IMAGE ?= sinfallas/base-python-uv:3.15
+QA_NODE_IMAGE ?= sinfallas/base-node-ionic:26@sha256:3349056a95914ff0d8ea2373ef21f9519d2350c5fbf14cbc99b5b87b1904ccf9
+QA_PYTHON_IMAGE ?= sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653
+QA_GRAPHIFY_IMAGE ?= sinfallas/remote-graphify:latest@sha256:25519c837d7a772de97928565ea9765ad3b87230a7c2d5160dc3f87e6065692c
 QA_MAX_CONCURRENT_CONTAINERS ?= 1
 SCENARIO ?=
 ANALYSIS_DIR ?=
@@ -19,6 +20,7 @@ LAB_ENV := \
 	SANDBOX_DIR="$(abspath $(SANDBOX_DIR))" \
 	QA_NODE_IMAGE="$(QA_NODE_IMAGE)" \
 	QA_PYTHON_IMAGE="$(QA_PYTHON_IMAGE)" \
+	QA_GRAPHIFY_IMAGE="$(QA_GRAPHIFY_IMAGE)" \
 	QA_MAX_CONCURRENT_CONTAINERS="$(QA_MAX_CONCURRENT_CONTAINERS)"
 
 SCENARIO_FLAG := $(if $(strip $(SCENARIO)),--scenario "$(strip $(SCENARIO))",)

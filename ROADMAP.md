@@ -12,7 +12,7 @@
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.
 > 2. Once a milestone reaches `100%`, summarize user-facing deliverables under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and graduate it out of `ROADMAP.{md,es.md}`.
-> 3. **Delivered History (`v0.1.0` + Scenarios `01`–`22` + Milestone 42 Parity):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
+> 3. **Delivered History (`v0.1.0`, `v0.2.0` Milestone 1 Rule Zero & `results.json` `1.2.0`, Scenarios `01`–`22`, and Milestone 42 Parity):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
 
 ---
 
@@ -20,20 +20,10 @@
 
 | Milestone | Scope & Target Release | Priority · Wave · Dependencies | Status | Progress |
 | :--- | :--- | :--- | :---: | :---: |
-| **Milestone 1** | `v0.2.0` — Rule Zero Hardening (Zero `docker.sock` & `@sha256:` Pins), `results.json` v1.2.0 Contract & Governance Alignment | High · Wave 1 · None (unblocks `qa-11x-bench` v0.2.0 & Wave 3 E2E) | ⏳ Pending | `0%` |
 | **Milestone 2** | `v0.3.0` — Dedicated `23-ecosystem-e2e-golden` Scenario & Cross-Repo `E2E-01` / `E2E-02` Harness (`< 90s` Offline) | High · Wave 3 · Wave 1 (`qa-testing-blueprints`, `qa-11x-fleet-sync`, Milestone 1) + Wave 2 (5 satellites v0.2.0) + Wave 3 (`qa-11x-website`) | ⏳ Pending | `0%` |
 | **Milestone 3** | `v1.0.0` — Full 9-Repo Ecosystem Certification Freeze & Contract Parity | Medium · Wave 3 · Milestone 2 + `v1.0.0` freeze across 6 satellites & `qa-testing-blueprints` | ⏳ Pending | `0%` |
 
 ---
-
-## ⏳ Milestone 1: `v0.2.0` — Rule Zero Hardening (Zero `docker.sock` & `@sha256:` Pins), `results.json` v1.2.0 Contract & Governance Alignment
-
-- [ ] Eliminate `run_docker_node_with_sock` and all `/var/run/docker.sock` container mounts from `harness/run-lab.sh`, re-architecting `graphs` and `images` as sequential host-orchestrated ephemeral Docker invocations (`--rm --restart=no --network none --cap-drop=ALL --security-opt=no-new-privileges:true`, `QA_MAX_CONCURRENT_CONTAINERS=1`).
-- [ ] Pin default container images by immutable `@sha256:` digest in `Makefile` and `harness/run-lab.sh` (`sinfallas/base-node-ionic:26@sha256:3349056a95914ff0d8ea2373ef21f9519d2350c5fbf14cbc99b5b87b1904ccf9` and `sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653`) aligned with `qa-11x-fleet-sync` `fleet.lock.json` `1.0`.
-- [ ] Upgrade `benchmarks/agentic/run.mjs` and `benchmarks/agentic/isolation.mjs` to emit `results.json` `schema_version: "1.2.0"` with full 64-hex SHA-256 `arm_fingerprints` (retiring `'baseline-none'` and 16-hex truncation), root fields `selftest_passed`, `started_at`, `model`, `qa11x_version`, `synthetic_demo`, and `runs_per_task` (preserving `runs_per_cell` as backwards-compatible alias), plus frozen `runner` enum `claude | codex | custom` (regression R4 with `qa-11x-bench`).
-- [ ] Author `APPROVED` EARS feature specification (`docs/specs/features/v020-rule-zero-and-results-v12.spec.md`), upgrade `.qa-11x.json` to `tier: "enterprise"` (`"governanceDocs": { "ROADMAP.md": "enabled" }`, `"roadmapPolicy": "living"`), create missing Spanish governance mirrors (`README.es.md`, `CHANGELOG.es.md`, `TESTING.es.md`, `SECURITY.es.md`), synchronize the unified `10`-repo Ecosystem block (`tecno-consultores/*`), and verify `0` regressions in `./harness/run-lab.sh benchmark-selftest` (`12/12` surgical tasks) and `./harness/run-lab.sh all`.
-
-**Exit Criteria:** Zero occurrences of `/var/run/docker.sock` in `harness/run-lab.sh`; `100%` `@sha256:` pinned default images; `./harness/run-lab.sh all` and `./harness/run-lab.sh benchmark-selftest` exit `0` offline (`$0` API spend); generated `results.json` `1.2.0` passes `qa-11x-bench` validation without adapters.
 
 ## ⏳ Milestone 2: `v0.3.0` — Dedicated `23-ecosystem-e2e-golden` Scenario & Cross-Repo `E2E-01` / `E2E-02` Harness (`< 90s` Offline)
 

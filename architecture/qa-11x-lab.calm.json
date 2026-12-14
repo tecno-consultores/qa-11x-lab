@@ -1,0 +1,269 @@
+{
+  "$schema": "https://calm.finos.org/release/1.2/meta/calm.json",
+  "metadata": [
+    {
+      "qa-11x": {
+        "standard": "QA-11X v3.20",
+        "version": "0.2.0",
+        "project": "qa-11x-lab",
+        "tier": "enterprise",
+        "owner": "Tecno Consultores"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "unique-id": "lab-host-orchestrator",
+      "node-type": "actor",
+      "name": "QA-11X Lab Host Orchestrator (harness/run-lab.sh & Makefile)",
+      "description": "Zero-dependency host Bash orchestrator executing digest-pinned (@sha256:) non-root ephemeral Docker containers strictly sequentially (QA_MAX_CONCURRENT_CONTAINERS=1) with zero /var/run/docker.sock mounts.",
+      "interfaces": [
+        {
+          "unique-id": "host-docker-cli"
+        }
+      ]
+    },
+    {
+      "unique-id": "lab-mcp-cli-verifier",
+      "node-type": "service",
+      "name": "Socketless MCP, CLI & Image-Plan Verifier (QA_NODE_IMAGE / QA_PYTHON_IMAGE)",
+      "description": "Ephemeral offline Node 26 and Python 3.15 containers verifying 22/22 scenarios, 20/20 MCP tools, 13/13 resources, 14/14 CLI commands, reverse-specs grader self-tests, and socketless image-probe plans.",
+      "interfaces": [
+        {
+          "unique-id": "verifier-stdio-mcp"
+        },
+        {
+          "unique-id": "verifier-sandbox-rw"
+        }
+      ]
+    },
+    {
+      "unique-id": "lab-graphify-runner",
+      "node-type": "service",
+      "name": "Host-Orchestrated Graphify AST Builder (QA_GRAPHIFY_IMAGE)",
+      "description": "Ephemeral read-only Graphify AST container pre-building per-subproject analisis/.graphs/<slug>/graph.json caches from host Bash without mounting docker.sock.",
+      "interfaces": [
+        {
+          "unique-id": "graphify-ro-extract"
+        }
+      ]
+    },
+    {
+      "unique-id": "lab-agentic-bench-runner",
+      "node-type": "service",
+      "name": "Opt-In Agentic A/B Benchmark Runner (benchmarks/agentic/)",
+      "description": "Isolated A/B benchmark harness emitting results.json schema_version 1.2.0 with 64-hex SHA-256 arm_fingerprints, frozen runner enum (claude|codex|custom), and $0 offline --selftest across 12 surgical tasks.",
+      "interfaces": [
+        {
+          "unique-id": "bench-results-v12"
+        }
+      ]
+    },
+    {
+      "unique-id": "lab-sandbox-scenarios",
+      "node-type": "database",
+      "name": "Immutable Scenarios (01..22) & Disposable Sandbox (/tmp/qa-11x-sandbox)",
+      "description": "Read-only Ground-Truth scenario corpus copied into disposable per-subproject Git sandboxes enforcing Zero-Footprint (:ro) and synthetic-only secret markers.",
+      "interfaces": [
+        {
+          "unique-id": "sandbox-fs-ro"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "rel-orchestrator-to-verifier",
+      "description": "Host Bash launches socketless digest-pinned QA_NODE_IMAGE and QA_PYTHON_IMAGE verifier containers strictly 1 at a time.",
+      "protocol": "LOCAL",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "lab-host-orchestrator",
+            "interfaces": [
+              "host-docker-cli"
+            ]
+          },
+          "destination": {
+            "node": "lab-mcp-cli-verifier",
+            "interfaces": [
+              "verifier-stdio-mcp"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-orchestrator-to-graphify",
+      "description": "Host Bash invokes pinned QA_GRAPHIFY_IMAGE sequentially per ecosystem subproject to precompute analisis/.graphs/<slug>/ caches.",
+      "protocol": "LOCAL",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "lab-host-orchestrator",
+            "interfaces": [
+              "host-docker-cli"
+            ]
+          },
+          "destination": {
+            "node": "lab-graphify-runner",
+            "interfaces": [
+              "graphify-ro-extract"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-orchestrator-to-bench",
+      "description": "Host Bash executes offline benchmark-selftest (run.mjs and compare.mjs) inside pinned QA_NODE_IMAGE at $0 API spend.",
+      "protocol": "LOCAL",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "lab-host-orchestrator",
+            "interfaces": [
+              "host-docker-cli"
+            ]
+          },
+          "destination": {
+            "node": "lab-agentic-bench-runner",
+            "interfaces": [
+              "bench-results-v12"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-verifier-to-sandbox",
+      "description": "Verifiers read immutable lab fixtures (:ro) and inspect disposable sandbox clones enforcing git status --porcelain Zero-Footprint.",
+      "protocol": "LOCAL",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "lab-mcp-cli-verifier",
+            "interfaces": [
+              "verifier-sandbox-rw"
+            ]
+          },
+          "destination": {
+            "node": "lab-sandbox-scenarios",
+            "interfaces": [
+              "sandbox-fs-ro"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-graphify-to-sandbox",
+      "description": "Graphify mounts sandbox subprojects strictly read-only (:ro) and writes AST graphs exclusively to analisis/.graphs/<slug>/.",
+      "protocol": "LOCAL",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "lab-graphify-runner",
+            "interfaces": [
+              "graphify-ro-extract"
+            ]
+          },
+          "destination": {
+            "node": "lab-sandbox-scenarios",
+            "interfaces": [
+              "sandbox-fs-ro"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "controls": {
+    "rule-zero-ephemeral-docker": {
+      "description": "All lab verifiers, Graphify AST builds, image probes, and benchmark self-tests execute inside @sha256:-pinned non-root ephemeral offline Docker containers serialized 1 at a time with zero /var/run/docker.sock mounts.",
+      "nodes": [
+        "lab-host-orchestrator",
+        "lab-mcp-cli-verifier",
+        "lab-graphify-runner",
+        "lab-agentic-bench-runner"
+      ],
+      "relationships": [
+        "rel-orchestrator-to-verifier",
+        "rel-orchestrator-to-graphify",
+        "rel-orchestrator-to-bench"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-RULE-ZERO",
+            "name": "Rule Zero Socketless Ephemeral Execution",
+            "description": "Enforce --rm --restart=no --network none --cap-drop=ALL --security-opt=no-new-privileges:true, QA_MAX_CONCURRENT_CONTAINERS=1, @sha256: digests, and 0 /var/run/docker.sock mounts."
+          }
+        }
+      ]
+    },
+    "sandbox-zero-footprint": {
+      "description": "Source scenarios (01..22) remain immutable; mutating runs operate solely inside path-guarded /tmp/qa-11x-sandbox copies with synthetic FAKE_TEST_ONLY_ markers and Zero-Footprint assertions.",
+      "nodes": [
+        "lab-mcp-cli-verifier",
+        "lab-graphify-runner",
+        "lab-sandbox-scenarios"
+      ],
+      "relationships": [
+        "rel-verifier-to-sandbox",
+        "rel-graphify-to-sandbox"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-ZERO-FOOTPRINT",
+            "name": "Immutable Corpus & Sandbox Zero-Footprint Guard",
+            "description": "Confine sandbox writes via harness/_sandbox-path-guard.sh (SEC-PATH-01) and assert clean git status --porcelain after every read-only verification."
+          }
+        }
+      ]
+    },
+    "benchmark-anti-placebo-r4": {
+      "description": "Agentic benchmark results.json schema 1.2.0 enforces 64-hex SHA-256 arm_fingerprints, distinct A/B anti-placebo checks, frozen runner enum (claude|codex|custom), and mandatory pre-flight --selftest.",
+      "nodes": [
+        "lab-agentic-bench-runner",
+        "lab-host-orchestrator"
+      ],
+      "relationships": [
+        "rel-orchestrator-to-bench"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-BENCH-R4",
+            "name": "Results v1.2.0 Provenance & Anti-Placebo Gate",
+            "description": "Require selftest_passed === true, full 64-hex SHA-256 arm_fingerprints, runs_per_task with runs_per_cell alias, and frozen runner enum claude|codex|custom."
+          }
+        }
+      ]
+    },
+    "git-closure-human-gate": {
+      "description": "Enforce 100% local sovereignty (QA-GIT-GATE-01) and executable script integrity (QA-GIT-MODE-01 100755) with zero automated git push or remote deployment workflows.",
+      "nodes": [
+        "lab-host-orchestrator",
+        "lab-mcp-cli-verifier"
+      ],
+      "relationships": [
+        "rel-orchestrator-to-verifier"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-GIT-GATE-01",
+            "name": "Local Sovereignty & Executable Mode Integrity",
+            "description": "Keep all shebang scripts mode 100755/+x, verify clean sandbox teardown before local commits, and prohibit automated remote git push."
+          }
+        }
+      ]
+    }
+  }
+}
