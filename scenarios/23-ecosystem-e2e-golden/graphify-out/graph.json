@@ -1,0 +1,12 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "src_billing", "label": "compute_invoice_total", "source_file": "src/billing.py" },
+    { "id": "src_receipt", "label": "build_receipt_digest", "source_file": "src/billing.py" },
+    { "id": "test_billing", "label": "test_compute_invoice_total", "source_file": "tests/test_billing.py" }
+  ],
+  "links": [
+    { "source": "test_billing", "target": "src_billing", "relation": "calls" },
+    { "source": "test_billing", "target": "src_receipt", "relation": "calls" }
+  ]
+}

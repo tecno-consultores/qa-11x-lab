@@ -1,0 +1,82 @@
+{
+  "$schema": "https://calm.finos.org/release/1.2/meta/calm.json",
+  "unique-id": "ecosystem-e2e-golden-architecture",
+  "name": "Ecosystem E2E Golden Consumer Architecture (FINOS CALM)",
+  "description": "Immutable enterprise consumer benchmark exercising cross-repo QA-11X contracts (R1-R6) with zero secrets and zero manifest.json.",
+  "nodes": [
+    {
+      "unique-id": "billing-service",
+      "node-type": "service",
+      "name": "Billing Calculation Service",
+      "description": "Pure typed Python service computing deterministic tenant invoice totals."
+    },
+    {
+      "unique-id": "postgres17-rls",
+      "node-type": "database",
+      "name": "PostgreSQL 17 Tenant Store",
+      "description": "Tenant-isolated database protected by FORCE ROW LEVEL SECURITY."
+    },
+    {
+      "unique-id": "audit-ledger",
+      "node-type": "service",
+      "name": "WORM Evidence Ledger",
+      "description": "Immutable SHA-256 hash-chained compliance audit sink."
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "rel-billing-to-db",
+      "description": "Tenant-scoped persistence boundary enforced via SET LOCAL.",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "billing-service" },
+          "destination": { "node": "postgres17-rls" }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-billing-to-audit",
+      "description": "Append-only audit trail emission for invoice state changes.",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "billing-service" },
+          "destination": { "node": "audit-ledger" }
+        }
+      }
+    }
+  ],
+  "controls": {
+    "tenant-isolation-rls": {
+      "enabled": true,
+      "description": "Enforce PostgreSQL 17 FORCE RLS across every transaction boundary.",
+      "requirements": [
+        {
+          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "config": {
+            "control-id": "QA-11X-SEC-13",
+            "name": "Multi-Tenant RLS Enforcement",
+            "description": "Every tenant query executes under NOSUPERUSER NOBYPASSRLS."
+          }
+        }
+      ],
+      "nodes": ["billing-service", "postgres17-rls"],
+      "relationships": ["rel-billing-to-db"]
+    },
+    "worm-evidence-integrity": {
+      "enabled": true,
+      "description": "Preserve tamper-evident SHA-256 hash chains for compliance evidence.",
+      "requirements": [
+        {
+          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "config": {
+            "control-id": "QA-11X-SEC-14",
+            "name": "Deterministic WORM Audit Trail",
+            "description": "Append-only records linked via canonical SHA-256 digests."
+          }
+        }
+      ],
+      "nodes": ["billing-service", "audit-ledger"],
+      "relationships": ["rel-billing-to-audit"]
+    }
+  }
+}

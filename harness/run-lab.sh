@@ -41,6 +41,7 @@ Commands:
                                     Grade reverse-specs deliverables in ephemeral Docker
   dual-consumer                     Opt-in Python dual-consumer smoke without PYTHONPATH
   benchmark-selftest                Run opt-in agentic A/B benchmark offline self-tests
+  ecosystem [--with-live-hub]       Run 8-stage cross-repo E2E-01 + E2E-02 offline (<90s, :ro)
   all                               Run full lab verification sequentially (MCP + CLI + grader)
   clean                             Safely purge sandbox directory
   help                              Show this help message
@@ -484,6 +485,17 @@ case "${CMD}" in
     ensure_sandbox_dir
     run_docker_node /lab/benchmarks/agentic/run.mjs --selftest
     run_docker_node /lab/benchmarks/agentic/compare.mjs --selftest
+    ;;
+  ecosystem)
+    assert_rule_zero_concurrency
+    assert_pinned_digest "QA_NODE_IMAGE" "${QA_NODE_IMAGE}"
+    assert_pinned_digest "QA_PYTHON_IMAGE" "${QA_PYTHON_IMAGE}"
+    QA11X_UPSTREAM_DIR="${UPSTREAM_ABS}" \
+      SANDBOX_DIR="${SANDBOX_DIR}" \
+      QA_NODE_IMAGE="${QA_NODE_IMAGE}" \
+      QA_PYTHON_IMAGE="${QA_PYTHON_IMAGE}" \
+      QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS}" \
+      "${SCRIPT_DIR}/ecosystem/run-ecosystem.sh" "$@"
     ;;
   all)
     assert_no_extra_args "${CMD}" "$@"

@@ -7,12 +7,12 @@
 
 **Proyecto:** `qa-11x-lab` (`tecno-consultores/qa-11x-lab`)  
 **Plano de Control del Ecosistema:** [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem)  
-**Arquitectura:** Banco de Pruebas Local Multi-Stack y Polyrepo (`22` escenarios base + `benchmarks/agentic/` + E2E Cross-Repo del Ecosistema) ejecutado estrictamente en Docker efímero no-root fijado por digest (`QA_MAX_CONCURRENT_CONTAINERS=1`, cero `/var/run/docker.sock`, `$0` offline por defecto, soberanía `100%` local bajo `QA-GIT-GATE-01`)
+**Arquitectura:** Banco de Pruebas Local Multi-Stack y Polyrepo (`23` escenarios base y de ecosistema + `benchmarks/agentic/` + E2E Cross-Repo del Ecosistema) ejecutado estrictamente en Docker efímero no-root fijado por digest (`QA_MAX_CONCURRENT_CONTAINERS=1`, cero `/var/run/docker.sock`, `$0` offline por defecto, soberanía `100%` local bajo `QA-GIT-GATE-01`)
 
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
-> 3. **Historial Entregado (`v0.1.0`, Hito 1 `v0.2.0` Rule Zero y `results.json` `1.2.0`, Escenarios `01`–`22` y Paridad Milestone 42):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, Hito 1 `v0.2.0` Rule Zero y `results.json` `1.2.0`, Hito 2 `v0.3.0` `23-ecosystem-e2e-golden` y `E2E-01`/`E2E-02`/`--with-live-hub`, Escenarios `01`–`23` y Paridad Milestone 42):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
 
 ---
 
@@ -20,20 +20,9 @@
 
 | Hito | Alcance y Versión Objetivo | Prioridad · Ola · Dependencias | Estado | Progreso |
 | :--- | :--- | :--- | :---: | :---: |
-| **Hito 2** | `v0.3.0` — Escenario Dedicado `23-ecosystem-e2e-golden` y Harness Cross-Repo `E2E-01` / `E2E-02` (`< 90s` Offline) | Alta · Ola 3 · Ola 1 (`qa-testing-blueprints`, `qa-11x-fleet-sync`, Hito 1) + Ola 2 (5 satélites v0.2.0) + Ola 3 (`qa-11x-website`) | ⏳ Pendiente | `0%` |
-| **Hito 3** | `v1.0.0` — Congelación de Certificación del Ecosistema de 9 Repos y Paridad de Contratos | Media · Ola 3 · Hito 2 + congelación `v1.0.0` de los 6 satélites y `qa-testing-blueprints` | ⏳ Pendiente | `0%` |
+| **Hito 3** | `v1.0.0` — Congelación de Certificación del Ecosistema de 9 Repos y Paridad de Contratos | Media · Ola 3 · Hito 2 (`v0.3.0` entregado) + congelación `v1.0.0` de los 6 satélites y `qa-testing-blueprints` | ⏳ Pendiente | `0%` |
 
 ---
-
-## ⏳ Hito 2: `v0.3.0` — Escenario Dedicado `23-ecosystem-e2e-golden` y Harness Cross-Repo `E2E-01` / `E2E-02` (`< 90s` Offline)
-
-- [ ] Redactar especificación EARS `APPROVED` (`docs/specs/features/v030-ecosystem-e2e-chain.spec.md`, vinculada con `qa-11x-ecosystem/CONTRACTS.es.md`) antes de implementar.
-- [ ] Crear el escenario inmutable de solo lectura `scenarios/23-ecosystem-e2e-golden/` (preservando intacto `scenarios/07-compliant-enterprise-11x/`) con `.qa-11x.json` v3 (omitiendo deliberadamente `manifest.json` para ejercitar `manifest_sha256: null`), `architecture/service.calm.json`, `docs/specs/features/golden.spec.md` (`APPROVED` EARS + matriz de conformidad), `sbom.cyclonedx.json`, `.openvex.json`, transcripción sintética de sesión (que genera `.agents/.cache/forensics/case.json`) y `graphify-out/graph.json`.
-- [ ] Implementar `./harness/run-lab.sh ecosystem` orquestado desde host y el target `make verify-ecosystem` en `Makefile` ejecutando **E2E-01 (`golden-chain-offline`)** a través de los 8 eslabones secuenciales (`qa-11x` -> `qa-11x-fleet-sync` -> `qa-11x-ci-adapters` -> `qa-11x-compliance-bundle` -> `qa-11x-hub` dry-run/dominio -> `qa-11x-ui` MCP stdio vivo `:ro` -> `qa-11x-bench` -> `qa-11x-website` `sync-leaderboard.mjs --from-bench` + build SSG offline) sobre `/tmp/qa-11x-sandbox/ecosystem/<run>/bus/` en `< 90s` (`--network none`, `QA_MAX_CONCURRENT_CONTAINERS=1`, cero `docker.sock`).
-- [ ] Implementar **E2E-02 (`adversarial-chain-fail-closed`)** inyectando las 6 regresiones v0.1.0 (R1–R6) y mutantes adversarios en el bus de artefactos (atestación alterada, SARIF con `snippet`/secreto `SEC-06` y supresión `status: "rejected"`, `fleet.lock.json` sin certificar/con deriva, `bundle-manifest.json` con bit-flip, fingerprint truncado de 16 hex y `declared_metrics` falsificados en `results.json`) exigiendo rechazo cerrado (`rc != 0`) y Huella Cero en los 9 repositorios origen montados `:ro`.
-- [ ] Incorporar la bandera estrictamente opt-in `--with-live-hub` que levanta Compose efímero de `qa-11x-hub` sobre una red `internal: true` (`QA_OFFLINE=1`, PostgreSQL 17 `NOBYPASSRLS` + KeyDB + API) para validar paridad HTTP viva `POST /api/v1/ingest/*` y `/api/v1/dashboard/summary` manteniendo `make verify-ecosystem` por defecto en un solo contenedor y `< 90s`.
-
-**Criterios de Salida:** `make verify-ecosystem` ejecuta `E2E-01` + `E2E-02` en `< 90s` offline con `0` `docker.sock`, `$0` de gasto API, `6/6` aserciones de regresión R1–R6 en verde y `git status --porcelain` / hash SHA-256 de árbol intacto en los 9 repositorios `:ro`; `--with-live-hub` termina en `0` sobre `internal: true`.
 
 ## ⏳ Hito 3: `v1.0.0` — Congelación de Certificación del Ecosistema de 9 Repos y Paridad de Contratos
 

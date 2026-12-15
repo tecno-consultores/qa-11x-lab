@@ -1815,6 +1815,7 @@ async function verifyCompliantPolyglotReferenceScenario(client, toolSet, scenari
 
 const VALID_EXPECTED_KINDS = new Set([
   'ecosystem',
+  'ecosystem-e2e-golden',
   'ai-evals',
   'vibe-rescue',
   'compliant-reference',
@@ -1978,11 +1979,18 @@ function runGovernancePreflight() {
     'REQ-001: harness/verify-docker-images.mjs must remain socketless (zero docker CLI calls inside Node)'
   );
 
-  // REQ-002: Immutable @sha256: pinned defaults and QA-GIT-MODE-01 executable scripts
+  // REQ-002 / v0.3.0 REQ-005: Immutable @sha256: pinned defaults and QA-GIT-MODE-01 executable scripts
   assertPinnedImageDefaults(runLabTxt, 'harness/run-lab.sh');
   assertPinnedImageDefaults(fs.readFileSync(path.join(LAB_ROOT, 'Makefile'), 'utf8'), 'Makefile');
   assertExecutableShebangScripts('harness');
+  assertExecutableShebangScripts(path.join('harness', 'ecosystem'));
   assertExecutableShebangScripts(path.join('benchmarks', 'agentic'));
+  const ecoScriptTxt = fs.readFileSync(path.join(LAB_ROOT, 'harness', 'ecosystem', 'run-ecosystem.sh'), 'utf8');
+  assert.equal(
+    ecoScriptTxt.includes('/var/run/docker.sock'),
+    false,
+    'v0.3.0 REQ-005: /var/run/docker.sock must not appear in harness/ecosystem/run-ecosystem.sh'
+  );
 
   // REQ-004: Enterprise .qa-11x.json v3 and valid FINOS CALM architecture
   const cfg = readJsonFile(path.join(LAB_ROOT, '.qa-11x.json'));
@@ -2062,6 +2070,23 @@ async function runScenarioCheck(
     return verifyVibeRescueScenario(client, toolSet, scenarioDir, expected, repoDirs);
   }
   if (expected.kind === 'compliant-reference') {
+    return verifyCompliantReferenceScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'ecosystem-e2e-golden') {
+    const ecoExp = expected.ecosystem_expectations ?? {};
+    if (ecoExp.must_omit_manifest_json) {
+      assert.equal(
+        fs.existsSync(path.join(scenarioDir, 'manifest.json')),
+        false,
+        `REQ-001 (R1): ${scenarioDir} must deliberately omit manifest.json`
+      );
+    }
+    for (const rel of ecoExp.required_files ?? []) {
+      assert.ok(
+        fs.existsSync(path.join(scenarioDir, rel)),
+        `REQ-001: ${scenarioDir} missing required ecosystem artifact '${rel}'`
+      );
+    }
     return verifyCompliantReferenceScenario(client, toolSet, scenarioDir, expected, repoDirs);
   }
   if (expected.kind === 'security-and-tms') {

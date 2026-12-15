@@ -1,0 +1,59 @@
+{
+  "scenario": "23-ecosystem-e2e-golden",
+  "kind": "ecosystem-e2e-golden",
+  "description": "Immutable enterprise consumer benchmark deliberately omitting manifest.json (R1) and supplying CALM, EARS spec, CycloneDX SBOM (R5), OpenVEX, Graphify AST, and synthetic session transcript (R3) for the 8-stage cross-repo E2E-01/E2E-02 harness.",
+  "subprojects": {
+    ".": {
+      "expected_stacks": ["python"],
+      "strict_flags": {
+        "mypy_strict": true
+      }
+    }
+  },
+  "security_audit_expectations": {
+    "expected_passed": true,
+    "max_high_or_critical_findings": 0,
+    "forbidden_rule_ids": [
+      "SEC-01",
+      "SEC-03",
+      "SEC-06",
+      "SEC-10",
+      "SEC-13",
+      "SEC-14",
+      "QA-COV-01"
+    ]
+  },
+  "calm_expectations": {
+    "architecture_path": "architecture/service.calm.json",
+    "expected_valid": true,
+    "min_nodes": 3
+  },
+  "test_pyramid_expectations": {
+    "max_orphan_source_files": 0,
+    "required_covered_layers": [1, 2, 3]
+  },
+  "certify_expectations": {
+    "expected_gate_passed": true,
+    "expected_effective_tier": "enterprise",
+    "expected_passed_checks": [
+      "zero_unmerged_examples",
+      "zero_secrets_exposed",
+      "json_integrity",
+      "ast_topology_clean",
+      "security_stig_owasp_clean",
+      "documentation_synced"
+    ]
+  },
+  "ecosystem_expectations": {
+    "must_omit_manifest_json": true,
+    "required_files": [
+      ".qa-11x.json",
+      "architecture/service.calm.json",
+      "docs/specs/features/golden.spec.md",
+      "sbom.cyclonedx.json",
+      ".openvex.json",
+      "graphify-out/graph.json",
+      "fixtures/session-transcript.jsonl"
+    ]
+  }
+}

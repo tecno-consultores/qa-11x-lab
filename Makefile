@@ -14,6 +14,7 @@ QA_MAX_CONCURRENT_CONTAINERS ?= 1
 SCENARIO ?=
 ANALYSIS_DIR ?=
 STRICT_PRESENT ?= 0
+WITH_LIVE_HUB ?= 0
 
 LAB_ENV := \
 	QA11X_UPSTREAM_DIR="$(abspath $(QA11X_UPSTREAM_DIR))" \
@@ -25,8 +26,9 @@ LAB_ENV := \
 
 SCENARIO_FLAG := $(if $(strip $(SCENARIO)),--scenario "$(strip $(SCENARIO))",)
 STRICT_PRESENT_FLAG := $(if $(filter 1 true yes,$(STRICT_PRESENT)),--strict-present,)
+LIVE_HUB_FLAG := $(if $(filter 1 true yes,$(WITH_LIVE_HUB)),--with-live-hub,)
 
-.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-mutations-only verify-resources verify-cli verify-images verify-reverse-specs-selftest grade-reverse-specs verify-dual-consumer verify-all benchmark-selftest clean
+.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-mutations-only verify-resources verify-cli verify-images verify-reverse-specs-selftest grade-reverse-specs verify-dual-consumer verify-ecosystem verify-all benchmark-selftest clean
 
 help:
 	@echo "qa-11x-lab — Ground-Truth Testbed for @sinfallas/mcp-qa-11x"
@@ -44,6 +46,7 @@ help:
 	@echo "  make verify-reverse-specs-selftest           Run deterministic reverse-specs grader self-test (10/10)"
 	@echo "  make grade-reverse-specs SCENARIO=<name> ANALYSIS_DIR=<dir>  Grade reverse-specs deliverables in Docker"
 	@echo "  make verify-dual-consumer                    Opt-in Python dual-consumer parity smoke (no PYTHONPATH)"
+	@echo "  make verify-ecosystem [WITH_LIVE_HUB=1]      Run 8-stage cross-repo E2E-01 + E2E-02 offline (<90s, :ro)"
 	@echo "  make verify-all                              Run full lab verification sequentially (MCP + CLI + grader)"
 	@echo "  make benchmark-selftest                      Run opt-in agentic benchmark offline self-tests"
 	@echo "  make clean                                   Safely purge $(SANDBOX_DIR)"
@@ -91,6 +94,9 @@ grade-reverse-specs:
 
 verify-dual-consumer:
 	@$(LAB_ENV) ./harness/run-lab.sh dual-consumer
+
+verify-ecosystem:
+	@$(LAB_ENV) ./harness/run-lab.sh ecosystem $(LIVE_HUB_FLAG)
 
 verify-all:
 	@$(LAB_ENV) ./harness/run-lab.sh all

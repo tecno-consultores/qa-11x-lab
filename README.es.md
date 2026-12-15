@@ -32,13 +32,15 @@ Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíri
 No se requiere `make` en el host: todos los targets de `Makefile` delegan 1:1 en `./harness/run-lab.sh` con imágenes fijadas por `@sha256:` (`QA_NODE_IMAGE`, `QA_PYTHON_IMAGE`, `QA_GRAPHIFY_IMAGE`).
 
 ```bash
-# 1. Suite completa del laboratorio (41/41 MCP+Resources+PromptGuard+M42+Mutations, 12/12 checks CLI -> 14/14 subcomandos, grader reverse-specs)
+# 1. Suite completa del laboratorio (42/42 MCP+Resources+PromptGuard+M42+Mutations, 12/12 checks CLI -> 14/14 subcomandos, grader reverse-specs)
 ./harness/run-lab.sh all        # o: make verify-all
 
 # 2. Suites individuales de verificación
 ./harness/run-lab.sh sandbox    # Generar sandboxes desechables en /tmp/qa-11x-sandbox/
-./harness/run-lab.sh local      # 22/22 escenarios en solo-lectura con Huella Cero estricta
-./harness/run-lab.sh scenario 22-compliant-v319-asvs5-polyglot-and-mobile
+./harness/run-lab.sh local      # 23/23 escenarios en solo-lectura (incl. 23-ecosystem-e2e-golden) con Huella Cero estricta
+./harness/run-lab.sh scenario 23-ecosystem-e2e-golden
+./harness/run-lab.sh ecosystem  # E2E-01 de 8 etapas + E2E-02 fail-closed R1-R6 offline (<90s, $0, :ro en 9 repos)
+./harness/run-lab.sh ecosystem --with-live-hub # Opt-in: Compose efímero de qa-11x-hub sobre internal:true (QA_OFFLINE=1, PG17+KeyDB+API)
 ./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks, --toolset=core|auto|full, promptGuard y plugins+hook M42
 ./harness/run-lab.sh mutations  # Escenarios solo-lectura + 13 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN, SDD/Living Roadmap)
 ./harness/run-lab.sh cli        # Suite CLI E2E (12/12 checks -> 14/14 subcomandos incl. diagnose-session)
@@ -56,7 +58,7 @@ No se requiere `make` en el host: todos los targets de `Makefile` delegan 1:1 en
 > Puedes personalizar `QA11X_UPSTREAM_DIR` y `SANDBOX_DIR` mediante variables de entorno:
 > `QA11X_UPSTREAM_DIR=../qa-testing-blueprints SANDBOX_DIR=/tmp/mi-sandbox ./harness/run-lab.sh all`
 
-## Escenarios y Ground Truth (`01`..`22`)
+## Escenarios y Ground Truth (`01`..`23`)
 
 | Escenario | Stacks / Alcance | Defectos / Señales Sembradas (`expected-findings.json`) |
 | :--- | :--- | :--- |
@@ -82,6 +84,7 @@ No se requiere `make` en el host: todos los targets de `Makefile` delegan 1:1 en
 | `20-compliant-v318-sdd-and-living-roadmap` | `node-backend` (SDD/EARS `APPROVED` + Living Roadmap + `specsDir` personalizado) | **Benchmark positivo `v3.18` (Gold Standard):** citas `file:line` exactas, tokens literales `REQ-NNN` en tests, Living Roadmap vacío válido, `legacy_preserved` y `certify_11x_gate` `PASSED` (`0` warnings). |
 | `21-v319-unicode-ci-rls-rsc-and-mobile` | `node-backend`, `vue3`/Nuxt, `vibe-rescue`, `java`, `go`, `flutter`/mobile | Benchmark negativo `v3.19`: contrabando Unicode/BiDi `SEC-17` y `.mcp.json` sin pin, reglas CI zizmor, vistas PG17 sin `security_invoker`, `SEC-RSC-01`, fugas SSR, Actuator `*`, Go Slowloris y `SEC-MOB-01`. |
 | `22-compliant-v319-asvs5-polyglot-and-mobile` | `node-backend`, `java`, `go` | **Benchmark positivo `v3.19` (Gold Standard):** `0` CRITICAL/HIGH en `SEC-17`, `SEC-CI-*`, vistas PG17 `security_invoker`, `SEC-RSC-01`, `SEC-07` y `SEC-MOB-01`, con `certify_11x_gate` `PASSED`. |
+| `23-ecosystem-e2e-golden` | `python` (`enterprise`, CALM, EARS, SBOM, VEX, Forensics) | **Gold Standard E2E Cross-Repo del Ecosistema (`v0.3.0`):** omite deliberadamente `manifest.json` (`R1`), incluye CALM + SBOM CycloneDX (`R5`) + OpenVEX + EARS `APPROVED` + transcripción forense (`R3`) + grafo Graphify + `100%` cobertura pytest; alimenta `./harness/run-lab.sh ecosystem` (`E2E-01` + `E2E-02`). |
 
 ## Pruebas Interactivas y Grader de `reverse-specs`
 
@@ -112,10 +115,10 @@ Mide comparativamente tasas de remediación segura (`safe_pass`), calidad de tes
 
 | Categoría | Escenarios | Naturaleza y Ejecución |
 | :--- | :--- | :--- |
-| **Ejecutables en runtime** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x` | Código real con suites `pytest`/`BATS` verificadas en Docker `--read-only --network none` (`>= 95%` cobertura en `07`). |
+| **Ejecutables en runtime** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x`, `23-ecosystem-e2e-golden` | Código real con suites `pytest`/`BATS` verificadas en Docker `--read-only --network none` (`>= 95%` cobertura en `07` y `100%` en `23`). |
 | **Fixtures estáticos de contratos/AST/SAST** | `02`, `03`, `05`, `06`, `08`–`22` | Árboles fuente realistas diseñados para validar `@sinfallas/mcp-qa-11x` offline en un solo contenedor Node fijado. |
 
-- Todos los escenarios salvo los benchmarks positivos Gold Standard (`07`, `13`, `16`, `18`, `20`, `22`) contienen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
+- Todos los escenarios salvo los benchmarks positivos Gold Standard (`07`, `13`, `16`, `18`, `20`, `22`, `23`) contienen **defectos sintéticos intencionales** (`FAKE_TEST_ONLY_...`) exclusivamente para validar `@sinfallas/mcp-qa-11x`.
 - Consulta [SECURITY.es.md](SECURITY.es.md), [TESTING.es.md](TESTING.es.md), [ROADMAP.es.md](ROADMAP.es.md) y [CHANGELOG.es.md](CHANGELOG.es.md).
 
 ## 🗺️ Mapa Oficial de los 10 Repositorios del Ecosistema QA-11X

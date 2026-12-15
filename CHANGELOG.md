@@ -9,6 +9,14 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+### Added
+- **Milestone 2 (`v0.3.0`) — Dedicated `23-ecosystem-e2e-golden` Scenario & Cross-Repo `E2E-01` / `E2E-02` Harness (`SPEC-LAB-V030-ECOSYSTEM-E2E-CHAIN`):**
+  - Authored `APPROVED` EARS feature specification [`docs/specs/features/v030-ecosystem-e2e-chain.spec.md`](docs/specs/features/v030-ecosystem-e2e-chain.spec.md) (`REQ-001`..`REQ-006`) aligned with all `11/11` frozen cross-repo contracts and `R1`–`R6` regression guards in `qa-11x-ecosystem/CONTRACTS.md`.
+  - Added immutable read-only scenario `scenarios/23-ecosystem-e2e-golden/` (preserving `scenarios/01`..`22` untouched) with `.qa-11x.json` v3 (`tier: "enterprise"`, deliberately omitting `manifest.json` for `R1`), FINOS CALM `architecture/service.calm.json` (`R5`), `APPROVED` EARS `docs/specs/features/golden.spec.md`, `sbom.cyclonedx.json` (`R5`), `.openvex.json`, synthetic session transcript (`R3`), `graphify-out/graph.json`, `100%`-covered minimal Python source/tests, and `expected-findings.json` (`kind: "ecosystem-e2e-golden"`).
+  - Implemented host-orchestrated `./harness/run-lab.sh ecosystem` (`make verify-ecosystem`) and modular scripts under `harness/ecosystem/` executing **E2E-01 (`golden-chain-offline`, 8 stages)** and **E2E-02 (`adversarial-chain-fail-closed`, `R1`–`R6`, `SEC-06`, compliance bit-flip, UI/bench/website tampering + `9/9` Zero-Footprint)** strictly offline (`--network none`, `QA_MAX_CONCURRENT_CONTAINERS=1`, `0` `docker.sock`, `$0`, `~15s` warm `< 90s` budget) with all `9` functional sibling repositories mounted `:ro`.
+  - Added opt-in `--with-live-hub` flag (`WITH_LIVE_HUB=1 make verify-ecosystem`) booting `qa-11x-hub`'s ephemeral Compose stack on an `internal: true` network (`QA_OFFLINE=1`, PostgreSQL 17 `NOBYPASSRLS` + KeyDB + FastAPI API, guaranteed `trap EXIT` teardown) to verify live `6/6` `POST /api/v1/ingest/*` (`HTTP 201`), `GET /api/v1/dashboard/summary` (`HTTP 200`), and server-side `SEC-06` raw-snippet SARIF rejection (`HTTP 422`).
+  - Updated FINOS CALM [`architecture/qa-11x-lab.calm.json`](architecture/qa-11x-lab.calm.json) (`v0.3.0`) with `lab-ecosystem-e2e-orchestrator` and active `QA-E2E-ZERO-FOOTPRINT` control, and extended `harness/verify-local-mcp.mjs` preflight (`42/42` checks) to enforce `23-ecosystem-e2e-golden`, zero `docker.sock`, and `QA-GIT-MODE-01` across `harness/ecosystem/`.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

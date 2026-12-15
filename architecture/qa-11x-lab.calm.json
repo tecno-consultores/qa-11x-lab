@@ -3,8 +3,8 @@
   "metadata": [
     {
       "qa-11x": {
-        "standard": "QA-11X v3.20",
-        "version": "0.2.0",
+        "standard": "QA-11X v3.21",
+        "version": "0.3.0",
         "project": "qa-11x-lab",
         "tier": "enterprise",
         "owner": "Tecno Consultores"
@@ -27,7 +27,7 @@
       "unique-id": "lab-mcp-cli-verifier",
       "node-type": "service",
       "name": "Socketless MCP, CLI & Image-Plan Verifier (QA_NODE_IMAGE / QA_PYTHON_IMAGE)",
-      "description": "Ephemeral offline Node 26 and Python 3.15 containers verifying 22/22 scenarios, 20/20 MCP tools, 13/13 resources, 14/14 CLI commands, reverse-specs grader self-tests, and socketless image-probe plans.",
+      "description": "Ephemeral offline Node 26 and Python 3.15 containers verifying 23/23 scenarios (incl. 23-ecosystem-e2e-golden), 20/20 MCP tools, 13/13 resources, 14/14 CLI commands, reverse-specs grader self-tests, and socketless image-probe plans.",
       "interfaces": [
         {
           "unique-id": "verifier-stdio-mcp"
@@ -60,10 +60,24 @@
       ]
     },
     {
+      "unique-id": "lab-ecosystem-e2e-orchestrator",
+      "node-type": "service",
+      "name": "Cross-Repo Ecosystem E2E Chain (E2E-01 / E2E-02 & Opt-In Live Hub)",
+      "description": "Host-orchestrated 8-stage sequential offline E2E harness (harness/ecosystem/run-ecosystem.sh) chaining real artifacts across all 9 functional QA-11X repos mounted :ro through /tmp/qa-11x-sandbox/ecosystem/<run>/bus/, running R1-R6 adversarial fail-closed mutants (E2E-02) in <90s ($0), plus opt-in --with-live-hub Compose over an internal:true network.",
+      "interfaces": [
+        {
+          "unique-id": "ecosystem-e2e-bus"
+        },
+        {
+          "unique-id": "ecosystem-live-hub-internal"
+        }
+      ]
+    },
+    {
       "unique-id": "lab-sandbox-scenarios",
       "node-type": "database",
-      "name": "Immutable Scenarios (01..22) & Disposable Sandbox (/tmp/qa-11x-sandbox)",
-      "description": "Read-only Ground-Truth scenario corpus copied into disposable per-subproject Git sandboxes enforcing Zero-Footprint (:ro) and synthetic-only secret markers.",
+      "name": "Immutable Scenarios (01..23) & Disposable Sandbox (/tmp/qa-11x-sandbox)",
+      "description": "Read-only Ground-Truth scenario corpus (01..22 plus dedicated 23-ecosystem-e2e-golden) copied into disposable per-subproject Git sandboxes enforcing Zero-Footprint (:ro) and synthetic-only secret markers.",
       "interfaces": [
         {
           "unique-id": "sandbox-fs-ro"
@@ -176,6 +190,48 @@
           }
         }
       }
+    },
+    {
+      "unique-id": "rel-orchestrator-to-ecosystem-e2e",
+      "description": "Host Bash orchestrates 8 sequential single-container stages (E2E-01) and R1-R6 adversarial mutants (E2E-02) offline (<90s) plus opt-in --with-live-hub over internal:true Compose.",
+      "protocol": "LOCAL",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "lab-host-orchestrator",
+            "interfaces": [
+              "host-docker-cli"
+            ]
+          },
+          "destination": {
+            "node": "lab-ecosystem-e2e-orchestrator",
+            "interfaces": [
+              "ecosystem-e2e-bus"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-ecosystem-e2e-to-sandbox",
+      "description": "Cross-repo E2E mounts all 9 functional sibling repositories strictly read-only (:ro), copying 23-ecosystem-e2e-golden into disposable /tmp/qa-11x-sandbox/ecosystem/<run>/ with pre/post Git Zero-Footprint checks.",
+      "protocol": "LOCAL",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "lab-ecosystem-e2e-orchestrator",
+            "interfaces": [
+              "ecosystem-e2e-bus"
+            ]
+          },
+          "destination": {
+            "node": "lab-sandbox-scenarios",
+            "interfaces": [
+              "sandbox-fs-ro"
+            ]
+          }
+        }
+      }
     }
   ],
   "controls": {
@@ -185,12 +241,14 @@
         "lab-host-orchestrator",
         "lab-mcp-cli-verifier",
         "lab-graphify-runner",
-        "lab-agentic-bench-runner"
+        "lab-agentic-bench-runner",
+        "lab-ecosystem-e2e-orchestrator"
       ],
       "relationships": [
         "rel-orchestrator-to-verifier",
         "rel-orchestrator-to-graphify",
-        "rel-orchestrator-to-bench"
+        "rel-orchestrator-to-bench",
+        "rel-orchestrator-to-ecosystem-e2e"
       ],
       "requirements": [
         {
@@ -241,6 +299,28 @@
             "control-id": "QA-BENCH-R4",
             "name": "Results v1.2.0 Provenance & Anti-Placebo Gate",
             "description": "Require selftest_passed === true, full 64-hex SHA-256 arm_fingerprints, runs_per_task with runs_per_cell alias, and frozen runner enum claude|codex|custom."
+          }
+        }
+      ]
+    },
+    "ecosystem-e2e-zero-footprint": {
+      "description": "Cross-repo E2E-01 and E2E-02 mount all 9 functional sibling repositories strictly :ro, validate all 11 frozen contracts and R1-R6 regression guards offline (<90s), run opt-in --with-live-hub exclusively over internal:true networks with EXIT teardown, and assert identical pre/post Git HEAD and porcelain status across every source repo.",
+      "nodes": [
+        "lab-host-orchestrator",
+        "lab-ecosystem-e2e-orchestrator",
+        "lab-sandbox-scenarios"
+      ],
+      "relationships": [
+        "rel-orchestrator-to-ecosystem-e2e",
+        "rel-ecosystem-e2e-to-sandbox"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-E2E-ZERO-FOOTPRINT",
+            "name": "Cross-Repo E2E Zero-Footprint & R1-R6 Adversarial Gate",
+            "description": "Enforce :ro mounts across all 9 repos, fail-closed rejection of R1-R6 and SEC-06 mutants, <90s warm offline budget, and internal:true network isolation for opt-in --with-live-hub."
           }
         }
       ]

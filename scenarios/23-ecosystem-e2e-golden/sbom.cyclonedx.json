@@ -1,0 +1,38 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:11111111-2222-4333-8444-555555555555",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-15T00:00:00Z",
+    "component": {
+      "type": "application",
+      "name": "ecosystem-e2e-golden",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/ecosystem-e2e-golden@1.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "name": "ecosystem-e2e-golden",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/ecosystem-e2e-golden@1.0.0"
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "id": "CVE-2026-99999",
+      "analysis": {
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "Synthetic non-reachable component fixture verified offline."
+      },
+      "affects": [
+        {
+          "ref": "pkg:pypi/ecosystem-e2e-golden@1.0.0"
+        }
+      ]
+    }
+  ]
+}

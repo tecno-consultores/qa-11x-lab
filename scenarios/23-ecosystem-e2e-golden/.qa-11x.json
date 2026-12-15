@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "tier": "enterprise",
+  "tierConfirmedByUser": true,
+  "lang": "en",
+  "stacks": ["python"],
+  "ruleZeroEphemeralDocker": true,
+  "roadmapPolicy": "living",
+  "specsDir": "docs/specs/features",
+  "governanceDocs": {
+    "CHANGELOG.md": "enabled",
+    "TESTING.md": "enabled",
+    "SECURITY.md": "enabled",
+    "ROADMAP.md": "enabled",
+    "architecture/calm.json": "enabled"
+  }
+}

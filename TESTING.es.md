@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) -->
 
-# 🛡️ Estrategia y Cuadro de Pruebas (`TESTING.es.md`) — `qa-11x-lab` (`v0.2.0`)
+# 🛡️ Estrategia y Cuadro de Pruebas (`TESTING.es.md`) — `qa-11x-lab` (`v0.3.0`)
 
 > 🌐 **Idioma:** [🇬🇧 English (Canonical)](TESTING.md) · **Español (Espejo 1:1)**
 
@@ -11,8 +11,10 @@
 
 ## Comandos de Verificación
 
-- `./harness/run-lab.sh all` (o `make verify-all`): ejecuta secuencialmente `verify-local-mcp.mjs --all` (`41/41`, incluyendo preflight de gobernanza `REQ-001`, `REQ-002`, `REQ-004`, `REQ-005`, `REQ-006`), `verify-cli.mjs` (`12/12` checks -> `14/14` subcomandos incl. `diagnose-session`) y `verify-reverse-specs-output.mjs --self-test` (`10/10` mutantes negativos).
-- `./harness/run-lab.sh local`: ejecuta escenarios `01`..`22` en modo solo-lectura con aserción estricta de Huella Cero (`git status --porcelain` limpio).
+- `./harness/run-lab.sh all` (o `make verify-all`): ejecuta secuencialmente `verify-local-mcp.mjs --all` (`42/42`, incluyendo `23-ecosystem-e2e-golden` y preflight de gobernanza `REQ-001`..`REQ-006`), `verify-cli.mjs` (`12/12` checks -> `14/14` subcomandos incl. `diagnose-session`) y `verify-reverse-specs-output.mjs --self-test` (`10/10` mutantes negativos).
+- `./harness/run-lab.sh local`: ejecuta escenarios `01`..`23` en modo solo-lectura con aserción estricta de Huella Cero (`git status --porcelain` limpio).
+- `./harness/run-lab.sh ecosystem` (o `make verify-ecosystem`): ejecuta **E2E-01** (`8/8` etapas secuenciales encadenando artefactos reales entre los `9` repositorios hermanos `:ro` vía `/tmp/qa-11x-sandbox/ecosystem/<run>/bus/`) + **E2E-02** (mutantes adversarios fail-closed para `R1`–`R6`, `SEC-06`, bit-flip de compliance y manipulación UI/bench/website + `9/9` Huella Cero) estrictamente offline (`--network none`, `QA_MAX_CONCURRENT_CONTAINERS=1`, `$0`, verificado en `~15s` en caliente `< 90s`).
+- `./harness/run-lab.sh ecosystem --with-live-hub` (o `WITH_LIVE_HUB=1 make verify-ecosystem`): integración viva opt-in levantando Compose efímero de `qa-11x-hub` en una red `internal: true` (`QA_OFFLINE=1`, PostgreSQL 17 `NOBYPASSRLS` + KeyDB + FastAPI API, limpieza garantizada por `trap EXIT`), verificando `6/6` `POST /api/v1/ingest/*` (`HTTP 201`), `GET /api/v1/dashboard/summary` (`HTTP 200`) y rechazo `SEC-06` en servidor ante snippets crudos (`HTTP 422`, verificado en `~48s`).
 - `./harness/run-lab.sh graphs [--scenario <name>]` (o `make verify-local-graphs`): Bash en host precalcula secuencialmente cachés AST Graphify por subproyecto (`QA_GRAPHIFY_IMAGE` `:ro` -> `analisis/.graphs/<slug>/`) y luego ejecuta `verify-local-mcp.mjs --with-graphs --precomputed-graphs` sin socket verificando estado `REUSED_CACHED` y hallazgos estructurales/ciclos AST.
 - `./harness/run-lab.sh mutations`: ejecuta escenarios solo-lectura más `13` flujos mutantes/gobernanza (`20/20` tools MCP, `fetch_blueprint_bundle` en `7` stacks, `bootstrap_or_merge_11x` políglota + Vitest 4 `coverage.include`, limpieza segura en 3 niveles, compuerta criptográfica `RED -> GREEN`, anclaje `spec_path` en `session_flight_recorder` y ciclo SDD/EARS + Living Roadmap).
 - `./harness/run-lab.sh resources`: valida `13/13` MCP resources (`?lang=es|en`), `15/15` stacks en manifest + artefactos M42, READMEs bilingües políglotas, rechazo de URIs inválidas, `--toolset=core|auto|full`, `sec:prompt-guard` (incl. contrabando Unicode `U+E0100..U+E01EF`) y `m42:plugins-and-session-hook`.
@@ -25,9 +27,9 @@
 ## Verificación de Gobernanza y Arquitectura
 
 - **Arquitectura FINOS CALM:** Validada mediante `validate_calm_architecture` sobre `architecture/qa-11x-lab.calm.json` y verificada en `harness/verify-local-mcp.mjs` (`runGovernancePreflight`).
-- **Conformidad SDD/EARS y Hoja de Ruta Viva:** Validada dentro de `QA_PYTHON_IMAGE` fijado (`--network none`) mediante `verify_spec_conformance.py` (`docs/specs/features/v020-rule-zero-and-results-v12.spec.md`) y `verify_roadmap_consistency.py --workspace . --require-living-roadmap`.
+- **Conformidad SDD/EARS y Hoja de Ruta Viva:** Validada dentro de `QA_PYTHON_IMAGE` fijado (`--network none`) mediante `verify_spec_conformance.py` (`docs/specs/features/v020-rule-zero-and-results-v12.spec.md` y `docs/specs/features/v030-ecosystem-e2e-chain.spec.md`) y `verify_roadmap_consistency.py --workspace . --require-living-roadmap`.
 
 ## Inmutabilidad y Alcance de Benchmarks
 
-- **Ejecutables en runtime vs. fixtures estáticos:** `01/api-fastapi`, `04-python-cli-and-bash` y `07-compliant-enterprise-11x` (validado en `sinfallas/base-python-uv:3.15` fijado `--read-only --network none` con `pytest --cov=src --cov-fail-under=95`, `ruff C901 <= 5` y `mypy --strict`) son ejecutables en runtime; los demás subproyectos son fixtures estáticos de contratos/SAST/AST para mantener `./harness/run-lab.sh all` determinista en 1 sola imagen Node fijada.
-- Los directorios bajo `scenarios/01-*`..`22-*` (`07-*`, `13-*`, `16-*`, `18-*`, `20-*` y `22-*` son benchmarks positivos Gold Standard anti falsos positivos) son **inmutables** y no deben modificarse salvo al actualizar intencionalmente una especificación junto con su `expected-findings.json`.
+- **Ejecutables en runtime vs. fixtures estáticos:** `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x` y `23-ecosystem-e2e-golden` (validados en `sinfallas/base-python-uv:3.15` fijado `--read-only --network none` con `pytest --cov=src --cov-fail-under=95`, `ruff C901 <= 5` y `mypy --strict`) son ejecutables en runtime; los demás subproyectos son fixtures estáticos de contratos/SAST/AST para mantener `./harness/run-lab.sh all` determinista en 1 sola imagen Node fijada.
+- Los directorios bajo `scenarios/01-*`..`23-*` (`07-*`, `13-*`, `16-*`, `18-*`, `20-*`, `22-*`, `23-*` son benchmarks positivos Gold Standard anti falsos positivos) son **inmutables** y no deben modificarse salvo al actualizar intencionalmente una especificación junto con su `expected-findings.json`.
