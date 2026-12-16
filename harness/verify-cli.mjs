@@ -157,7 +157,14 @@ function checkDoctorAndAudit() {
     Array.isArray(sarif.runs[0]?.results) && sarif.runs[0].results.length >= 3,
     `Expected >= 3 SARIF results in audit(08 --sarif), got ${sarif.runs[0]?.results?.length}`
   );
-  return `doctor=OK, audit07=PASS, audit08=${rules08.size}rules+SARIF(${sarif.runs[0].results.length})`;
+  for (const r of sarif.runs[0].results) {
+    assert.match(
+      String(r.partialFingerprints?.primaryLocationLineHash ?? ''),
+      /^[0-9a-f]{64}$/,
+      `M43 SARIF result missing 64-hex partialFingerprints.primaryLocationLineHash: ${JSON.stringify(r)}`
+    );
+  }
+  return `doctor=OK, audit07=PASS, audit08=${rules08.size}rules+SARIF(${sarif.runs[0].results.length},fingerprints=64hex)`;
 }
 
 function checkCertifyPassAndFail() {
@@ -722,6 +729,7 @@ function checkM42DiagnoseSession() {
     );
     assert.equal(analyzeRes.status, 0, `diagnose-session analyze failed: ${analyzeRes.stderr}\n${analyzeRes.stdout}`);
     const parsed = parseJsonStdout(analyzeRes, 'diagnose-session(analyze)');
+    assert.equal(parsed.schema_version, '1.0.0', `M43 diagnose-session expected schema_version 1.0.0, got ${parsed.schema_version}`);
     assert.equal(parsed.mode, 'analyze');
     assert.equal(parsed.redact, 'evidence');
     const summary = parsed.report?.dimensions_summary ?? {};
@@ -747,6 +755,10 @@ function checkM42DiagnoseSession() {
       assert.equal(mode, 0o600, `Expected 0600 permissions on ${name}, got 0o${mode.toString(8)}`);
       const content = fs.readFileSync(fpath, 'utf8');
       assert.equal(content.includes(fakeSecret), false, `Exported ${name} leaked secret token`);
+      if (name === 'case.json') {
+        const exportedCase = JSON.parse(content);
+        assert.equal(exportedCase.schema_version, '1.0.0', 'M43 exported case.json must have schema_version 1.0.0');
+      }
     }
 
     const traversalRes = runCli(
@@ -778,6 +790,105 @@ function checkM42DiagnoseSession() {
   }
 }
 
+function checkM44DoctorFleetLock() {
+  const tmpRoot = path.join(sandboxDir, '.cli-tmp-m44-fleet-lock');
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.mkdirSync(tmpRoot, { recursive: true });
+  try {
+    const goodDigest = `sha256:${'a'.repeat(64)}`;
+    const driftedDigest = `sha256:${'b'.repeat(64)}`;
+    const lockPath = path.join(tmpRoot, 'fleet.lock.json');
+    const composePath = path.join(tmpRoot, 'docker-compose.qa.yml');
+
+    const writeLock = (digest, certified) => {
+      fs.writeFileSync(
+        lockPath,
+        JSON.stringify(
+          {
+            schema_version: '1.0',
+            manifest_sha256: `sha256:${'c'.repeat(64)}`,
+            certified_at: certified ? '2026-12-15T00:00:00Z' : null,
+            images: [
+              {
+                id: 'python-uv-3.15',
+                group: 'qa-11x',
+                repo: 'sinfallas/base-python-uv',
+                tag: '3.15',
+                digest,
+                platforms: ['linux/amd64', 'linux/arm64'],
+                certified,
+              },
+            ],
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
+    };
+
+    const opts = { cwd: tmpRoot, env: { QA11X_WORKSPACE_ROOTS: tmpRoot } };
+
+    // 1. Nominal pinned match -> fleet_lock.status === 'PASSED', 0 FLEET-LOCK blockers
+    fs.writeFileSync(
+      composePath,
+      `services:\n  qa:\n    image: sinfallas/base-python-uv:3.15@${goodDigest}\n`,
+      'utf8'
+    );
+    writeLock(goodDigest, true);
+    const okRes = runCli(['doctor', '--dir', tmpRoot, '--offline', '--fleet-lock', 'fleet.lock.json', '--json'], opts);
+    const okJson = parseJsonStdout(okRes, 'doctor(--fleet-lock ok)');
+    assert.equal(okJson.fleet_lock?.status, 'PASSED', `Expected fleet_lock PASSED: ${okRes.stdout}`);
+    assert.equal(okJson.fleet_lock?.matched_count, 1, `Expected matched_count=1: ${okRes.stdout}`);
+    assert.equal(
+      (okJson.blockers ?? []).some((b) => String(b).includes('FLEET-LOCK')),
+      false,
+      `Unexpected FLEET-LOCK blocker on matching digest: ${okRes.stdout}`
+    );
+
+    // 2. Drifted digest -> exit non-zero, fleet_lock.status === 'FAILED', drifted=1
+    writeLock(driftedDigest, true);
+    const driftRes = runCli(['doctor', '--dir', tmpRoot, '--offline', '--fleet-lock', 'fleet.lock.json', '--json'], opts);
+    assert.notEqual(driftRes.status, 0, 'doctor --fleet-lock must fail closed on drifted digest');
+    const driftJson = parseJsonStdout(driftRes, 'doctor(--fleet-lock drift)');
+    assert.equal(driftJson.fleet_lock?.status, 'FAILED');
+    assert.equal(driftJson.fleet_lock?.drifted?.length, 1);
+
+    // 3. Uncertified lockfile -> exit non-zero, uncertified=1
+    writeLock(goodDigest, false);
+    const uncertRes = runCli(['doctor', '--dir', tmpRoot, '--offline', '--fleet-lock', 'fleet.lock.json', '--json'], opts);
+    assert.notEqual(uncertRes.status, 0, 'doctor --fleet-lock must fail closed when certified !== true');
+    const uncertJson = parseJsonStdout(uncertRes, 'doctor(--fleet-lock uncertified)');
+    assert.equal(uncertJson.fleet_lock?.status, 'FAILED');
+    assert.equal(uncertJson.fleet_lock?.uncertified?.length, 1);
+
+    // 4. Unpinned image reference -> exit non-zero, unpinned=1
+    writeLock(goodDigest, true);
+    fs.writeFileSync(composePath, 'services:\n  qa:\n    image: sinfallas/base-python-uv:3.15\n', 'utf8');
+    const unpinRes = runCli(['doctor', '--dir', tmpRoot, '--offline', '--fleet-lock', 'fleet.lock.json', '--json'], opts);
+    assert.notEqual(unpinRes.status, 0, 'doctor --fleet-lock must fail closed on unpinned image');
+    const unpinJson = parseJsonStdout(unpinRes, 'doctor(--fleet-lock unpinned)');
+    assert.equal(unpinJson.fleet_lock?.unpinned?.length, 1);
+
+    // 5. Duplicate JSON keys & SEC-PATH-01 path traversal -> fail closed
+    fs.writeFileSync(lockPath, '{"schema_version":"1.0","schema_version":"1.0","images":[]}', 'utf8');
+    const dupRes = runCli(['doctor', '--dir', tmpRoot, '--offline', '--fleet-lock', 'fleet.lock.json', '--json'], opts);
+    assert.notEqual(dupRes.status, 0, 'doctor --fleet-lock must reject duplicate JSON keys');
+    const dupJson = parseJsonStdout(dupRes, 'doctor(--fleet-lock dupKey)');
+    assert.equal(dupJson.fleet_lock?.status, 'INVALID');
+
+    const travRes = runCli(['doctor', '--dir', tmpRoot, '--offline', '--fleet-lock', '../escape.json', '--json'], opts);
+    assert.notEqual(travRes.status, 0, 'doctor --fleet-lock must reject path traversal');
+    const travJson = parseJsonStdout(travRes, 'doctor(--fleet-lock traversal)');
+    assert.equal(travJson.fleet_lock?.status, 'INVALID');
+    assert.ok(String(travJson.fleet_lock?.error ?? '').includes('SEC-PATH-01'));
+
+    return 'valid=PASSED, drift+uncert+unpinned=FAILED, dupKey+traversal(SEC-PATH-01)=INVALID';
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
 function main() {
   assert.ok(fs.existsSync(distIndexJs), `Missing local MCP build: ${distIndexJs}`);
   assert.ok(fs.existsSync(sandboxDir), `Missing sandbox dir: ${sandboxDir}`);
@@ -794,6 +905,7 @@ function main() {
     ['cli:exclusive-contracts-and-v319', checkExclusiveContractsAndV319],
     ['cli:consumer-mode-catalog-pin', checkConsumerModeCatalogPin],
     ['cli:m42-diagnose-session', checkM42DiagnoseSession],
+    ['cli:m44-doctor-fleet-lock', checkM44DoctorFleetLock],
     ['cli:sandbox-zero-footprint', checkCliSandboxZeroFootprint],
   ];
 

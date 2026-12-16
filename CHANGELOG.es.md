@@ -9,7 +9,15 @@ Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (fo
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
 ### Añadido
+- **Hito 3 (Congelación Suite `v1.0.0`) — Certificación Completa del Ecosistema de 9 Repos y Paridad de Contratos M43/M44 (`SPEC-ECOSYSTEM-WAVE3-STEP12-V100-FREEZE` `REQ-008`):**
+  - Ampliado `harness/verify-resources-and-toolsets.mjs` con `m43:frozen-schemas-and-20-tools` validando exactamente `20/20` tools MCP canónicas, `mcp_tools_catalog_sha256` de 64 hex y los `5/5` esquemas M43 Draft 2020-12 en `.agents/schemas/` (`43/43` checks totales en `verify-local-mcp.mjs --all`).
+  - Ampliado `harness/verify-cli.mjs` con aserciones deterministas 64-hex `partialFingerprints` SARIF, `diagnose-session` `schema_version: "1.0.0"` y `cli:m44-doctor-fleet-lock` probando lockfiles válidos (`PASSED`), con deriva/sin certificar/sin pin (`FAILED`) y rechazo por clave JSON duplicada o traversal `SEC-PATH-01` (`INVALID`) (`13/13` checks CLI en verde).
+  - Actualizado `harness/ecosystem/stage2_fleet_sync.py` exigiendo `35` imágenes fijadas (incluyendo `qa-11x-hub-api-1.0.0` y `qa-11x-hub-web-1.0.0` multi-arch) y verificando el sidecar determinista `fleet.lock.json.sha256` vía `verify_lockfile_sidecars()`.
+  - Ampliado `harness/ecosystem/e2e02_adversarial_node.mjs` validando `qa-11x doctor --fleet-lock` nominal y fail-closed con deriva/sin certificar contra el `fleet.lock.json` real de Etapa 2, y actualizado `harness/ecosystem/live_hub_verify.py` (`--with-live-hub`) verificando `GET /api/v1/audit-log/checkpoint` por tenant (`HTTP 200`, `schema_version: "1.0.0"`, `valid: true`, recálculo independiente de `checkpoint_sha256` canónico).
+  - Certificado extremo a extremo el ecosistema completo de 9 repos QA-11X (`run-lab.sh all`: `43/43` MCP + `13/13` CLI + `10/10` reverse-specs; `benchmark-selftest`: `12/12` tareas; `ecosystem`: `E2E-01` `8/8` + `E2E-02` PASS en `17s` offline con `9/9` Huella Cero; `ecosystem --with-live-hub`: `6/6` `HTTP 201` + `dashboard/summary=200` + `WORM checkpoint=200` + `SEC-06 422`; FINOS CALM `v1.3.0` válido; `0` hallazgos ShellCheck/STIG).
 - **Hito 2 (`v0.3.0`) — Escenario Dedicado `23-ecosystem-e2e-golden` y Harness Cross-Repo `E2E-01` / `E2E-02` (`SPEC-LAB-V030-ECOSYSTEM-E2E-CHAIN`):**
   - Redactada especificación EARS `APPROVED` [`docs/specs/features/v030-ecosystem-e2e-chain.spec.md`](docs/specs/features/v030-ecosystem-e2e-chain.spec.md) (`REQ-001`..`REQ-006`) alineada con los `11/11` contratos congelados y las guardias de regresión `R1`–`R6` en `qa-11x-ecosystem/CONTRACTS.es.md`.
   - Añadido el escenario inmutable de solo lectura `scenarios/23-ecosystem-e2e-golden/` (preservando intactos `scenarios/01`..`22`) con `.qa-11x.json` v3 (`tier: "enterprise"`, omitiendo deliberadamente `manifest.json` para `R1`), FINOS CALM `architecture/service.calm.json` (`R5`), `APPROVED` EARS `docs/specs/features/golden.spec.md`, `sbom.cyclonedx.json` (`R5`), `.openvex.json`, transcripción sintética de sesión (`R3`), `graphify-out/graph.json`, código/tests mínimos Python con `100%` de cobertura y `expected-findings.json` (`kind: "ecosystem-e2e-golden"`).

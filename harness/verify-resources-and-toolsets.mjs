@@ -537,6 +537,47 @@ async function checkM42PluginsAndSessionHook(ctx) {
   }
 }
 
+const EXPECTED_M43_SCHEMAS = [
+  'qa-11x-config.v3.schema.json',
+  'pr-verdict-attestation.v1.schema.json',
+  'qa-evidence.v1.schema.json',
+  'sarif-profile.v1.schema.json',
+  'session-diagnosis.v1.schema.json',
+];
+
+async function checkM43SchemasAnd20Tools(ctx) {
+  const [toolsRes, manifestRes] = await Promise.all([
+    ctx.client.listTools(),
+    ctx.client.readResource({ uri: 'blueprint://manifest' }),
+  ]);
+  const tools = toolsRes.tools ?? [];
+  assert.equal(
+    tools.length,
+    20,
+    `M43/M44 invariant violated: expected exact 20 canonical MCP tools, got ${tools.length}`
+  );
+  const manifest = JSON.parse(extractResourceText(manifestRes, 'blueprint://manifest'));
+  assert.match(
+    String(manifest.mcp_tools_catalog_sha256 ?? ''),
+    /^[0-9a-f]{64}$/,
+    `Missing valid 64-hex mcp_tools_catalog_sha256: ${manifest.mcp_tools_catalog_sha256}`
+  );
+  const govPaths = new Set((manifest.agent_governance_files ?? []).map((entry) => entry.path));
+  for (const filename of EXPECTED_M43_SCHEMAS) {
+    const relPath = `.agents/schemas/${filename}`;
+    assert.ok(govPaths.has(relPath), `manifest.agent_governance_files missing M43 schema '${relPath}'`);
+    const absPath = path.join(ctx.upstreamDir, relPath);
+    assert.ok(fs.existsSync(absPath), `Missing upstream M43 schema file: ${absPath}`);
+    const parsed = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+    assert.equal(
+      parsed.$schema,
+      'https://json-schema.org/draft/2020-12/schema',
+      `Schema '${relPath}' must declare Draft 2020-12 $schema`
+    );
+  }
+  return `tools=20/20, catalogSha256=${String(manifest.mcp_tools_catalog_sha256).slice(0, 12)}, m43Schemas=5/5`;
+}
+
 export async function runResourcesAndToolsetsChecks(ctx) {
   const checks = [
     ['res:all-13-resources', checkAll13Resources],
@@ -545,6 +586,7 @@ export async function runResourcesAndToolsetsChecks(ctx) {
     ['toolset:core-auto-full', checkToolsets],
     ['sec:prompt-guard', checkPromptGuard],
     ['m42:plugins-and-session-hook', checkM42PluginsAndSessionHook],
+    ['m43:frozen-schemas-and-20-tools', checkM43SchemasAnd20Tools],
   ];
 
   const rows = [];

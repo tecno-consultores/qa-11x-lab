@@ -12,7 +12,7 @@
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.
 > 2. Once a milestone reaches `100%`, summarize user-facing deliverables under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and graduate it out of `ROADMAP.{md,es.md}`.
-> 3. **Delivered History (`v0.1.0`, `v0.2.0` Milestone 1 Rule Zero & `results.json` `1.2.0`, `v0.3.0` Milestone 2 `23-ecosystem-e2e-golden` & Cross-Repo `E2E-01`/`E2E-02`/`--with-live-hub`, Scenarios `01`–`23`, and Milestone 42 Parity):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
+> 3. **Delivered History (`v0.1.0`, `v1.2.0` / Milestone 1 Rule Zero & `results.json` `1.2.0`, `v1.3.0` / Milestone 2 `23-ecosystem-e2e-golden` & `E2E-01`/`E2E-02`/`--with-live-hub` + Milestone 3 Full 9-Repo Suite `v1.0.0` Certification Freeze, Scenarios `01`–`23`, and M42–M44 Parity):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
 
 ---
 
@@ -20,16 +20,16 @@
 
 | Milestone | Scope & Target Release | Priority · Wave · Dependencies | Status | Progress |
 | :--- | :--- | :--- | :---: | :---: |
-| **Milestone 3** | `v1.0.0` — Full 9-Repo Ecosystem Certification Freeze & Contract Parity | Medium · Wave 3 · Milestone 2 (`v0.3.0` delivered) + `v1.0.0` freeze across 6 satellites & `qa-testing-blueprints` | ⏳ Pending | `0%` |
+| **Post-v1.0.0 Backlog** | `v1.4.0+` — Opt-In Native `gemini` Benchmark Driver & Extended Statistical Exporters | Low · Post-Wave 3 · All Wave 1–3 Suite `v1.0.0` Milestones Graduated (`100%`) | ⏳ Pending | `0%` |
 
 ---
 
-## ⏳ Milestone 3: `v1.0.0` — Full 9-Repo Ecosystem Certification Freeze & Contract Parity
+## ⏳ Post-v1.0.0 Backlog: `v1.4.0+` — Opt-In Native `gemini` Benchmark Driver & Extended Statistical Exporters
 
-- [ ] Extend `harness/verify-cli.mjs` and `harness/verify-resources-and-toolsets.mjs` to validate `qa-testing-blueprints` M43/M44 contracts (`.agents/schemas/*.schema.json`, `diagnose-session` `schema_version: "1.0.0"`, deterministic SARIF 2.1.0 `partialFingerprints`, and opt-in `qa-11x doctor --fleet-lock`) while verifying exact `20/20` canonical MCP tools (`mcp_tools_catalog_sha256`).
-- [ ] Certify the complete 9-repository QA-11X ecosystem (`qa-testing-blueprints`, all 6 satellites at `v1.0.0`, `qa-11x-website`, and `qa-11x-lab`) end-to-end via `./harness/run-lab.sh all`, `./harness/run-lab.sh benchmark-selftest`, `./harness/run-lab.sh ecosystem`, and `./harness/run-lab.sh clean` under strict local sovereignty (`QA-GIT-GATE-01`).
+- [ ] Add opt-in native `gemini` CLI driver to `benchmarks/agentic/run.mjs` alongside existing `--runner custom` + `model` workflows without altering offline `$0` default gates.
+- [ ] Evaluate optional `B=10000` PCG32 paired bootstrap, Holm-Bonferroni/McNemar multi-comparison adjustments, and Inspect/JSONL exporters strictly as additive opt-in flags.
 
-**Exit Criteria:** `100%` pass across `verify-all`, `benchmark-selftest`, `verify-ecosystem`, and `--with-live-hub` with clean `/tmp/qa-11x-sandbox/` teardown and zero host runtime dependencies.
+**Exit Criteria:** Zero regression across `verify-all` (`43/43` MCP, `13/13` CLI, `10/10` reverse-specs), `benchmark-selftest` (`12/12`), `verify-ecosystem` (`E2E-01` + `E2E-02`), and `--with-live-hub`.
 
 ---
 

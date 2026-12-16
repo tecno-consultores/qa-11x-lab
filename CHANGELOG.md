@@ -9,7 +9,15 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
 ### Added
+- **Milestone 3 (Suite `v1.0.0` Freeze) — Full 9-Repo Ecosystem Certification Freeze & M43/M44 Contract Parity (`SPEC-ECOSYSTEM-WAVE3-STEP12-V100-FREEZE` `REQ-008`):**
+  - Extended `harness/verify-resources-and-toolsets.mjs` with `m43:frozen-schemas-and-20-tools` validating exact `20/20` canonical MCP tools, 64-hex `mcp_tools_catalog_sha256`, and all `5/5` M43 Draft 2020-12 schemas under `.agents/schemas/` (`43/43` total checks in `verify-local-mcp.mjs --all`).
+  - Extended `harness/verify-cli.mjs` with deterministic 64-hex SARIF `partialFingerprints` assertions, `diagnose-session` `schema_version: "1.0.0"` assertions, and `cli:m44-doctor-fleet-lock` testing valid lockfiles (`PASSED`), drifted/uncertified/unpinned lockfiles (`FAILED`), and duplicate JSON key / `SEC-PATH-01` traversal rejection (`INVALID`) (`13/13` CLI checks passing).
+  - Updated `harness/ecosystem/stage2_fleet_sync.py` to assert `35` pinned images (including live multi-arch `qa-11x-hub-api-1.0.0` & `qa-11x-hub-web-1.0.0`) and verify the deterministic `fleet.lock.json.sha256` sidecar via `verify_lockfile_sidecars()`.
+  - Extended `harness/ecosystem/e2e02_adversarial_node.mjs` to validate M44 `qa-11x doctor --fleet-lock` nominal pass and drifted/uncertified fail-closed checks against live Stage 2 `fleet.lock.json`, and updated `harness/ecosystem/live_hub_verify.py` (`--with-live-hub`) to verify tenant-scoped `GET /api/v1/audit-log/checkpoint` (`HTTP 200`, `schema_version: "1.0.0"`, `valid: true`, independent canonical `checkpoint_sha256` recomputation).
+  - Certified the entire 9-repo QA-11X suite end-to-end (`run-lab.sh all`: `43/43` MCP + `13/13` CLI + `10/10` reverse-specs; `benchmark-selftest`: `12/12` tasks; `ecosystem`: `E2E-01` `8/8` + `E2E-02` PASS in `17s` offline with `9/9` Zero-Footprint; `ecosystem --with-live-hub`: `6/6` `HTTP 201` + `dashboard/summary=200` + `WORM checkpoint=200` + `SEC-06 422`; FINOS CALM `v1.3.0` valid; `0` ShellCheck/STIG errors).
 - **Milestone 2 (`v0.3.0`) — Dedicated `23-ecosystem-e2e-golden` Scenario & Cross-Repo `E2E-01` / `E2E-02` Harness (`SPEC-LAB-V030-ECOSYSTEM-E2E-CHAIN`):**
   - Authored `APPROVED` EARS feature specification [`docs/specs/features/v030-ecosystem-e2e-chain.spec.md`](docs/specs/features/v030-ecosystem-e2e-chain.spec.md) (`REQ-001`..`REQ-006`) aligned with all `11/11` frozen cross-repo contracts and `R1`–`R6` regression guards in `qa-11x-ecosystem/CONTRACTS.md`.
   - Added immutable read-only scenario `scenarios/23-ecosystem-e2e-golden/` (preserving `scenarios/01`..`22` untouched) with `.qa-11x.json` v3 (`tier: "enterprise"`, deliberately omitting `manifest.json` for `R1`), FINOS CALM `architecture/service.calm.json` (`R5`), `APPROVED` EARS `docs/specs/features/golden.spec.md`, `sbom.cyclonedx.json` (`R5`), `.openvex.json`, synthetic session transcript (`R3`), `graphify-out/graph.json`, `100%`-covered minimal Python source/tests, and `expected-findings.json` (`kind: "ecosystem-e2e-golden"`).

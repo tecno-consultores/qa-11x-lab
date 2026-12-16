@@ -12,7 +12,7 @@
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
-> 3. **Historial Entregado (`v0.1.0`, Hito 1 `v0.2.0` Rule Zero y `results.json` `1.2.0`, Hito 2 `v0.3.0` `23-ecosystem-e2e-golden` y `E2E-01`/`E2E-02`/`--with-live-hub`, Escenarios `01`–`23` y Paridad Milestone 42):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, `v1.2.0` / Hito 1 Rule Zero y `results.json` `1.2.0`, `v1.3.0` / Hito 2 `23-ecosystem-e2e-golden` y `E2E-01`/`E2E-02`/`--with-live-hub` + Hito 3 Congelación de Certificación `v1.0.0` de los 9 Repos, Escenarios `01`–`23` y Paridad M42–M44):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
 
 ---
 
@@ -20,16 +20,16 @@
 
 | Hito | Alcance y Versión Objetivo | Prioridad · Ola · Dependencias | Estado | Progreso |
 | :--- | :--- | :--- | :---: | :---: |
-| **Hito 3** | `v1.0.0` — Congelación de Certificación del Ecosistema de 9 Repos y Paridad de Contratos | Media · Ola 3 · Hito 2 (`v0.3.0` entregado) + congelación `v1.0.0` de los 6 satélites y `qa-testing-blueprints` | ⏳ Pendiente | `0%` |
+| **Backlog Post-v1.0.0** | `v1.4.0+` — Driver Nativo Opt-In `gemini` y Exportadores Estadísticos Extendidos | Baja · Post-Ola 3 · Todos los Hitos de Ola 1–3 del Ecosistema `v1.0.0` Graduados (`100%`) | ⏳ Pendiente | `0%` |
 
 ---
 
-## ⏳ Hito 3: `v1.0.0` — Congelación de Certificación del Ecosistema de 9 Repos y Paridad de Contratos
+## ⏳ Backlog Post-v1.0.0: `v1.4.0+` — Driver Nativo Opt-In `gemini` y Exportadores Estadísticos Extendidos
 
-- [ ] Ampliar `harness/verify-cli.mjs` y `harness/verify-resources-and-toolsets.mjs` para validar los contratos M43/M44 de `qa-testing-blueprints` (`.agents/schemas/*.schema.json`, `diagnose-session` `schema_version: "1.0.0"`, `partialFingerprints` deterministas en SARIF 2.1.0 y `qa-11x doctor --fleet-lock` opt-in) verificando exactamente `20/20` tools MCP canónicas (`mcp_tools_catalog_sha256`).
-- [ ] Certificar extremo a extremo el ecosistema completo de 9 repositorios QA-11X (`qa-testing-blueprints`, los 6 satélites en `v1.0.0`, `qa-11x-website` y `qa-11x-lab`) mediante `./harness/run-lab.sh all`, `./harness/run-lab.sh benchmark-selftest`, `./harness/run-lab.sh ecosystem` y `./harness/run-lab.sh clean` bajo estricta soberanía local (`QA-GIT-GATE-01`).
+- [ ] Incorporar driver CLI nativo opt-in `gemini` en `benchmarks/agentic/run.mjs` junto a los flujos actuales `--runner custom` + `model` sin alterar las compuertas offline `$0`.
+- [ ] Evaluar bootstrap pareado PCG32 `B=10000`, ajustes Holm-Bonferroni/McNemar y exportadores Inspect/JSONL estrictamente como banderas aditivas opt-in.
 
-**Criterios de Salida:** `100%` en verde en `verify-all`, `benchmark-selftest`, `verify-ecosystem` y `--with-live-hub` con limpieza íntegra de `/tmp/qa-11x-sandbox/` y cero dependencias de ejecución en el host.
+**Criterios de Salida:** Cero regresiones en `verify-all` (`43/43` MCP, `13/13` CLI, `10/10` reverse-specs), `benchmark-selftest` (`12/12`), `verify-ecosystem` (`E2E-01` + `E2E-02`) y `--with-live-hub`.
 
 ---
 

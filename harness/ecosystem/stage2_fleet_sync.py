@@ -20,6 +20,7 @@ sys.path.insert(0, str(FLEET_REPO / "src"))
 
 from fleet_sync.cli import main as fleet_cli_main  # noqa: E402
 from fleet_sync.contracts import ImageCertification, write_certification_report  # noqa: E402
+from fleet_sync.lockfile import sidecar_sha256_path, verify_lockfile_sidecars  # noqa: E402
 from fleet_sync.manifest import compute_manifest_sha256, load_manifest  # noqa: E402
 
 
@@ -106,17 +107,29 @@ def main() -> int:
     if lock_doc.get("schema_version") != "1.0":
         raise AssertionError(f"Expected fleet.lock schema_version 1.0, got {lock_doc.get('schema_version')!r}")
     images_list = lock_doc.get("images", [])
-    if not lock_doc.get("certified_at") or not images_list or not all(item.get("certified") is True for item in images_list):
+    if len(images_list) != 35:
+        raise AssertionError(f"Expected 35 v1.0.0 catalog images (incl. Hub), got {len(images_list)}")
+    image_ids = {item.get("id") for item in images_list}
+    for hub_id in ("qa-11x-hub-api-1.0.0", "qa-11x-hub-web-1.0.0"):
+        if hub_id not in image_ids:
+            raise AssertionError(f"Missing v1.0.0 Hub image '{hub_id}' in fleet.lock.json")
+    if not lock_doc.get("certified_at") or not all(item.get("certified") is True for item in images_list):
         raise AssertionError("R2 regression: export-lock after rotate --apply lost certified=true")
 
+    verified_sha, _ = verify_lockfile_sidecars(lock_path)
+    sidecar_src = sidecar_sha256_path(lock_path)
+
     shutil.copy2(lock_path, BUS_DIR / "fleet.lock.json")
+    shutil.copy2(sidecar_src, BUS_DIR / "fleet.lock.json.sha256")
     artifacts_dir = GOLDEN_DIR / ".agents" / "artifacts"
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(lock_path, artifacts_dir / "fleet.lock.json")
+    shutil.copy2(sidecar_src, artifacts_dir / "fleet.lock.json.sha256")
 
     print(
         f"✔ [Stage 2 Fleet] rotate --apply -> export-lock "
-        f"(schema={lock_doc['schema_version']}, certified=true R2, images={len(images_list)})."
+        f"(schema={lock_doc['schema_version']}, certified=true R2, images={len(images_list)}, "
+        f"sidecar=.sha256 {verified_sha[:19]})."
     )
     return 0
 

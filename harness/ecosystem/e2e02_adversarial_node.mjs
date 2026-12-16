@@ -64,7 +64,7 @@ const uiTransport = new StdioClientTransport({
   args: [path.join(UI_REPO, 'dist', 'server', 'index.js'), '--roots', degWs, '--stdio'],
   stderr: 'pipe',
 });
-const uiClient = new Client({ name: 'qa-11x-lab-e2e02-ui', version: '0.3.0' });
+const uiClient = new Client({ name: 'qa-11x-lab-e2e02-ui', version: '1.0.0' });
 await uiClient.connect(uiTransport);
 try {
   const ws = await uiClient.callTool({
@@ -163,7 +163,41 @@ assert.equal(
   'E2E-02 (Website): failed sync-leaderboard mutated leaderboard.generated.json'
 );
 
+// 5. M44: qa-11x doctor --fleet-lock nominal PASS and drifted/uncertified fail-closed against real Stage 2 fleet.lock.json
+const fleetLockDoc = JSON.parse(fs.readFileSync(path.join(BUS_DIR, 'fleet.lock.json'), 'utf8'));
+const firstImg = fleetLockDoc.images[0];
+const m44Dir = path.join(MUTANTS_DIR, 'm44-fleet-lock-ws');
+fs.rmSync(m44Dir, { recursive: true, force: true });
+fs.mkdirSync(m44Dir, { recursive: true });
+fs.writeFileSync(
+  path.join(m44Dir, 'docker-compose.qa.yml'),
+  `services:\n  qa:\n    image: ${firstImg.repo}:${firstImg.tag}@${firstImg.digest}\n`,
+  'utf8'
+);
+fs.copyFileSync(path.join(BUS_DIR, 'fleet.lock.json'), path.join(m44Dir, 'fleet.lock.json'));
+const m44Ok = spawnSync(
+  process.execPath,
+  [cliEntry, 'doctor', '--dir', m44Dir, '--offline', '--fleet-lock', 'fleet.lock.json', '--json'],
+  { cwd: m44Dir, encoding: 'utf8', env: { ...process.env, HOME: '/tmp', QA11X_WORKSPACE_ROOTS: m44Dir } }
+);
+const m44OkJson = JSON.parse(m44Ok.stdout);
+assert.equal(m44OkJson.fleet_lock?.status, 'PASSED', `E2E (M44): expected fleet_lock PASSED: ${m44Ok.stdout}`);
+assert.equal(m44OkJson.fleet_lock?.matched_count, 1, 'E2E (M44): expected matched_count=1');
+
+const driftedLock = structuredClone(fleetLockDoc);
+driftedLock.images[0].digest = `sha256:${'f'.repeat(64)}`;
+driftedLock.images[0].certified = false;
+fs.writeFileSync(path.join(m44Dir, 'fleet.lock.bad.json'), JSON.stringify(driftedLock), 'utf8');
+const m44Bad = spawnSync(
+  process.execPath,
+  [cliEntry, 'doctor', '--dir', m44Dir, '--offline', '--fleet-lock', 'fleet.lock.bad.json', '--json'],
+  { cwd: m44Dir, encoding: 'utf8', env: { ...process.env, HOME: '/tmp', QA11X_WORKSPACE_ROOTS: m44Dir } }
+);
+assert.notEqual(m44Bad.status, 0, 'E2E-02 (M44): doctor --fleet-lock accepted drifted/uncertified lockfile');
+const m44BadJson = JSON.parse(m44Bad.stdout);
+assert.equal(m44BadJson.fleet_lock?.status, 'FAILED', 'E2E-02 (M44): expected fleet_lock FAILED');
+
 process.stdout.write(
   '✔ [E2E-02 Node] All adversarial fail-closed assertions PASS ' +
-    '(R3 traversal/dup-key, R1/R6 UI, R4 16-hex/gemini/declared_metrics, Website sha256/dup-key/XSS).\n'
+    '(R3 traversal/dup-key, R1/R6 UI, R4 16-hex/gemini/declared_metrics, Website sha256/dup-key/XSS, M44 --fleet-lock).\n'
 );

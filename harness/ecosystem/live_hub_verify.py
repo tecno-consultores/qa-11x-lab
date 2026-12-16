@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -115,9 +117,34 @@ def main() -> int:
     if not (400 <= st_bad < 500):
         raise AssertionError(f"REQ-004 (SEC-06): Live Hub must reject raw-snippet SARIF with 4xx, got {st_bad}: {bad_body}")
 
+    # 5. Verify v1.0.0 WORM checkpoint endpoint GET /api/v1/audit-log/checkpoint + independent SHA-256 recomputation
+    st_cp, cp = _http_json("GET", "/api/v1/audit-log/checkpoint", AUDITOR_TOKEN)
+    if st_cp != 200:
+        raise AssertionError(f"GET /api/v1/audit-log/checkpoint failed ({st_cp}): {cp}")
+    if cp.get("schema_version") != "1.0.0" or cp.get("valid") is not True or cp.get("entry_count", 0) < 1:
+        raise AssertionError(f"Unexpected WORM checkpoint payload: {cp}")
+    canonical_cp = json.dumps(
+        {
+            "schema_version": cp["schema_version"],
+            "tenant_id": str(cp["tenant_id"]),
+            "valid": cp["valid"],
+            "seq_num": cp["seq_num"],
+            "entry_count": cp["entry_count"],
+            "latest_hash": cp["latest_hash"],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    expected_cp_sha = hashlib.sha256(canonical_cp).hexdigest()
+    if not hmac.compare_digest(expected_cp_sha, str(cp.get("checkpoint_sha256", ""))):
+        raise AssertionError(f"WORM checkpoint_sha256 mismatch: expected={expected_cp_sha}, got={cp.get('checkpoint_sha256')}")
+
     print(
         f"✔ [REQ-004 Live Hub] 6/6 live POST /api/v1/ingest/* OK, "
-        f"dashboard/summary=200 (repos={summary.get('total_repositories')}), raw-snippet SARIF rejected ({st_bad})."
+        f"dashboard/summary=200 (repos={summary.get('total_repositories')}), "
+        f"WORM checkpoint=200 (entries={cp['entry_count']}, sha256={expected_cp_sha[:12]}), "
+        f"raw-snippet SARIF rejected ({st_bad})."
     )
     return 0
 
