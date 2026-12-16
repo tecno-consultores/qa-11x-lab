@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -22,6 +23,7 @@ sys.path.insert(0, str(HUB_REPO / "backend" / "src"))
 
 import hub_ingest_client  # noqa: E402
 from qa_hub.domain.attestation import SignatureStatus, verify_attestation  # noqa: E402
+from qa_hub.domain.cosign import CosignStatus, verify_cosign_bundle_offline  # noqa: E402
 from qa_hub.domain.fleet_lock import evaluate_fleet_lock  # noqa: E402
 from qa_hub.domain.governance import (  # noqa: E402
     parse_ci_gate_result,
@@ -112,10 +114,23 @@ def main() -> int:
     ci_res = parse_ci_gate_result(_load_json(ci_path))
     if ci_res.verdict != "PASS" or ci_res.provider != "gitlab":
         raise AssertionError(f"Hub ci_gate_result validation failed: {ci_res}")
+    if ci_res.mutation_msi_pct != 92.5 or ci_res.mutation_mode != "incremental":
+        raise AssertionError(f"Wave 5 Hub ci_gate_result mutation mismatch: {ci_res}")
+
+    cosign_bundle_path = BUS_DIR / "pr_verdict_attestation.json.cosign.bundle"
+    cosign_pub_path = BUS_DIR / "cosign.pub"
+    cosign_res = verify_cosign_bundle_offline(
+        _load_json(att_path),
+        _load_json(cosign_bundle_path),
+        cosign_pub_path.read_text(encoding="utf-8"),
+        raw_payload_b64=base64.b64encode(att_path.read_bytes()).decode("ascii"),
+    )
+    if cosign_res.status != CosignStatus.VERIFIED_COSIGN or not cosign_res.bundle_sha256:
+        raise AssertionError(f"Wave 5 Hub pure-Python Cosign verification failed: {cosign_res}")
 
     print(
         f"✔ [Stage 5 Hub Offline] dry-run (6/6 Idempotency-Keys) + Pydantic domain validators "
-        f"(R1 manifest_sha256=null, R2 fleet=1.0, R6 crit=1/high=2/sup=1, bundle v1, ci_gate 1.0.0)."
+        f"(R1 manifest_sha256=null, R2 fleet=1.0, R6 crit=1/high=2/sup=1, bundle v1, ci_gate 1.0.0 MSI=92.5%, Cosign=VERIFIED)."
     )
     return 0
 

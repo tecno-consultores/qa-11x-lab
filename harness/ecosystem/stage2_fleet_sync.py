@@ -107,12 +107,12 @@ def main() -> int:
     if lock_doc.get("schema_version") != "1.0":
         raise AssertionError(f"Expected fleet.lock schema_version 1.0, got {lock_doc.get('schema_version')!r}")
     images_list = lock_doc.get("images", [])
-    if len(images_list) != 35:
-        raise AssertionError(f"Expected 35 v1.0.0 catalog images (incl. Hub), got {len(images_list)}")
+    if len(images_list) != 36:
+        raise AssertionError(f"Expected 36 Wave 5 catalog images (incl. Hub + OpenGrep), got {len(images_list)}")
     image_ids = {item.get("id") for item in images_list}
-    for hub_id in ("qa-11x-hub-api-1.0.0", "qa-11x-hub-web-1.0.0"):
-        if hub_id not in image_ids:
-            raise AssertionError(f"Missing v1.0.0 Hub image '{hub_id}' in fleet.lock.json")
+    for req_id in ("qa-11x-hub-api-1.0.0", "qa-11x-hub-web-1.0.0", "sast-opengrep"):
+        if req_id not in image_ids:
+            raise AssertionError(f"Missing Wave 5 catalog image '{req_id}' in fleet.lock.json")
     if not lock_doc.get("certified_at") or not all(item.get("certified") is True for item in images_list):
         raise AssertionError("R2 regression: export-lock after rotate --apply lost certified=true")
 

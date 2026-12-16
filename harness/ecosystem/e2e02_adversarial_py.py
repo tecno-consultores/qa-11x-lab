@@ -30,6 +30,12 @@ from core import sarif_to_ci  # noqa: E402
 from fleet_sync.cli import main as fleet_cli_main  # noqa: E402
 import hub_ingest_client  # noqa: E402
 from qa_hub.domain.attestation import SignatureStatus, verify_attestation  # noqa: E402
+from qa_hub.domain.cosign import (  # noqa: E402
+    CosignKeyValidationError,
+    CosignVerificationError,
+    validate_cosign_public_key_pem,
+    verify_cosign_bundle_offline,
+)
 from qa_hub.domain.fleet_lock import FleetLockValidationError, evaluate_fleet_lock  # noqa: E402
 from qa_hub.domain.governance import GovernancePayloadError, verify_compliance_manifest  # noqa: E402
 from qa_hub.domain.sarif import SarifValidationError, parse_sarif_report  # noqa: E402
@@ -198,15 +204,34 @@ def _test_r6_rejected_suppression_and_sec06_snippet() -> None:
         raise AssertionError("E2E-02 (R6): ci-adapters hid CRITICAL finding with status='rejected'")
 
 
+def _test_wave5_cosign_tamper_and_sec06_private_key() -> None:
+    tampered = _read_json(BUS_DIR / "pr_verdict_attestation.json")
+    tampered["verdict"] = "BLOQUEADO"
+    bundle = _read_json(BUS_DIR / "pr_verdict_attestation.json.cosign.bundle")
+    pub_pem = (BUS_DIR / "cosign.pub").read_text(encoding="utf-8")
+    _assert_raises(
+        CosignVerificationError,
+        lambda: verify_cosign_bundle_offline(tampered, bundle, pub_pem),
+        "Wave 5 Hub Cosign must fail closed on tampered attestation",
+    )
+    fake_priv = "-----BEGIN " + "PRIVATE KEY-----\nFAKE_TEST_ONLY\n-----END PRIVATE KEY-----\n"
+    _assert_raises(
+        CosignKeyValidationError,
+        lambda: validate_cosign_public_key_pem(fake_priv),
+        "Wave 5 SEC-06 Hub must reject PRIVATE KEY PEM",
+    )
+
+
 def main() -> int:
     MUTANTS_DIR.mkdir(parents=True, exist_ok=True)
     _test_r1_tampered_attestation()
     _test_r2_uncertified_and_drifted_fleet_lock()
     _test_r5_and_compliance_tampering()
     _test_r6_rejected_suppression_and_sec06_snippet()
+    _test_wave5_cosign_tamper_and_sec06_private_key()
     print(
         "✔ [E2E-02 Python] All adversarial fail-closed assertions PASS "
-        "(R1 tampered attestation, R2 uncertified fleet, R5/bundle bit-flip, R6 rejected suppression & SEC-06 snippet)."
+        "(R1 tampered attestation, R2 uncertified fleet, R5/bundle bit-flip, R6 rejected suppression, SEC-06 snippet & Wave 5 Cosign tamper/private-key)."
     )
     return 0
 

@@ -89,7 +89,24 @@ def main() -> int:
     }
     certify_path.write_text(json.dumps(certify_doc, indent=2) + "\n", encoding="utf-8")
 
-    # 3. Invoke real upstream generate_pr_verdict.py
+    # 3. Generate ephemeral offline Cosign keypair outside repo (I1 / M49) and invoke generate_pr_verdict.py --cosign-key
+    cosign_dir = Path("/tmp/qa-lab-cosign-keys")
+    if cosign_dir.exists():
+        shutil.rmtree(cosign_dir)
+    cosign_dir.mkdir(parents=True, exist_ok=True)
+    cosign_env = {**os.environ, "HOME": "/tmp", "COSIGN_PASSWORD": ""}
+    kp_proc = subprocess.run(
+        ["cosign", "generate-key-pair"],
+        cwd=str(cosign_dir),
+        env=cosign_env,
+        capture_output=True,
+        text=True,
+    )
+    if kp_proc.returncode != 0:
+        raise AssertionError(f"cosign generate-key-pair failed:\n{kp_proc.stdout}\n{kp_proc.stderr}")
+    cosign_key = cosign_dir / "cosign.key"
+    cosign_pub = cosign_dir / "cosign.pub"
+
     verdict_script = UPSTREAM_DIR / ".agents" / "scripts" / "generate_pr_verdict.py"
     out_md = GOLDEN_DIR / ".agents" / "artifacts" / "PR_VERDICT.md"
     out_json = GOLDEN_DIR / ".agents" / "artifacts" / "pr_verdict_attestation.json"
@@ -109,13 +126,15 @@ def main() -> int:
             tree_sha,
             "--timestamp",
             FIXED_TS,
+            "--cosign-key",
+            str(cosign_key),
             "--output-md",
             str(out_md),
             "--output-json",
             str(out_json),
         ],
         cwd=str(GOLDEN_DIR),
-        env={**os.environ, "HOME": "/tmp"},
+        env=cosign_env,
         capture_output=True,
         text=True,
     )
@@ -135,11 +154,88 @@ def main() -> int:
     if len(str(att.get("attestation_sha256", ""))) != 64:
         raise AssertionError("attestation_sha256 must be 64-hex")
 
+    # Verify detached .cosign.bundle sidecar offline (M49 / I1)
+    bundle_path = Path(f"{out_json}.cosign.bundle")
+    if not bundle_path.is_file():
+        raise AssertionError(f"M49: missing detached Cosign bundle sidecar at {bundle_path}")
+    cosign_script = UPSTREAM_DIR / ".agents" / "scripts" / "cosign_sidecar.py"
+    verify_proc = subprocess.run(
+        [
+            sys.executable,
+            str(cosign_script),
+            "verify",
+            "--artifact",
+            str(out_json),
+            "--bundle",
+            str(bundle_path),
+            "--pub",
+            str(cosign_pub),
+            "--json",
+        ],
+        cwd=str(GOLDEN_DIR),
+        env=cosign_env,
+        capture_output=True,
+        text=True,
+    )
+    if verify_proc.returncode != 0:
+        raise AssertionError(f"M49 cosign_sidecar verify failed:\n{verify_proc.stdout}\n{verify_proc.stderr}")
+
+    # 4. Verify Squawk PG17 Gate 7 offline (M47): exit 20 N/A on golden repo + exit 1 with I4 zero-snippet SARIF on bad SQL
+    pg_script = UPSTREAM_DIR / ".agents" / "scripts" / "verify_pg_migration_safety.py"
+    pg_na = subprocess.run(
+        [sys.executable, str(pg_script), "--workspace", str(GOLDEN_DIR), "--all", "--json"],
+        env=cosign_env,
+        capture_output=True,
+        text=True,
+    )
+    if pg_na.returncode != 20:
+        raise AssertionError(f"M47: expected exit 20 N/A on golden repo, got rc={pg_na.returncode}: {pg_na.stdout}")
+    pg_tmp = Path("/tmp/qa-lab-pg-squawk")
+    if pg_tmp.exists():
+        shutil.rmtree(pg_tmp)
+    (pg_tmp / "migrations").mkdir(parents=True, exist_ok=True)
+    (pg_tmp / "migrations" / "0001_unsafe.sql").write_text(
+        "CREATE INDEX idx_users_email ON users (email);\n", encoding="utf-8"
+    )
+    pg_bad = subprocess.run(
+        [sys.executable, str(pg_script), "--workspace", str(pg_tmp), "--all", "--json"],
+        env=cosign_env,
+        capture_output=True,
+        text=True,
+    )
+    if pg_bad.returncode != 1:
+        raise AssertionError(f"M47: expected exit 1 on unsafe SQL migration, got rc={pg_bad.returncode}: {pg_bad.stdout}")
+    squawk_sarif = pg_tmp / ".agents" / ".cache" / "sarif" / "squawk-migrations.sarif"
+    if not squawk_sarif.is_file() or '"snippet"' in squawk_sarif.read_text(encoding="utf-8"):
+        raise AssertionError("M47/I4: Squawk SARIF missing or leaked raw snippet")
+    shutil.rmtree(pg_tmp, ignore_errors=True)
+
+    # 5. Emit Wave 4/5 dedicated .agents/.cache/mutation_summary.json (I8)
+    mut_path = GOLDEN_DIR / ".agents" / ".cache" / "mutation_summary.json"
+    mut_doc = {
+        "schema_version": "1.0",
+        "generated_at_utc": FIXED_TS,
+        "mutation_mode": "incremental",
+        "mutation_msi_pct": 92.5,
+        "min_msi_pct": 80,
+        "status": "PASSED",
+        "escalation_reasons": [],
+        "scope_files": ["src/billing.py"],
+        "changed_production_files": ["src/billing.py"],
+        "direct_caller_files": [],
+        "direct_callers_count": 0,
+    }
+    mut_path.write_text(json.dumps(mut_doc, indent=2) + "\n", encoding="utf-8")
+
     shutil.copy2(out_json, BUS_DIR / "pr_verdict_attestation.json")
+    shutil.copy2(bundle_path, BUS_DIR / "pr_verdict_attestation.json.cosign.bundle")
+    shutil.copy2(cosign_pub, BUS_DIR / "cosign.pub")
+    shutil.copy2(mut_path, BUS_DIR / "mutation_summary.json")
     shutil.copy2(cov_xml, BUS_DIR / "coverage-python.xml")
     shutil.copy2(junit_xml, BUS_DIR / "junit.xml")
+    shutil.rmtree(cosign_dir, ignore_errors=True)
     print(
-        f"✔ [Stage 1 Python] pytest 100% + generate_pr_verdict.py "
+        f"✔ [Stage 1 Python] pytest 100% + generate_pr_verdict.py + Cosign v3 sidecar + Squawk Gate 7 "
         f"(verdict={att['verdict']}, manifest_sha256=null R1, sha={att['attestation_sha256'][:12]})."
     )
     return 0

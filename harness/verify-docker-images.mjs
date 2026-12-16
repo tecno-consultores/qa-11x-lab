@@ -56,8 +56,11 @@ const IMAGE_SPECS = [
       'radon --version >/dev/null',
       'pip-audit --version >/dev/null',
       'python3 -m pip --version >/dev/null',
+      'squawk --version >/dev/null',
+      'cosign version >/dev/null',
+      'zizmor --version >/dev/null',
       'test "${DEEPEVAL_TELEMETRY_OPT_OUT:-}" = "YES"',
-      'echo "py=$(python3 -c "import sys; print(sys.version.split()[0])") uv=OK tools=7 pipDebundled=OK"',
+      'echo "py=$(python3 -c "import sys; print(sys.version.split()[0])") uv=OK tools=10 squawk=OK cosign=OK zizmor=OK pipDebundled=OK"',
     ].join(' && '),
   },
   {
@@ -244,6 +247,23 @@ const IMAGE_SPECS = [
     ].join(' && '),
   },
   {
+    name: 'img:base-sast-opengrep',
+    repo: 'sinfallas/base-sast-opengrep',
+    fallbacks: ['sinfallas/base-sast-opengrep:2.2.0', 'sinfallas/base-sast-opengrep:latest'],
+    shell: 'sh',
+    tmpfs: '/tmp',
+    extraRoRel: 'scenarios/07-compliant-enterprise-11x:/repo:ro',
+    probe: [
+      'opengrep --version >/dev/null',
+      'test -d /opt/opengrep-rules',
+      'rules_cnt="$(grep -rhE "^[[:space:]]*-[[:space:]]*id:" /opt/opengrep-rules | wc -l | tr -d " ")"',
+      'test "$rules_cnt" -ge 30',
+      'opengrep scan --config /opt/opengrep-rules --no-git-ignore --sarif /repo >/tmp/opengrep.sarif',
+      'tr -d " \\n\\t\\r" </tmp/opengrep.sarif | grep -q \'"results":\\[\\]\'',
+      'echo "opengrep=$(opengrep --version | head -n1) rules=${rules_cnt} goldStandardFP=0"',
+    ].join(' && '),
+  },
+  {
     name: 'img:playwright',
     repo: 'mcr.microsoft.com/playwright',
     allowRootImageDefault: true,
@@ -267,6 +287,8 @@ function collectPinnedImageRefs(rootDir) {
   const candidateFiles = [];
   const rootMakefile = path.join(rootDir, 'Makefile');
   if (fs.existsSync(rootMakefile)) candidateFiles.push(rootMakefile);
+  const sastScript = path.join(rootDir, 'scripts', 'auditar-sast.sh');
+  if (fs.existsSync(sastScript)) candidateFiles.push(sastScript);
 
   const rootEntries = fs
     .readdirSync(rootDir, { withFileTypes: true })

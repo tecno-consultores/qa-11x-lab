@@ -9,7 +9,7 @@
 - `./harness/run-lab.sh mutations` / `mutations-only` — Mutating/governance MCP suites (`20/20` tools, surgical merge, 3-level clean, RED->GREEN, SDD).
 - `./harness/run-lab.sh resources` — `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `promptGuard`, plugins & `SessionStart` hook.
 - `./harness/run-lab.sh cli` — End-to-end `@sinfallas/mcp-qa-11x` CLI suite (`15+` cases incl. `diagnose-session`, M45 baseline, M46 mutation).
-- `./harness/run-lab.sh images [--strict-present]` — Offline non-root + binary + trimodal smoke contracts for cached `sinfallas/*` + Playwright Docker images.
+- `./harness/run-lab.sh images [--strict-present]` — Offline non-root + binary + trimodal smoke contracts for `15` Docker images (`sinfallas/*` incl. `base-sast-opengrep` 39 rules & `base-python-uv:3.15` `squawk`/`cosign`/`zizmor` + Playwright).
 - `./harness/run-lab.sh reverse-specs-selftest` — Deterministic `10/10` negative-mutant grader self-test.
 - `./harness/run-lab.sh grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]` — Grade `qa-11x-reverse-specs` deliverables.
 - `./harness/run-lab.sh dual-consumer` — Opt-in Python dual-consumer smoke (no `PYTHONPATH`).

@@ -97,6 +97,10 @@ try {
   assert.equal(ws.structuredContent.attestation.integrity, 'valid');
   assert.equal(ws.structuredContent.ciGateResult.schema_version, '1.0.0');
   assert.equal(ws.structuredContent.ciGateResult.verdict, 'PASS');
+  assert.equal(ws.structuredContent.mutationSummary.mode, 'incremental');
+  assert.equal(ws.structuredContent.mutationSummary.msiPct, 92.5);
+  assert.equal(ws.structuredContent.cosignSidecar.present, true);
+  assert.equal(ws.structuredContent.cosignSidecar.validBundle, true);
 
   // 4. R3 forensics reader: .agents/.cache/forensics/case.json (schema_version 1.0.0)
   const diag = await client.callTool({

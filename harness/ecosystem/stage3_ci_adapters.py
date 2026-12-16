@@ -92,6 +92,7 @@ def main() -> int:
             "QA_GATE_EXIT_CODE": "0",
         }
     )
+    mut_path = BUS_DIR / "mutation_summary.json"
     rc_emit = sarif_to_ci.main(
         [
             "--emit-ci-result",
@@ -100,6 +101,8 @@ def main() -> int:
             str(cov_path),
             "--junit",
             str(junit_path),
+            "--mutation-summary",
+            str(mut_path),
         ]
     )
     if rc_emit != 0:
@@ -108,6 +111,8 @@ def main() -> int:
     ci_res = json.loads(ci_result_path.read_text(encoding="utf-8"))
     if ci_res.get("schema_version") != "1.0.0":
         raise AssertionError(f"Expected ci_gate_result schema_version 1.0.0, got {ci_res.get('schema_version')!r}")
+    if ci_res.get("mutation_msi_pct") != 92.5 or ci_res.get("mutation_mode") != "incremental":
+        raise AssertionError(f"Wave 5 mutation propagation mismatch in ci_gate_result: {ci_res}")
 
     shutil.copy2(ci_result_path, GOLDEN_DIR / ".agents" / "artifacts" / "ci_gate_result.json")
     print(
