@@ -9,6 +9,11 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+### Added
+- **Wave 4 (`Steps 14 & 15`) — Ground-Truth CLI Verification for M45 Brownfield SARIF Baseline & M46 Graphify AST Incremental Mutation (`harness/verify-cli.mjs`):**
+  - Added `cli:m45-sarif-brownfield-baseline` validating valid legacy SARIF `2.1.0` `partialFingerprints` baselining (`PASSED`), fail-closed `QA-BASELINE-EXPIRED` expiry rejection, and fail-closed `QA-BASELINE-FORBIDDEN` rejection on `CRITICAL` / `SEC-10` entries via real compiled `qa-11x audit`.
+  - Added `cli:m46-ast-incremental-mutation` validating `select_tests_by_blast_radius.py --emit-mutation-targets` 1-hop incremental scope, fail-closed `--full` escalation on security/RLS, protected branches, and missing `graph.json`, untouched `_budgets.py`, and additive optional `mutation_msi_pct`/`mutation_mode` schema fields (`15/15` CLI checks passing alongside `43/43` MCP, `10/10` reverse-specs, `12/12` benchmark-selftest, and `E2E-01`/`E2E-02` `16s` offline with `Zero-Footprint 9/9`).
+
 ## [1.3.0] - 2026-12-15
 
 ### Added

@@ -4,6 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -889,6 +890,197 @@ function checkM44DoctorFleetLock() {
   }
 }
 
+function checkM45SarifBrownfieldBaseline() {
+  const tmpRoot = path.join(sandboxDir, '.cli-tmp-m45-sarif-baseline');
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.mkdirSync(path.join(tmpRoot, '.agents', '.cache', 'sarif'), { recursive: true });
+  try {
+    const opts = { cwd: tmpRoot, env: { QA11X_WORKSPACE_ROOTS: tmpRoot } };
+    const sarifPath = path.join(tmpRoot, '.agents', '.cache', 'sarif', 'legacy.sarif');
+    const baselinePath = path.join(tmpRoot, '.agents', 'sarif-baseline.json');
+
+    const fpLegacy = crypto.createHash('sha256').update('SEC-07|src/legacy.py|14').digest('hex');
+    const fpNew = crypto.createHash('sha256').update('SEC-08|src/edge.py|8').digest('hex');
+    const makeSarifResult = (ruleId, uri, line, severity, fp) => ({
+      ruleId,
+      level: severity === 'CRITICAL' || severity === 'HIGH' ? 'error' : 'warning',
+      message: { text: `Finding ${ruleId}` },
+      locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: line } } }],
+      partialFingerprints: { primaryLocationLineHash: fp },
+      properties: { severity },
+    });
+
+    const writeSarif = (results) => {
+      fs.writeFileSync(
+        sarifPath,
+        JSON.stringify({ version: '2.1.0', runs: [{ tool: { driver: { name: 'qa-11x', rules: [] } }, results }] }),
+        'utf8'
+      );
+    };
+
+    const nowMs = Date.now();
+    const createdIso = new Date(nowMs - 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const validExpiresIso = new Date(nowMs + 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const expiredCreatedIso = new Date(nowMs - 60 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const expiredIso = new Date(nowMs - 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+    // 1. Valid legacy baseline -> audit passes (0 active HIGH)
+    writeSarif([makeSarifResult('SEC-07', 'src/legacy.py', 14, 'HIGH', fpLegacy)]);
+    fs.writeFileSync(
+      baselinePath,
+      JSON.stringify({
+        schema_version: '1.0',
+        entries: [
+          {
+            fingerprint: fpLegacy,
+            rule_id: 'SEC-07',
+            severity: 'HIGH',
+            owner: 'platform-team',
+            reason: 'Legacy route pending Q1 migration',
+            created_at: createdIso,
+            expires_at: validExpiresIso,
+          },
+        ],
+      }),
+      'utf8'
+    );
+    const passRes = runCli(['audit', '--project-path', tmpRoot, '--mode', 'security', '--json'], opts);
+    assert.equal(passRes.status, 0, `Expected audit PASS with valid baseline: ${passRes.stdout}\n${passRes.stderr}`);
+    const passJson = parseJsonStdout(passRes, 'audit(m45 valid baseline)');
+    assert.equal(passJson.security?.passed, true);
+    assert.equal(passJson.security?.baseline_summary?.baselined_count, 1);
+
+    // 2. New unbaselined HIGH finding -> audit fails closed
+    writeSarif([
+      makeSarifResult('SEC-07', 'src/legacy.py', 14, 'HIGH', fpLegacy),
+      makeSarifResult('SEC-08', 'src/edge.py', 8, 'HIGH', fpNew),
+    ]);
+    const newRes = runCli(['audit', '--project-path', tmpRoot, '--mode', 'security', '--json'], opts);
+    assert.notEqual(newRes.status, 0, 'Expected audit FAIL on new unbaselined HIGH finding');
+
+    // 3. Forbidden SEC-10 entry -> fails closed with QA-BASELINE-FORBIDDEN
+    writeSarif([makeSarifResult('SEC-07', 'src/legacy.py', 14, 'HIGH', fpLegacy)]);
+    fs.writeFileSync(
+      baselinePath,
+      JSON.stringify({
+        schema_version: '1.0',
+        entries: [
+          {
+            fingerprint: fpLegacy,
+            rule_id: 'SEC-10',
+            severity: 'HIGH',
+            owner: 'dev',
+            reason: 'Attempting forbidden secret baseline',
+            created_at: createdIso,
+            expires_at: validExpiresIso,
+          },
+        ],
+      }),
+      'utf8'
+    );
+    const forbRes = runCli(['audit', '--project-path', tmpRoot, '--mode', 'security', '--json'], opts);
+    assert.notEqual(forbRes.status, 0, 'Expected audit FAIL on forbidden SEC-10 baseline');
+    assert.ok(forbRes.stdout.includes('QA-BASELINE-FORBIDDEN'), `Missing QA-BASELINE-FORBIDDEN: ${forbRes.stdout}`);
+
+    // 4. Expired baseline -> fails closed with QA-BASELINE-EXPIRED
+    fs.writeFileSync(
+      baselinePath,
+      JSON.stringify({
+        schema_version: '1.0',
+        entries: [
+          {
+            fingerprint: fpLegacy,
+            rule_id: 'SEC-07',
+            severity: 'HIGH',
+            owner: 'platform-team',
+            reason: 'Expired legacy baseline entry',
+            created_at: expiredCreatedIso,
+            expires_at: expiredIso,
+          },
+        ],
+      }),
+      'utf8'
+    );
+    const expRes = runCli(['audit', '--project-path', tmpRoot, '--mode', 'security', '--json'], opts);
+    assert.notEqual(expRes.status, 0, 'Expected audit FAIL on expired baseline');
+    assert.ok(expRes.stdout.includes('QA-BASELINE-EXPIRED'), `Missing QA-BASELINE-EXPIRED: ${expRes.stdout}`);
+
+    // 5. Duplicate JSON keys -> fails closed with QA-BASELINE-INVALID
+    fs.writeFileSync(baselinePath, '{"schema_version":"1.0","schema_version":"1.0","entries":[]}', 'utf8');
+    const dupRes = runCli(['audit', '--project-path', tmpRoot, '--mode', 'security', '--json'], opts);
+    assert.notEqual(dupRes.status, 0, 'Expected audit FAIL on duplicate baseline JSON keys');
+    assert.ok(dupRes.stdout.includes('QA-BASELINE-INVALID'), `Missing QA-BASELINE-INVALID: ${dupRes.stdout}`);
+
+    return 'valid=PASS, newFinding=FAIL, forbiddenSEC10+expired+dupKey=FAIL_CLOSED';
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
+function checkM46AstIncrementalMutation() {
+  const tmpRoot = path.join(sandboxDir, '.cli-tmp-m46-ast-mutation');
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.mkdirSync(path.join(tmpRoot, 'graphify-out'), { recursive: true });
+  try {
+    const selectorScript = path.join(upstreamDir, '.agents', 'scripts', 'select_tests_by_blast_radius.py');
+    assert.ok(fs.existsSync(selectorScript), `Missing selector script: ${selectorScript}`);
+    const verdictSchema = JSON.parse(
+      fs.readFileSync(path.join(upstreamDir, '.agents', 'schemas', 'pr-verdict-attestation.v1.schema.json'), 'utf8')
+    );
+    assert.ok(verdictSchema.properties?.mutation_msi_pct, 'Missing optional mutation_msi_pct in attestation schema');
+    assert.ok(verdictSchema.properties?.mutation_mode, 'Missing optional mutation_mode in attestation schema');
+    assert.equal((verdictSchema.required ?? []).includes('mutation_msi_pct'), false, 'mutation_msi_pct must remain optional');
+
+    const graphPath = path.join(tmpRoot, 'graphify-out', 'graph.json');
+    fs.writeFileSync(
+      graphPath,
+      JSON.stringify({
+        nodes: [
+          { id: 'calc', source_file: 'src/calc.py' },
+          { id: 'svc', source_file: 'src/svc.py' },
+          { id: 'api', source_file: 'src/api.py' },
+        ],
+        links: [
+          { source: 'svc', target: 'calc', relation: 'calls' },
+          { source: 'api', target: 'svc', relation: 'calls' },
+        ],
+      }),
+      'utf8'
+    );
+
+    const runPy = (args) => {
+      const proc = spawnSync('python3', [selectorScript, '--emit-mutation-targets', '--json', ...args], {
+        cwd: tmpRoot,
+        encoding: 'utf8',
+      });
+      assert.equal(proc.status, 0, `selector failed: ${proc.stderr}`);
+      return JSON.parse(proc.stdout);
+    };
+
+    const inc = runPy(['--changed-files', 'src/calc.py', '--branch', 'feat/calc']);
+    assert.equal(inc.mode, 'incremental');
+    assert.deepEqual(inc.files, ['src/calc.py', 'src/svc.py']);
+    assert.equal(inc.min_msi_pct, 80);
+
+    const sec = runPy(['--changed-files', 'src/auth/rls.py', '--branch', 'feat/auth']);
+    assert.equal(sec.mode, 'full');
+    assert.ok(sec.escalation_reasons.includes('security_or_critical_path'));
+
+    const br = runPy(['--changed-files', 'src/calc.py', '--branch', 'main']);
+    assert.equal(br.mode, 'full');
+    assert.ok(br.escalation_reasons.some((r) => r.startsWith('protected_branch:')));
+
+    fs.rmSync(graphPath);
+    const missing = runPy(['--changed-files', 'src/calc.py', '--branch', 'feat/calc']);
+    assert.equal(missing.mode, 'full');
+    assert.ok(missing.escalation_reasons.includes('missing_or_corrupt_graph'));
+
+    return 'incremental=1-hop, security+protectedBranch+missingGraph=FULL_FAIL_CLOSED, schema=ADDITIVE';
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
 function main() {
   assert.ok(fs.existsSync(distIndexJs), `Missing local MCP build: ${distIndexJs}`);
   assert.ok(fs.existsSync(sandboxDir), `Missing sandbox dir: ${sandboxDir}`);
@@ -906,6 +1098,8 @@ function main() {
     ['cli:consumer-mode-catalog-pin', checkConsumerModeCatalogPin],
     ['cli:m42-diagnose-session', checkM42DiagnoseSession],
     ['cli:m44-doctor-fleet-lock', checkM44DoctorFleetLock],
+    ['cli:m45-sarif-brownfield-baseline', checkM45SarifBrownfieldBaseline],
+    ['cli:m46-ast-incremental-mutation', checkM46AstIncrementalMutation],
     ['cli:sandbox-zero-footprint', checkCliSandboxZeroFootprint],
   ];
 
