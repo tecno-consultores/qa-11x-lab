@@ -1027,9 +1027,21 @@ function checkM46AstIncrementalMutation() {
     const verdictSchema = JSON.parse(
       fs.readFileSync(path.join(upstreamDir, '.agents', 'schemas', 'pr-verdict-attestation.v1.schema.json'), 'utf8')
     );
-    assert.ok(verdictSchema.properties?.mutation_msi_pct, 'Missing optional mutation_msi_pct in attestation schema');
-    assert.ok(verdictSchema.properties?.mutation_mode, 'Missing optional mutation_mode in attestation schema');
-    assert.equal((verdictSchema.required ?? []).includes('mutation_msi_pct'), false, 'mutation_msi_pct must remain optional');
+    assert.equal(
+      Object.hasOwn(verdictSchema.properties ?? {}, 'mutation_msi_pct'),
+      false,
+      'I1 violation: mutation_msi_pct must NOT be added to pr_verdict_attestation.json v1 root'
+    );
+    assert.equal(
+      Object.hasOwn(verdictSchema.properties ?? {}, 'mutation_mode'),
+      false,
+      'I1 violation: mutation_mode must NOT be added to pr_verdict_attestation.json v1 root'
+    );
+    const mutationSchema = JSON.parse(
+      fs.readFileSync(path.join(upstreamDir, '.agents', 'schemas', 'mutation-summary.v1.schema.json'), 'utf8')
+    );
+    assert.equal(mutationSchema.additionalProperties, false, 'mutation-summary schema must forbid extra properties');
+    assert.equal(mutationSchema.properties?.schema_version?.const, '1.0', 'mutation-summary schema_version must be 1.0');
 
     const graphPath = path.join(tmpRoot, 'graphify-out', 'graph.json');
     fs.writeFileSync(
@@ -1057,10 +1069,30 @@ function checkM46AstIncrementalMutation() {
       return JSON.parse(proc.stdout);
     };
 
-    const inc = runPy(['--changed-files', 'src/calc.py', '--branch', 'feat/calc']);
+    const inc = runPy([
+      '--changed-files',
+      'src/calc.py',
+      '--branch',
+      'feat/calc',
+      '--write-summary',
+      '.agents/artifacts/mutation_summary.json',
+      '--msi-pct',
+      '88.5',
+      '--mutator',
+      'mutmut',
+    ]);
     assert.equal(inc.mode, 'incremental');
     assert.deepEqual(inc.files, ['src/calc.py', 'src/svc.py']);
     assert.equal(inc.min_msi_pct, 80);
+
+    const summaryPath = path.join(tmpRoot, '.agents', 'artifacts', 'mutation_summary.json');
+    assert.ok(fs.existsSync(summaryPath), 'Missing dedicated .agents/artifacts/mutation_summary.json');
+    const summaryDoc = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+    assert.equal(summaryDoc.schema_version, '1.0');
+    assert.equal(summaryDoc.mutation_mode, 'incremental');
+    assert.equal(summaryDoc.mutation_msi_pct, 88.5);
+    assert.equal(summaryDoc.status, 'PASSED');
+    assert.deepEqual(summaryDoc.scope_files, ['src/calc.py', 'src/svc.py']);
 
     const sec = runPy(['--changed-files', 'src/auth/rls.py', '--branch', 'feat/auth']);
     assert.equal(sec.mode, 'full');
@@ -1075,7 +1107,7 @@ function checkM46AstIncrementalMutation() {
     assert.equal(missing.mode, 'full');
     assert.ok(missing.escalation_reasons.includes('missing_or_corrupt_graph'));
 
-    return 'incremental=1-hop, security+protectedBranch+missingGraph=FULL_FAIL_CLOSED, schema=ADDITIVE';
+    return 'incremental=1-hop, mutation_summary=v1.0, pr_verdict_root=IMMUTABLE(I1), escalation=FULL_FAIL_CLOSED';
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
