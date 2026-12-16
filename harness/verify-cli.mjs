@@ -1075,7 +1075,7 @@ function checkM46AstIncrementalMutation() {
       '--branch',
       'feat/calc',
       '--write-summary',
-      '.agents/artifacts/mutation_summary.json',
+      '.agents/.cache/mutation_summary.json',
       '--msi-pct',
       '88.5',
       '--mutator',
@@ -1085,8 +1085,13 @@ function checkM46AstIncrementalMutation() {
     assert.deepEqual(inc.files, ['src/calc.py', 'src/svc.py']);
     assert.equal(inc.min_msi_pct, 80);
 
-    const summaryPath = path.join(tmpRoot, '.agents', 'artifacts', 'mutation_summary.json');
-    assert.ok(fs.existsSync(summaryPath), 'Missing dedicated .agents/artifacts/mutation_summary.json');
+    const summaryPath = path.join(tmpRoot, '.agents', '.cache', 'mutation_summary.json');
+    assert.ok(fs.existsSync(summaryPath), 'Missing dedicated .agents/.cache/mutation_summary.json');
+    assert.equal(
+      fs.existsSync(path.join(tmpRoot, '.agents', 'artifacts', 'mutation_summary.json')),
+      false,
+      'I8 violation: mutation_summary.json must live under .agents/.cache/, not .agents/artifacts/'
+    );
     const summaryDoc = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
     assert.equal(summaryDoc.schema_version, '1.0');
     assert.equal(summaryDoc.mutation_mode, 'incremental');
