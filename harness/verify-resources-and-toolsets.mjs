@@ -578,6 +578,70 @@ async function checkM43SchemasAnd20Tools(ctx) {
   return `tools=20/20, catalogSha256=${String(manifest.mcp_tools_catalog_sha256).slice(0, 12)}, m43Schemas=5/5`;
 }
 
+function collectSchemaParamDescriptions(node) {
+  if (!node || typeof node !== 'object') return [];
+  const out = [];
+  if (node.properties && typeof node.properties === 'object') {
+    for (const [k, prop] of Object.entries(node.properties)) {
+      if (prop && typeof prop === 'object') {
+        if (typeof prop.description === 'string') out.push({ name: k, desc: prop.description });
+        out.push(...collectSchemaParamDescriptions(prop));
+      }
+    }
+  }
+  if (node.items && typeof node.items === 'object') {
+    out.push(...collectSchemaParamDescriptions(node.items));
+  }
+  return out;
+}
+
+async function checkMandate5TokenEconomy(ctx) {
+  const fullRes = await ctx.client.listTools();
+  const fullBytes = Buffer.byteLength(JSON.stringify(fullRes), 'utf8');
+  assert.ok(fullBytes <= 22_528, `QA-AI-TOKEN-ECON-01: full tools/list ${fullBytes} B > 22528 B`);
+  for (const t of fullRes.tools ?? []) {
+    assert.ok((t.description ?? '').length <= 160, `tool ${t.name} description > 160c`);
+    for (const p of collectSchemaParamDescriptions(t.inputSchema)) {
+      assert.ok(p.desc.length <= 80, `param ${t.name}.${p.name} description (${p.desc.length}c) > 80c`);
+    }
+  }
+
+  const transport = new ctx.StdioClientTransport({
+    command: process.execPath,
+    args: [ctx.distIndexJs, '--toolset=core'],
+    cwd: ctx.sandboxDir,
+    env: {
+      ...process.env,
+      QA11X_WORKSPACE_ROOTS: ctx.sandboxDir,
+      QA_BLUEPRINTS_LOCAL_PATH: ctx.upstreamDir,
+    },
+    stderr: 'pipe',
+  });
+  const coreClient = new ctx.Client({ name: 'qa-11x-lab-m5-core', version: '0.1.0' }, { capabilities: {} });
+  await coreClient.connect(transport);
+  let coreBytes = 0;
+  try {
+    const coreRes = await coreClient.listTools();
+    coreBytes = Buffer.byteLength(JSON.stringify(coreRes), 'utf8');
+    assert.ok(coreBytes <= 14_336, `QA-AI-TOKEN-ECON-01: core tools/list ${coreBytes} B > 14336 B`);
+  } finally {
+    await coreClient.close();
+  }
+
+  const upLlms = fs.statSync(path.join(ctx.upstreamDir, 'llms.txt')).size;
+  const upAgents = fs.statSync(path.join(ctx.upstreamDir, 'AGENTS.md')).size;
+  assert.ok(upLlms <= 4096, `upstream llms.txt ${upLlms} B > 4096 B`);
+  assert.ok(upAgents <= 8192, `upstream AGENTS.md ${upAgents} B > 8192 B`);
+  assert.ok(
+    fs.existsSync(path.join(ctx.upstreamDir, '.agents', 'skills', 'qa-11x-architect', 'references', '18-ai-token-economy.md')),
+    'Missing 18-ai-token-economy.md reference in upstream'
+  );
+  const labRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  assert.ok(fs.statSync(path.join(labRoot, 'llms.txt')).size <= 4096, 'qa-11x-lab llms.txt > 4096 B');
+  assert.ok(fs.statSync(path.join(labRoot, 'AGENTS.md')).size <= 8192, 'qa-11x-lab AGENTS.md > 8192 B');
+  return `full=${fullBytes}B<=22528B, core=${coreBytes}B<=14336B, llms=${upLlms}B<=4096B`;
+}
+
 export async function runResourcesAndToolsetsChecks(ctx) {
   const checks = [
     ['res:all-13-resources', checkAll13Resources],
@@ -587,6 +651,7 @@ export async function runResourcesAndToolsetsChecks(ctx) {
     ['sec:prompt-guard', checkPromptGuard],
     ['m42:plugins-and-session-hook', checkM42PluginsAndSessionHook],
     ['m43:frozen-schemas-and-20-tools', checkM43SchemasAnd20Tools],
+    ['m5:ai-token-economy-budgets', checkMandate5TokenEconomy],
   ];
 
   const rows = [];

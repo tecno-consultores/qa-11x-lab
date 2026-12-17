@@ -1118,6 +1118,62 @@ function checkM46AstIncrementalMutation() {
   }
 }
 
+function checkMandate5AiTokenEconomy() {
+  const dir07 = path.join(sandboxDir, '07-compliant-enterprise-11x');
+  const auditRes = runCli(['audit', '--dir', dir07, '--mode', 'security', '--format', 'json', '--fail-on', 'none']);
+  assert.equal(auditRes.status, 0, `audit --format json failed: ${auditRes.stderr}`);
+  const auditOut = auditRes.stdout.trim();
+  assert.ok(!auditOut.includes('\n'), 'QA-AI-TOKEN-ECON-01: audit --format json must be minified single-line');
+  assert.ok(!auditOut.includes('\u001b['), 'QA-AI-TOKEN-ECON-01: audit --format json must contain 0 ANSI escapes');
+  JSON.parse(auditOut);
+
+  const tmpRoot = fs.mkdtempSync(path.join('/tmp', 'qa-11x-m5-cli-'));
+  try {
+    const sbScript = path.join(upstreamDir, '.agents', 'scripts', 'sarif_baseline.py');
+    const skipRes = spawnSync('python3', [sbScript, '--workspace', tmpRoot, '--skip-if-absent', '--json'], {
+      encoding: 'utf8',
+    });
+    assert.equal(skipRes.status, 20, `sarif_baseline --skip-if-absent --json exited ${skipRes.status}`);
+    const skipOut = skipRes.stdout.trim();
+    assert.ok(!skipOut.includes('\n') && !skipOut.includes('\u001b['), 'sarif_baseline PASS/SKIP JSON not compact/ANSI-free');
+    assert.ok(Buffer.byteLength(skipOut, 'utf8') <= 2048, 'sarif_baseline PASS/SKIP JSON > 2048 B');
+
+    // Massive synthetic FAIL (>30 expired entries -> bounded <= 8192 B with truncated=true)
+    const agentsDir = path.join(tmpRoot, '.agents');
+    fs.mkdirSync(agentsDir, { recursive: true });
+    const entries = Array.from({ length: 35 }, (_, i) => ({
+      fingerprint: String(i).padStart(64, 'a'),
+      rule_id: 'SEC-01',
+      severity: 'HIGH',
+      owner: 'qa-team',
+      reason: 'Legacy brownfield debt scheduled for cleanup',
+      created_at: '2025-01-01T00:00:00Z',
+      expires_at: '2025-03-01T00:00:00Z',
+    }));
+    fs.writeFileSync(
+      path.join(agentsDir, 'sarif-baseline.json'),
+      JSON.stringify({ schema_version: '1.0', entries }, null, 2) + '\n',
+      'utf8'
+    );
+    const failRes = spawnSync(
+      'python3',
+      [sbScript, '--workspace', tmpRoot, '--now', '2026-12-17T00:00:00Z', '--limit', '15', '--json'],
+      { encoding: 'utf8' }
+    );
+    assert.equal(failRes.status, 1, `sarif_baseline expired massive FAIL exited ${failRes.status}`);
+    const failOut = failRes.stdout.trim();
+    const failBytes = Buffer.byteLength(failOut, 'utf8');
+    assert.ok(!failOut.includes('\n') && !failOut.includes('\u001b['), 'massive FAIL JSON not compact/ANSI-free');
+    assert.ok(failBytes <= 8192, `massive FAIL JSON ${failBytes} B > 8192 B`);
+    const failDoc = JSON.parse(failOut);
+    assert.equal(failDoc.truncated, true, 'massive FAIL missing truncated=true');
+    assert.equal(failDoc.remaining, 40, 'massive FAIL remaining mismatch (20 diagnostics + 20 resolved)');
+    return `auditMinified=OK, skip=${Buffer.byteLength(skipOut, 'utf8')}B<=2KB, massiveFail=${failBytes}B<=8KB(truncated=true)`;
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
 function main() {
   assert.ok(fs.existsSync(distIndexJs), `Missing local MCP build: ${distIndexJs}`);
   assert.ok(fs.existsSync(sandboxDir), `Missing sandbox dir: ${sandboxDir}`);
@@ -1137,6 +1193,7 @@ function main() {
     ['cli:m44-doctor-fleet-lock', checkM44DoctorFleetLock],
     ['cli:m45-sarif-brownfield-baseline', checkM45SarifBrownfieldBaseline],
     ['cli:m46-ast-incremental-mutation', checkM46AstIncrementalMutation],
+    ['cli:mandate5-ai-token-economy', checkMandate5AiTokenEconomy],
     ['cli:sandbox-zero-footprint', checkCliSandboxZeroFootprint],
   ];
 
