@@ -50,7 +50,7 @@
       "description": "Enforce PostgreSQL 17 RLS tenant context across multi-transaction boundaries via after_begin.",
       "requirements": [
         {
-          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
           "config": {
             "control-id": "QA-11X-SEC-13",
             "name": "Multi-Transaction RLS Persistence",
@@ -66,7 +66,7 @@
       "description": "Serialize append-only WORM hash chain via seq_num and pg_advisory_xact_lock.",
       "requirements": [
         {
-          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
           "config": {
             "control-id": "QA-11X-SEC-14",
             "name": "Deterministic WORM Audit Chain",

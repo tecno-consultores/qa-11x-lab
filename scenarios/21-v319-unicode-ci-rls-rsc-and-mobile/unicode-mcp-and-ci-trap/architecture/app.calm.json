@@ -34,7 +34,7 @@
       "description": "Baseline architecture control",
       "requirements": [
         {
-          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
           "config": {
             "control-id": "QA-11X-SEC-17",
             "name": "Unicode and CI Security",

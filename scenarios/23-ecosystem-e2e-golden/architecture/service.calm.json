@@ -51,7 +51,7 @@
       "description": "Enforce PostgreSQL 17 FORCE RLS across every transaction boundary.",
       "requirements": [
         {
-          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
           "config": {
             "control-id": "QA-11X-SEC-13",
             "name": "Multi-Tenant RLS Enforcement",
@@ -67,7 +67,7 @@
       "description": "Preserve tamper-evident SHA-256 hash chains for compliance evidence.",
       "requirements": [
         {
-          "requirement-url": "https://owasp.org/www-project-application-security-verification-standard/",
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
           "config": {
             "control-id": "QA-11X-SEC-14",
             "name": "Deterministic WORM Audit Trail",
