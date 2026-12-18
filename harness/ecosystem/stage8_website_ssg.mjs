@@ -101,6 +101,6 @@ assert.ok(benchMd.includes('claude-sonnet-4-5'), 'dist/benchmarks/index.md missi
 assert.ok(benchMd.includes('[SYNTHETIC DEMO]'), 'dist/benchmarks/index.md missing [SYNTHETIC DEMO]');
 
 process.stdout.write(
-  `✔ [Stage 8 Website SSG] sync-leaderboard.mjs + offline 62-route Vite SSG PASS ` +
+  `✔ [Stage 8 Website SSG] sync-leaderboard.mjs + offline 10-route Vite SSG PASS ` +
     `(sha=${busPayload.index_sha256.slice(0, 12)}, SYNTHETIC DEMO + warnings verified, 0 <form>, 0 unsafe HTML directives).\n`
 );

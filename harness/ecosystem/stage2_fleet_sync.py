@@ -20,8 +20,8 @@ BUS_DIR = Path(os.environ.get("BUS_DIR", "/run/bus"))
 EXPECTED_TOTAL_IMAGES = 45
 EXPECTED_OPS_IMAGES = 8
 REQUIRED_REPO_TAGS: tuple[tuple[str, str], ...] = (
-    ("sinfallas/qa-11x-hub-api", "1.2.0"),
-    ("sinfallas/qa-11x-hub-web", "1.2.0"),
+    ("sinfallas/qa-11x-hub-api", "1.2.1"),
+    ("sinfallas/qa-11x-hub-web", "1.2.1"),
     ("sinfallas/base-python-poetry", "3.15"),
     ("sinfallas/base-sast-opengrep", "2.2.0"),
     ("sinfallas/base-ops-11x", "1.0.1"),
