@@ -9,6 +9,8 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-18
+
 ### Added
 - **Docker Quiet Execution & Pass-Quiet Runner Modes (`QA-AI-TOKEN-ECON-01`, `harness/run-lab.sh`):** Added global `-q/--quiet`, `--json`, `--tail <N>`, and `--log-dir <dir>` modes to `harness/run-lab.sh` (persisting full logs in mode-`0700` sandbox `.logs/` outside repo root to preserve Zero-Footprint, stripping CSI+OSC+control bytes, and enforcing exact UTF-8 byte caps `<= 2048 B` PASS / `<= 8192 B` FAIL) and injected `NO_COLOR=1` + `TERM=dumb` across all ephemeral Docker helpers.
 - **Mandate #5 — Strict AI Token Economy Verification Gates (`QA-AI-TOKEN-ECON-01`, `harness/verify-resources-and-toolsets.mjs`, `harness/verify-cli.mjs`):**
