@@ -4,8 +4,13 @@
 # REQ-001 / REQ-002: Strictly serialized single-container orchestration from host Bash with @sha256: pinned images.
 set -euo pipefail
 
+SECONDS=0
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LAB_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+QUIET_MODE=0
+JSON_MODE=0
+TAIL_LINES=40
+CUSTOM_LOG_DIR=""
 
 QA11X_UPSTREAM_DIR="${QA11X_UPSTREAM_DIR:-${LAB_ROOT}/../qa-testing-blueprints}"
 SANDBOX_DIR="${SANDBOX_DIR:-/tmp/qa-11x-sandbox}"
@@ -24,7 +29,15 @@ DOCKER_GID="$(id -g)"
 
 usage() {
   cat <<'EOF'
-Usage: ./harness/run-lab.sh <command> [options]
+Usage: ./harness/run-lab.sh [global-options] <command> [options] [--json]
+
+Global options (QA-AI-TOKEN-ECON-01):
+  -q, --quiet                       Pass-Quiet / Fail-Verbose mode (writes full log to sandbox .logs/
+                                    and emits 1 line on PASS or bounded tail + log_path on FAIL)
+  --json                            Accepted before or after <command>; implies --quiet and emits a
+                                    single minified JSON object on stdout (<=2KB PASS, <=8KB FAIL, 0 ANSI)
+  --tail <N>                        Number of trailing lines shown on failure (default: 40)
+  --log-dir <dir>                   Custom log directory outside repo root (mode 0700, no symlinks)
 
 Commands:
   sandbox [--scenario <name>]       Copy scenarios into sandbox with per-subproject .git repos
@@ -41,10 +54,22 @@ Commands:
                                     Grade reverse-specs deliverables in ephemeral Docker
   dual-consumer                     Opt-in Python dual-consumer smoke without PYTHONPATH
   benchmark-selftest                Run opt-in agentic A/B benchmark offline self-tests
-  ecosystem [--with-live-hub]       Run 8-stage cross-repo E2E-01 + E2E-02 offline (<90s, :ro)
+  ecosystem [--with-live-hub] [--e2e-only e2e-01|e2e-02]
+                                    Run 9-stage cross-repo E2E-01 + E2E-02 offline (<90s, :ro)
   all                               Run full lab verification sequentially (MCP + CLI + grader)
   clean                             Safely purge sandbox directory
   help                              Show this help message
+
+Exit codes:
+  0  Command / verification passed
+  1  Assertion, contract, or runtime verification failure
+  2  Invalid CLI arguments, Rule Zero violation, or unpinned image digest
+
+Examples:
+  ./harness/run-lab.sh all
+  ./harness/run-lab.sh local --scenario 07-compliant-enterprise-11x --json
+  ./harness/run-lab.sh --json ecosystem --e2e-only e2e-01
+  ./harness/run-lab.sh help --json
 EOF
 }
 
@@ -103,6 +128,8 @@ run_docker_node() {
     --cap-drop=ALL \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
     -e HOME=/tmp \
+    -e NO_COLOR=1 \
+    -e TERM=dumb \
     -e QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS}" \
     -e QA11X_UPSTREAM_DIR=/upstream \
     -e QA11X_SANDBOX_DIR="${SANDBOX_ABS}" \
@@ -125,6 +152,8 @@ run_docker_python() {
     --cap-drop=ALL \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
     -e HOME=/tmp \
+    -e NO_COLOR=1 \
+    -e TERM=dumb \
     -e PYTHONDONTWRITEBYTECODE=1 \
     -e QA11X_UPSTREAM_DIR=/upstream \
     -e QA11X_SANDBOX_DIR="${SANDBOX_ABS}" \
@@ -168,6 +197,8 @@ precompute_scenario_graphs() {
       --pids-limit=256 \
       -u "${DOCKER_UID}:${DOCKER_GID}" \
       -e HOME=/tmp \
+      -e NO_COLOR=1 \
+      -e TERM=dumb \
       -e OLLAMA_BASE_URL= \
       -v "${child}:/src:ro" \
       -v "${out_dir}:/work/graphify-out" \
@@ -261,14 +292,17 @@ run_host_image_probes() {
   local local_images_file="${plan_dir}/local-images.txt"
   docker images --no-trunc --format '{{.Repository}}|{{.Tag}}|{{.Digest}}|{{.ID}}' >"${local_images_file}"
 
-  local idx key val spec_name spec_repo spec_shell spec_allow_root spec_tmpfs spec_extra_ro_rel
+  local idx key val spec_name spec_repo spec_shell spec_entrypoint spec_allow_root spec_tmpfs spec_extra_ro_rel
   local resolved_ref default_user probe_cmd rc
   local extra_mounts=()
+  local entrypoint_flags=()
+  local run_cmd=()
   while IFS= read -r idx || [ -n "${idx}" ]; do
     [ -n "${idx}" ] || continue
     spec_name=""
     spec_repo=""
     spec_shell="sh"
+    spec_entrypoint=""
     spec_allow_root="0"
     spec_tmpfs="/tmp"
     spec_extra_ro_rel=""
@@ -278,6 +312,7 @@ run_host_image_probes() {
         NAME) spec_name="${val}" ;;
         REPO) spec_repo="${val}" ;;
         SHELL) spec_shell="${val}" ;;
+        ENTRYPOINT) spec_entrypoint="${val}" ;;
         ALLOW_ROOT) spec_allow_root="${val}" ;;
         TMPFS) spec_tmpfs="${val}" ;;
         EXTRA_RO_REL) spec_extra_ro_rel="${val}" ;;
@@ -303,17 +338,28 @@ run_host_image_probes() {
     fi
     probe_cmd="$(cat "${plan_dir}/${idx}.probe.sh")"
 
+    entrypoint_flags=()
+    if [ -n "${spec_entrypoint}" ]; then
+      entrypoint_flags=(--entrypoint "${spec_entrypoint}")
+      run_cmd=(-c "${probe_cmd}")
+    else
+      run_cmd=("${spec_shell}" -c "${probe_cmd}")
+    fi
+
     set +e
     docker run --rm --restart=no --network none \
       --security-opt=no-new-privileges:true \
       --cap-drop=ALL \
       -u "${DOCKER_UID}:${DOCKER_GID}" \
       -e HOME=/tmp \
+      -e NO_COLOR=1 \
+      -e TERM=dumb \
       --read-only \
       --tmpfs "${spec_tmpfs}" \
       "${extra_mounts[@]+"${extra_mounts[@]}"}" \
+      "${entrypoint_flags[@]+"${entrypoint_flags[@]}"}" \
       "${resolved_ref}" \
-      "${spec_shell}" -c "${probe_cmd}" \
+      "${run_cmd[@]}" \
       >"${results_dir}/${idx}.stdout" 2>"${results_dir}/${idx}.stderr"
     rc=$?
     set -e
@@ -338,180 +384,597 @@ parse_optional_scenario() {
   exit 2
 }
 
+byte_len_lab() {
+  local LC_ALL=C
+  printf '%d' "${#1}"
+}
+
+slice_tail_half_utf8_lab() {
+  local LC_ALL=C.UTF-8
+  local s="$1"
+  local half=$((${#s} / 2))
+  if [ "${half}" -le 0 ]; then
+    return 0
+  fi
+  printf '%s' "${s:${half}}"
+}
+
+slice_head_half_utf8_lab() {
+  local LC_ALL=C.UTF-8
+  local s="$1"
+  local half=$((${#s} / 2))
+  if [ "${half}" -le 0 ]; then
+    return 0
+  fi
+  printf '%s' "${s:0:${half}}"
+}
+
+strip_ansi_and_ctrl_lab() {
+  printf '%s' "$1" |
+    LC_ALL=C sed -E $'s/\x1B\\][^\x07\x1B]*(\x07|\x1B\\\\)//g; s/\x1B\\[[0-?]*[ -/]*[@-~]//g; s/\r//g' |
+    LC_ALL=C tr -d '\000-\010\013\014\016-\037'
+}
+
+json_escape_lab() {
+  local s
+  s="$(strip_ansi_and_ctrl_lab "$1")"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
+  s="${s//$'\n'/\\n}"
+  printf '%s' "${s}"
+}
+
+truncate_json_field_lab() {
+  local raw="$1"
+  local max_bytes="$2"
+  if [ "${max_bytes}" -le 0 ]; then
+    printf '%s' ""
+    return 0
+  fi
+  local escaped bytes
+  escaped="$(json_escape_lab "${raw}")"
+  bytes="$(byte_len_lab "${escaped}")"
+  local iter=0
+  while [ "${bytes}" -gt "${max_bytes}" ] && [ "${iter}" -lt 24 ]; do
+    raw="$(slice_head_half_utf8_lab "${raw}")"
+    if [ -z "${raw}" ]; then
+      printf '%s' ""
+      return 0
+    fi
+    escaped="$(json_escape_lab "${raw}")"
+    bytes="$(byte_len_lab "${escaped}")"
+    iter=$((iter + 1))
+  done
+  if [ "${bytes}" -gt "${max_bytes}" ]; then
+    printf '%s' ""
+    return 0
+  fi
+  printf '%s' "${escaped}"
+}
+
+sanitize_lab_tail() {
+  local file="$1"
+  local max_lines="$2"
+  LC_ALL=C sed -E $'s/\x1B\\][^\x07\x1B]*(\x07|\x1B\\\\)//g; s/\x1B\\[[0-?]*[ -/]*[@-~]//g; s/\r//g' "${file}" |
+    LC_ALL=C tr -d '\000-\010\013\014\016-\037' |
+    awk 'NF {print}' |
+    tail -n "${max_lines}"
+}
+
+extract_lab_summary() {
+  local file="$1"
+  local prefer_error="$2"
+  local fallback="$3"
+  local line=""
+  if [ -f "${file}" ]; then
+    line="$(
+      LC_ALL=C sed -E $'s/\x1B\\][^\x07\x1B]*(\x07|\x1B\\\\)//g; s/\x1B\\[[0-?]*[ -/]*[@-~]//g; s/\r//g' "${file}" |
+        LC_ALL=C tr -d '\000-\010\013\014\016-\037' |
+        awk -v err="${prefer_error}" '
+          {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", $0)
+            if ($0 == "" || $0 ~ /^[-=]{4,}$/) next
+            last = $0
+            if (err == "1" && ($0 ~ /^(ERROR|FAIL)/ || index($0, "AssertionError") > 0)) {
+              err_line = $0
+            }
+          }
+          END {
+            if (err == "1" && err_line != "") print err_line
+            else if (last != "") print last
+          }
+        '
+    )"
+  fi
+  if [ -z "${line}" ]; then
+    line="${fallback}"
+  fi
+  printf '%s' "${line}"
+}
+
+emit_error_json_lab() {
+  local rc="$1"
+  local cmd_label="$2"
+  local msg="$3"
+  local esc_cmd prefix suffix overhead max_sum esc_summary
+  esc_cmd="$(json_escape_lab "${cmd_label}")"
+  prefix="{\"schema_version\":\"1.0.0\",\"tool\":\"qa-11x-lab\",\"ok\":false,\"status\":\"FAIL\",\"command\":\"${esc_cmd}\",\"exit_code\":${rc},\"duration_seconds\":${SECONDS},\"duration_s\":${SECONDS},\"summary\":\""
+  suffix="\"}"
+  overhead="$(byte_len_lab "${prefix}${suffix}")"
+  max_sum=$((2048 - overhead - 1))
+  if [ "${max_sum}" -gt 512 ]; then
+    max_sum=512
+  fi
+  esc_summary="$(truncate_json_field_lab "${msg}" "${max_sum}")"
+  printf '%s%s%s\n' "${prefix}" "${esc_summary}" "${suffix}"
+}
+
+fail_cli_error() {
+  local rc="$1"
+  local msg="$2"
+  local cmd_label="${3:-${CMD:-cli}}"
+  if [ "${JSON_MODE}" -eq 1 ]; then
+    emit_error_json_lab "${rc}" "${cmd_label}" "${msg}"
+  else
+    printf '%s\n' "${msg}" >&2
+  fi
+  exit "${rc}"
+}
+
+emit_help_json_lab() {
+  printf '{"schema_version":"1.0.0","tool":"qa-11x-lab","ok":true,"status":"PASS","command":"help","exit_code":0,"duration_seconds":%d,"duration_s":%d,"summary":"qa-11x-lab Rule Zero runner (17 commands, exit codes 0/1/2)","commands":["sandbox","local","scenario","graphs","mutations","mutations-only","resources","cli","images","reverse-specs-selftest","grade-reverse-specs","dual-consumer","benchmark-selftest","ecosystem","all","clean","help"],"exit_codes":{"0":"pass","1":"verification_failed","2":"usage_or_policy_error"}}\n' \
+    "${SECONDS}" "${SECONDS}"
+}
+
+validate_and_prepare_log_dir() {
+  local requested="$1"
+  local out_var="$2"
+  if [ -L "${requested}" ]; then
+    fail_cli_error 2 "ERROR: --log-dir cannot be a symlink: ${requested}"
+  fi
+  case "${requested}" in
+    "${LAB_ROOT}" | "${LAB_ROOT}/"*)
+      fail_cli_error 2 "ERROR: --log-dir must stay outside qa-11x-lab repo root (Zero-Footprint): ${requested}"
+      ;;
+  esac
+  if ! mkdir -p "${requested}" 2>/dev/null; then
+    fail_cli_error 2 "ERROR: Unable to create --log-dir: ${requested}"
+  fi
+  chmod 0700 "${requested}" 2>/dev/null || true
+  local resolved
+  resolved="$(cd "${requested}" && pwd -P)"
+  case "${resolved}" in
+    "${LAB_ROOT}" | "${LAB_ROOT}/"*)
+      fail_cli_error 2 "ERROR: --log-dir must stay outside qa-11x-lab repo root (Zero-Footprint): ${resolved}"
+      ;;
+  esac
+  printf -v "${out_var}" '%s' "${resolved}"
+}
+
+CMD=""
+_skip_next=0
+for _arg in "$@"; do
+  if [ "${_skip_next}" -eq 1 ]; then
+    _skip_next=0
+    continue
+  fi
+  case "${_arg}" in
+    --)
+      break
+      ;;
+    --tail | --log-dir | --scenario | --analysis-dir | --sandbox | --sandbox-dir | --e2e-only)
+      _skip_next=1
+      ;;
+    --json)
+      JSON_MODE=1
+      QUIET_MODE=1
+      break
+      ;;
+  esac
+done
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -q | --quiet)
+      QUIET_MODE=1
+      shift
+      ;;
+    --json)
+      QUIET_MODE=1
+      JSON_MODE=1
+      shift
+      ;;
+    --tail)
+      if [ "$#" -lt 2 ] || ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+        fail_cli_error 2 "ERROR: --tail requires a positive integer." "cli"
+      fi
+      TAIL_LINES="$2"
+      shift 2
+      ;;
+    --log-dir)
+      if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+        fail_cli_error 2 "ERROR: --log-dir requires a directory path." "cli"
+      fi
+      CUSTOM_LOG_DIR="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
 CMD="${1:-help}"
 if [ "$#" -gt 0 ]; then
   shift
 fi
 
-case "${CMD}" in
-  help|-h|--help)
-    assert_no_extra_args "${CMD}" "$@"
-    usage
-    ;;
-  sandbox)
-    SCENARIO_ARG="$(parse_optional_scenario "$@")"
-    spawn_sandbox "${SCENARIO_ARG}"
-    ;;
-  local)
-    SCENARIO_ARG="$(parse_optional_scenario "$@")"
-    spawn_sandbox "${SCENARIO_ARG}"
-    if [ -n "${SCENARIO_ARG}" ]; then
-      run_docker_node /lab/harness/verify-local-mcp.mjs --scenario "${SCENARIO_ARG}"
-    else
-      run_docker_node /lab/harness/verify-local-mcp.mjs
-    fi
-    ;;
-  scenario)
-    if [ "$#" -ne 1 ] || [ -z "${1:-}" ]; then
-      echo "ERROR: 'scenario' requires a scenario directory name." >&2
-      exit 2
-    fi
-    spawn_sandbox "$1"
-    run_docker_node /lab/harness/verify-local-mcp.mjs --scenario "$1"
-    ;;
-  graphs)
-    SCENARIO_ARG="$(parse_optional_scenario "$@")"
-    spawn_sandbox "${SCENARIO_ARG}"
-    precompute_graphs "${SCENARIO_ARG}"
-    if [ -n "${SCENARIO_ARG}" ]; then
-      run_docker_node /lab/harness/verify-local-mcp.mjs --with-graphs --precomputed-graphs --scenario "${SCENARIO_ARG}"
-    else
-      run_docker_node /lab/harness/verify-local-mcp.mjs --with-graphs --precomputed-graphs
-    fi
-    ;;
-  mutations)
-    assert_no_extra_args "${CMD}" "$@"
-    spawn_sandbox
-    run_docker_node /lab/harness/verify-local-mcp.mjs --with-mutations
-    ;;
-  mutations-only)
-    assert_no_extra_args "${CMD}" "$@"
-    spawn_sandbox
-    run_docker_node /lab/harness/verify-local-mcp.mjs --mutations-only
-    ;;
-  resources)
-    assert_no_extra_args "${CMD}" "$@"
-    spawn_sandbox
-    run_docker_node /lab/harness/verify-local-mcp.mjs --resources-only
-    ;;
-  cli)
-    assert_no_extra_args "${CMD}" "$@"
-    if [ ! -f "${SCRIPT_DIR}/verify-cli.mjs" ]; then
-      echo "ERROR: ${SCRIPT_DIR}/verify-cli.mjs does not exist yet." >&2
-      exit 1
-    fi
-    spawn_sandbox
-    run_docker_node /lab/harness/verify-cli.mjs
-    ;;
-  images)
-    run_host_image_probes "$@"
-    ;;
-  reverse-specs-selftest)
-    assert_no_extra_args "${CMD}" "$@"
-    if [ ! -f "${SCRIPT_DIR}/verify-reverse-specs-output.mjs" ]; then
-      echo "ERROR: ${SCRIPT_DIR}/verify-reverse-specs-output.mjs does not exist yet." >&2
-      exit 1
-    fi
-    ensure_sandbox_dir
-    run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
-    ;;
-  grade-reverse-specs)
-    assert_rule_zero_concurrency
-    assert_pinned_digest "QA_NODE_IMAGE" "${QA_NODE_IMAGE}"
-    GRADE_SCENARIO=""
-    GRADE_ANALYSIS=""
-    GRADE_SANDBOX=""
-    while [ "$#" -gt 0 ]; do
-      case "$1" in
-        --scenario)
-          [ "$#" -ge 2 ] || { echo "ERROR: Missing value for $1" >&2; exit 2; }
-          GRADE_SCENARIO="$2"
-          shift 2
-          ;;
-        --analysis-dir)
-          [ "$#" -ge 2 ] || { echo "ERROR: Missing value for $1" >&2; exit 2; }
-          GRADE_ANALYSIS="$2"
-          shift 2
-          ;;
-        --sandbox|--sandbox-dir)
-          [ "$#" -ge 2 ] || { echo "ERROR: Missing value for $1" >&2; exit 2; }
-          GRADE_SANDBOX="$2"
-          shift 2
-          ;;
-        *)
-          echo "ERROR: Unknown flag for grade-reverse-specs: $1" >&2
-          exit 2
-          ;;
-      esac
-    done
-    if [ -z "${GRADE_SCENARIO}" ] || [ -z "${GRADE_ANALYSIS}" ]; then
-      echo "ERROR: Usage: ./harness/run-lab.sh grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]" >&2
-      exit 2
-    fi
-    if [ ! -d "${GRADE_ANALYSIS}" ]; then
-      echo "ERROR: Analysis directory not found: ${GRADE_ANALYSIS}" >&2
-      exit 1
-    fi
-    GRADE_ANALYSIS_ABS="$(cd "${GRADE_ANALYSIS}" && pwd)"
-    DOCKER_MOUNTS=(-v "${LAB_ROOT}:/lab:ro" -v "${GRADE_ANALYSIS_ABS}:/analysis:ro")
-    GRADER_ARGS=(/lab/harness/verify-reverse-specs-output.mjs --scenario "${GRADE_SCENARIO}" --analysis-dir /analysis)
-    if [ -n "${GRADE_SANDBOX}" ]; then
-      if [ ! -d "${GRADE_SANDBOX}" ]; then
-        echo "ERROR: Sandbox directory not found: ${GRADE_SANDBOX}" >&2
+CMD_ARGS=()
+_after_ddash=0
+_skip_next=0
+while [ "$#" -gt 0 ]; do
+  if [ "${_after_ddash}" -eq 1 ]; then
+    CMD_ARGS+=("$1")
+    shift
+    continue
+  fi
+  if [ "${_skip_next}" -eq 1 ]; then
+    CMD_ARGS+=("$1")
+    _skip_next=0
+    shift
+    continue
+  fi
+  case "$1" in
+    --)
+      _after_ddash=1
+      shift
+      ;;
+    --json)
+      QUIET_MODE=1
+      JSON_MODE=1
+      shift
+      ;;
+    --scenario | --analysis-dir | --sandbox | --sandbox-dir | --e2e-only)
+      CMD_ARGS+=("$1")
+      _skip_next=1
+      shift
+      ;;
+    *)
+      CMD_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+dispatch_command() {
+  local cmd="$1"
+  shift
+  case "${cmd}" in
+    help | -h | --help)
+      assert_no_extra_args "${CMD}" "$@"
+      usage
+      ;;
+    sandbox)
+      SCENARIO_ARG="$(parse_optional_scenario "$@")"
+      spawn_sandbox "${SCENARIO_ARG}"
+      ;;
+    local)
+      SCENARIO_ARG="$(parse_optional_scenario "$@")"
+      spawn_sandbox "${SCENARIO_ARG}"
+      if [ -n "${SCENARIO_ARG}" ]; then
+        run_docker_node /lab/harness/verify-local-mcp.mjs --scenario "${SCENARIO_ARG}"
+      else
+        run_docker_node /lab/harness/verify-local-mcp.mjs
+      fi
+      ;;
+    scenario)
+      if [ "$#" -ne 1 ] || [ -z "${1:-}" ]; then
+        echo "ERROR: 'scenario' requires a scenario directory name." >&2
+        exit 2
+      fi
+      spawn_sandbox "$1"
+      run_docker_node /lab/harness/verify-local-mcp.mjs --scenario "$1"
+      ;;
+    graphs)
+      SCENARIO_ARG="$(parse_optional_scenario "$@")"
+      spawn_sandbox "${SCENARIO_ARG}"
+      precompute_graphs "${SCENARIO_ARG}"
+      if [ -n "${SCENARIO_ARG}" ]; then
+        run_docker_node /lab/harness/verify-local-mcp.mjs --with-graphs --precomputed-graphs --scenario "${SCENARIO_ARG}"
+      else
+        run_docker_node /lab/harness/verify-local-mcp.mjs --with-graphs --precomputed-graphs
+      fi
+      ;;
+    mutations)
+      assert_no_extra_args "${CMD}" "$@"
+      spawn_sandbox
+      run_docker_node /lab/harness/verify-local-mcp.mjs --with-mutations
+      ;;
+    mutations-only)
+      assert_no_extra_args "${CMD}" "$@"
+      spawn_sandbox
+      run_docker_node /lab/harness/verify-local-mcp.mjs --mutations-only
+      ;;
+    resources)
+      assert_no_extra_args "${CMD}" "$@"
+      spawn_sandbox
+      run_docker_node /lab/harness/verify-local-mcp.mjs --resources-only
+      ;;
+    cli)
+      assert_no_extra_args "${CMD}" "$@"
+      if [ ! -f "${SCRIPT_DIR}/verify-cli.mjs" ]; then
+        echo "ERROR: ${SCRIPT_DIR}/verify-cli.mjs does not exist yet." >&2
         exit 1
       fi
-      GRADE_SANDBOX_ABS="$(cd "${GRADE_SANDBOX}" && pwd)"
-      DOCKER_MOUNTS+=(-v "${GRADE_SANDBOX_ABS}:/sandbox-target:ro")
-      GRADER_ARGS+=(--sandbox-dir /sandbox-target)
+      spawn_sandbox
+      run_docker_node /lab/harness/verify-cli.mjs
+      ;;
+    images)
+      run_host_image_probes "$@"
+      ;;
+    reverse-specs-selftest)
+      assert_no_extra_args "${CMD}" "$@"
+      if [ ! -f "${SCRIPT_DIR}/verify-reverse-specs-output.mjs" ]; then
+        echo "ERROR: ${SCRIPT_DIR}/verify-reverse-specs-output.mjs does not exist yet." >&2
+        exit 1
+      fi
+      ensure_sandbox_dir
+      run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
+      ;;
+    grade-reverse-specs)
+      assert_rule_zero_concurrency
+      assert_pinned_digest "QA_NODE_IMAGE" "${QA_NODE_IMAGE}"
+      GRADE_SCENARIO=""
+      GRADE_ANALYSIS=""
+      GRADE_SANDBOX=""
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --scenario)
+            [ "$#" -ge 2 ] || {
+              echo "ERROR: Missing value for $1" >&2; exit 2
+            }
+            GRADE_SCENARIO="$2"
+            shift 2
+            ;;
+          --analysis-dir)
+            [ "$#" -ge 2 ] || {
+              echo "ERROR: Missing value for $1" >&2; exit 2
+            }
+            GRADE_ANALYSIS="$2"
+            shift 2
+            ;;
+          --sandbox | --sandbox-dir)
+            [ "$#" -ge 2 ] || {
+              echo "ERROR: Missing value for $1" >&2; exit 2
+            }
+            GRADE_SANDBOX="$2"
+            shift 2
+            ;;
+          *)
+            echo "ERROR: Unknown flag for grade-reverse-specs: $1" >&2
+            exit 2
+            ;;
+        esac
+      done
+      if [ -z "${GRADE_SCENARIO}" ] || [ -z "${GRADE_ANALYSIS}" ]; then
+        echo "ERROR: Usage: ./harness/run-lab.sh grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]" >&2
+        exit 2
+      fi
+      if [ ! -d "${GRADE_ANALYSIS}" ]; then
+        echo "ERROR: Analysis directory not found: ${GRADE_ANALYSIS}" >&2
+        exit 1
+      fi
+      GRADE_ANALYSIS_ABS="$(cd "${GRADE_ANALYSIS}" && pwd)"
+      DOCKER_MOUNTS=(-v "${LAB_ROOT}:/lab:ro" -v "${GRADE_ANALYSIS_ABS}:/analysis:ro")
+      GRADER_ARGS=(/lab/harness/verify-reverse-specs-output.mjs --scenario "${GRADE_SCENARIO}" --analysis-dir /analysis)
+      if [ -n "${GRADE_SANDBOX}" ]; then
+        if [ ! -d "${GRADE_SANDBOX}" ]; then
+          echo "ERROR: Sandbox directory not found: ${GRADE_SANDBOX}" >&2
+          exit 1
+        fi
+        GRADE_SANDBOX_ABS="$(cd "${GRADE_SANDBOX}" && pwd)"
+        DOCKER_MOUNTS+=(-v "${GRADE_SANDBOX_ABS}:/sandbox-target:ro")
+        GRADER_ARGS+=(--sandbox-dir /sandbox-target)
+      fi
+      docker run --rm --restart=no --network none \
+        --security-opt=no-new-privileges:true \
+        --cap-drop=ALL \
+        -u "${DOCKER_UID}:${DOCKER_GID}" \
+        -e HOME=/tmp \
+        -e NO_COLOR=1 \
+        -e TERM=dumb \
+        -e QA11X_LAB_DIR=/lab \
+        "${DOCKER_MOUNTS[@]}" \
+        -w /analysis \
+        "${QA_NODE_IMAGE}" \
+        node "${GRADER_ARGS[@]}"
+      ;;
+    dual-consumer)
+      assert_no_extra_args "${CMD}" "$@"
+      spawn_sandbox
+      DUAL_BOUNDS_DIR="${SANDBOX_ABS}/.dual-consumer-boundaries"
+      rm -rf "${DUAL_BOUNDS_DIR}"
+      run_docker_python /lab/harness/verify-dual-consumer-parity.py --emit-boundaries-fixtures "${DUAL_BOUNDS_DIR}"
+      run_docker_node /lab/harness/verify-dual-consumer-boundaries-ts.mjs --fixtures-dir "${DUAL_BOUNDS_DIR}"
+      ;;
+    benchmark-selftest)
+      assert_no_extra_args "${CMD}" "$@"
+      ensure_sandbox_dir
+      run_docker_node /lab/benchmarks/agentic/run.mjs --selftest
+      run_docker_node /lab/benchmarks/agentic/compare.mjs --selftest
+      ;;
+    ecosystem)
+      assert_rule_zero_concurrency
+      assert_pinned_digest "QA_NODE_IMAGE" "${QA_NODE_IMAGE}"
+      assert_pinned_digest "QA_PYTHON_IMAGE" "${QA_PYTHON_IMAGE}"
+      QA11X_UPSTREAM_DIR="${UPSTREAM_ABS}" \
+        SANDBOX_DIR="${SANDBOX_DIR}" \
+        QA_NODE_IMAGE="${QA_NODE_IMAGE}" \
+        QA_PYTHON_IMAGE="${QA_PYTHON_IMAGE}" \
+        QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS}" \
+        "${SCRIPT_DIR}/ecosystem/run-ecosystem.sh" "$@"
+      ;;
+    all)
+      assert_no_extra_args "${CMD}" "$@"
+      spawn_sandbox
+      run_docker_node /lab/harness/verify-local-mcp.mjs --all
+      run_docker_node /lab/harness/verify-cli.mjs
+      run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
+      ;;
+    clean)
+      assert_no_extra_args "${CMD}" "$@"
+      resolve_sandbox_abs
+      "${SCRIPT_DIR}/clean-sandbox.sh" --dest "${SANDBOX_ABS}"
+      ;;
+    *)
+      echo "ERROR: Unknown command '${cmd}'." >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+}
+
+if [ "${CMD}" = "help" ] || [ "${CMD}" = "-h" ] || [ "${CMD}" = "--help" ]; then
+  if [ "${JSON_MODE}" -eq 1 ]; then
+    if [ "${#CMD_ARGS[@]}" -gt 0 ]; then
+      fail_cli_error 2 "ERROR: '${CMD}' does not accept extra arguments: ${CMD_ARGS[*]}" "${CMD}"
     fi
-    docker run --rm --restart=no --network none \
-      --security-opt=no-new-privileges:true \
-      --cap-drop=ALL \
-      -u "${DOCKER_UID}:${DOCKER_GID}" \
-      -e HOME=/tmp \
-      -e QA11X_LAB_DIR=/lab \
-      "${DOCKER_MOUNTS[@]}" \
-      -w /analysis \
-      "${QA_NODE_IMAGE}" \
-      node "${GRADER_ARGS[@]}"
-    ;;
-  dual-consumer)
-    assert_no_extra_args "${CMD}" "$@"
-    spawn_sandbox
-    run_docker_python /lab/harness/verify-dual-consumer-parity.py
-    ;;
-  benchmark-selftest)
-    assert_no_extra_args "${CMD}" "$@"
-    ensure_sandbox_dir
-    run_docker_node /lab/benchmarks/agentic/run.mjs --selftest
-    run_docker_node /lab/benchmarks/agentic/compare.mjs --selftest
-    ;;
-  ecosystem)
-    assert_rule_zero_concurrency
-    assert_pinned_digest "QA_NODE_IMAGE" "${QA_NODE_IMAGE}"
-    assert_pinned_digest "QA_PYTHON_IMAGE" "${QA_PYTHON_IMAGE}"
-    QA11X_UPSTREAM_DIR="${UPSTREAM_ABS}" \
-      SANDBOX_DIR="${SANDBOX_DIR}" \
-      QA_NODE_IMAGE="${QA_NODE_IMAGE}" \
-      QA_PYTHON_IMAGE="${QA_PYTHON_IMAGE}" \
-      QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS}" \
-      "${SCRIPT_DIR}/ecosystem/run-ecosystem.sh" "$@"
-    ;;
-  all)
-    assert_no_extra_args "${CMD}" "$@"
-    spawn_sandbox
-    run_docker_node /lab/harness/verify-local-mcp.mjs --all
-    run_docker_node /lab/harness/verify-cli.mjs
-    run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
-    ;;
-  clean)
-    assert_no_extra_args "${CMD}" "$@"
-    resolve_sandbox_abs
-    "${SCRIPT_DIR}/clean-sandbox.sh" --dest "${SANDBOX_ABS}"
-    ;;
-  *)
-    echo "ERROR: Unknown command '${CMD}'." >&2
-    usage >&2
-    exit 2
-    ;;
-esac
+    emit_help_json_lab
+    exit 0
+  fi
+  dispatch_command "${CMD}" "${CMD_ARGS[@]+"${CMD_ARGS[@]}"}"
+  exit 0
+fi
+
+if [ "${QUIET_MODE}" -eq 0 ]; then
+  dispatch_command "${CMD}" "${CMD_ARGS[@]+"${CMD_ARGS[@]}"}"
+  exit 0
+fi
+
+# Pass-Quiet / Fail-Verbose wrapper (QA-AI-TOKEN-ECON-01)
+TEMP_CLEAN_LOG_DIR=""
+EFFECTIVE_LOG_DIR=""
+if [ -n "${CUSTOM_LOG_DIR}" ]; then
+  validate_and_prepare_log_dir "${CUSTOM_LOG_DIR}" EFFECTIVE_LOG_DIR
+elif [ "${CMD}" = "clean" ]; then
+  TEMP_CLEAN_LOG_DIR="$(mktemp -d /tmp/qa-11x-lab-clean.XXXXXX)"
+  chmod 0700 "${TEMP_CLEAN_LOG_DIR}"
+  EFFECTIVE_LOG_DIR="${TEMP_CLEAN_LOG_DIR}"
+else
+  if ! resolve_and_validate_sandbox_dest "${SANDBOX_DIR}" "${LAB_ROOT}" SANDBOX_ABS "sandbox destination"; then
+    if [ "${JSON_MODE}" -eq 1 ]; then
+      emit_error_json_lab 1 "${CMD}" "ERROR: Refusing unsafe sandbox destination: ${SANDBOX_DIR}"
+    fi
+    exit 1
+  fi
+  mkdir -p "${SANDBOX_ABS}"
+  validate_and_prepare_log_dir "${SANDBOX_ABS}/.logs" EFFECTIVE_LOG_DIR
+fi
+
+SAFE_CMD="${CMD//[^A-Za-z0-9._-]/_}"
+LOG_FILE="${EFFECTIVE_LOG_DIR}/${SAFE_CMD}-$(date -u +'%Y%m%dT%H%M%SZ')-$$.log"
+if [ -L "${LOG_FILE}" ]; then
+  rm -f "${LOG_FILE}"
+fi
+
+set +e
+(
+  BUILDKIT_PROGRESS=plain COMPOSE_ANSI=never NO_COLOR=1 TERM=dumb \
+    dispatch_command "${CMD}" "${CMD_ARGS[@]+"${CMD_ARGS[@]}"}"
+) >"${LOG_FILE}" 2>&1
+RUN_RC=$?
+set -e
+chmod 0600 "${LOG_FILE}" 2>/dev/null || true
+
+if [ "${RUN_RC}" -eq 0 ]; then
+  RAW_SUMMARY="$(extract_lab_summary "${LOG_FILE}" 0 "${CMD} completed successfully")"
+  if [ -n "${TEMP_CLEAN_LOG_DIR}" ]; then
+    rm -rf "${TEMP_CLEAN_LOG_DIR}"
+    LOG_FILE=""
+  fi
+  if [ "${JSON_MODE}" -eq 1 ]; then
+    ESC_CMD="$(json_escape_lab "${CMD}")"
+    if [ -n "${LOG_FILE}" ]; then
+      ESC_LOG="$(json_escape_lab "${LOG_FILE}")"
+      PASS_PREFIX="{\"schema_version\":\"1.0.0\",\"tool\":\"qa-11x-lab\",\"ok\":true,\"status\":\"PASS\",\"command\":\"${ESC_CMD}\",\"exit_code\":0,\"duration_seconds\":${SECONDS},\"duration_s\":${SECONDS},\"summary\":\""
+      PASS_SUFFIX="\",\"log_path\":\"${ESC_LOG}\"}"
+    else
+      PASS_PREFIX="{\"schema_version\":\"1.0.0\",\"tool\":\"qa-11x-lab\",\"ok\":true,\"status\":\"PASS\",\"command\":\"${ESC_CMD}\",\"exit_code\":0,\"duration_seconds\":${SECONDS},\"duration_s\":${SECONDS},\"summary\":\""
+      PASS_SUFFIX="\"}"
+    fi
+    PASS_OVERHEAD="$(byte_len_lab "${PASS_PREFIX}${PASS_SUFFIX}")"
+    if [ "${PASS_OVERHEAD}" -gt 2047 ] && [ -n "${LOG_FILE}" ]; then
+      PASS_PREFIX="{\"schema_version\":\"1.0.0\",\"tool\":\"qa-11x-lab\",\"ok\":true,\"status\":\"PASS\",\"command\":\"${ESC_CMD}\",\"exit_code\":0,\"duration_seconds\":${SECONDS},\"duration_s\":${SECONDS},\"summary\":\""
+      PASS_SUFFIX="\"}"
+      PASS_OVERHEAD="$(byte_len_lab "${PASS_PREFIX}${PASS_SUFFIX}")"
+    fi
+    MAX_SUM_BYTES=$((2048 - PASS_OVERHEAD - 1))
+    if [ "${MAX_SUM_BYTES}" -gt 256 ]; then
+      MAX_SUM_BYTES=256
+    fi
+    ESC_SUMMARY="$(truncate_json_field_lab "${RAW_SUMMARY}" "${MAX_SUM_BYTES}")"
+    printf '%s%s%s\n' "${PASS_PREFIX}" "${ESC_SUMMARY}" "${PASS_SUFFIX}"
+  else
+    if [ -n "${LOG_FILE}" ]; then
+      printf 'PASS %-20s (%ds) log=%s\n' "${CMD}" "${SECONDS}" "${LOG_FILE}"
+    else
+      printf 'PASS %-20s (%ds)\n' "${CMD}" "${SECONDS}"
+    fi
+  fi
+  exit 0
+fi
+
+TOTAL_LINES="$(awk 'END {print NR}' "${LOG_FILE}")"
+RAW_TAIL="$(sanitize_lab_tail "${LOG_FILE}" "${TAIL_LINES}")"
+REMAINING=0
+TRUNCATED="false"
+if [ "${TOTAL_LINES}" -gt "${TAIL_LINES}" ]; then
+  REMAINING=$((TOTAL_LINES - TAIL_LINES))
+  TRUNCATED="true"
+fi
+
+if [ "${JSON_MODE}" -eq 1 ]; then
+  RAW_SUMMARY="$(extract_lab_summary "${LOG_FILE}" 1 "${CMD} failed with exit code ${RUN_RC}")"
+  ESC_CMD="$(json_escape_lab "${CMD}")"
+  ESC_LOG="$(json_escape_lab "${LOG_FILE}")"
+  ESC_SUMMARY="$(truncate_json_field_lab "${RAW_SUMMARY}" 256)"
+  PREFIX="{\"schema_version\":\"1.0.0\",\"tool\":\"qa-11x-lab\",\"ok\":false,\"status\":\"FAIL\",\"command\":\"${ESC_CMD}\",\"exit_code\":${RUN_RC},\"duration_seconds\":${SECONDS},\"duration_s\":${SECONDS},\"summary\":\"${ESC_SUMMARY}\",\"log_path\":\"${ESC_LOG}\",\"truncated\":false,\"remaining\":${REMAINING},\"tail\":\""
+  SUFFIX="\"}"
+  MAX_TAIL_BYTES=$((8191 - $(byte_len_lab "${PREFIX}${SUFFIX}")))
+  if [ "${MAX_TAIL_BYTES}" -lt 0 ]; then
+    MAX_TAIL_BYTES=0
+  fi
+  ESCAPED_TAIL="$(json_escape_lab "${RAW_TAIL}")"
+  ESC_BYTES="$(byte_len_lab "${ESCAPED_TAIL}")"
+  ITER=0
+  while [ "${ESC_BYTES}" -gt "${MAX_TAIL_BYTES}" ] && [ "${ITER}" -lt 24 ]; do
+    TRUNCATED="true"
+    RAW_TAIL="$(slice_tail_half_utf8_lab "${RAW_TAIL}")"
+    if [ -z "${RAW_TAIL}" ]; then
+      ESCAPED_TAIL=""
+      break
+    fi
+    if [[ "${RAW_TAIL}" == *$'\n'* ]]; then
+      RAW_TAIL="${RAW_TAIL#*$'\n'}"
+    fi
+    ESCAPED_TAIL="$(json_escape_lab "${RAW_TAIL}")"
+    ESC_BYTES="$(byte_len_lab "${ESCAPED_TAIL}")"
+    ITER=$((ITER + 1))
+  done
+  if [ "${ESC_BYTES}" -gt "${MAX_TAIL_BYTES}" ]; then
+    TRUNCATED="true"
+    ESCAPED_TAIL=""
+  fi
+  printf '{"schema_version":"1.0.0","tool":"qa-11x-lab","ok":false,"status":"FAIL","command":"%s","exit_code":%d,"duration_seconds":%d,"duration_s":%d,"summary":"%s","log_path":"%s","truncated":%s,"remaining":%d,"tail":"%s"}\n' \
+    "${ESC_CMD}" "${RUN_RC}" "${SECONDS}" "${SECONDS}" "${ESC_SUMMARY}" "${ESC_LOG}" "${TRUNCATED}" "${REMAINING}" "${ESCAPED_TAIL}"
+else
+  printf 'FAIL %-20s (exit=%d, duration=%ds, log=%s, showing last %d of %s lines)\n' \
+    "${CMD}" "${RUN_RC}" "${SECONDS}" "${LOG_FILE}" "${TAIL_LINES}" "${TOTAL_LINES}" >&2
+  printf '%s\n' "${RAW_TAIL}" >&2
+fi
+exit "${RUN_RC}"

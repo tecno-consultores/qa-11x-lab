@@ -88,7 +88,7 @@ for (const rel of ['dist/benchmarks/index.html', 'dist/es/benchmarks/index.html'
   assert.ok(html.includes('LOW_RUNS_PER_TASK'), `${rel} missing LOW_RUNS_PER_TASK warning`);
   assert.ok(html.includes('CORE_SUITE_SMALL_N'), `${rel} missing CORE_SUITE_SMALL_N warning`);
   assert.ok(html.includes('data-scientific-version'), `${rel} missing isolated data-scientific-version`);
-  assert.ok(html.includes('3.21.0'), `${rel} missing scientific traceability version 3.21.0`);
+  assert.ok(html.includes('3.23.1'), `${rel} missing scientific traceability version 3.23.1`);
   assert.ok(!/<form\b/i.test(html), `${rel} must contain 0 <form> elements`);
   const forbiddenHtmlDirectiveRe = new RegExp(`\\b${'v-' + 'html'}\\b`, 'i');
   assert.ok(!forbiddenHtmlDirectiveRe.test(html), `${rel} must contain 0 raw HTML directives`);

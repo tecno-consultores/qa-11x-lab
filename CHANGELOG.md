@@ -10,6 +10,7 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 ## [Unreleased]
 
 ### Added
+- **Docker Quiet Execution & Pass-Quiet Runner Modes (`QA-AI-TOKEN-ECON-01`, `harness/run-lab.sh`):** Added global `-q/--quiet`, `--json`, `--tail <N>`, and `--log-dir <dir>` modes to `harness/run-lab.sh` (persisting full logs in mode-`0700` sandbox `.logs/` outside repo root to preserve Zero-Footprint, stripping CSI+OSC+control bytes, and enforcing exact UTF-8 byte caps `<= 2048 B` PASS / `<= 8192 B` FAIL) and injected `NO_COLOR=1` + `TERM=dumb` across all ephemeral Docker helpers.
 - **Mandate #5 — Strict AI Token Economy Verification Gates (`QA-AI-TOKEN-ECON-01`, `harness/verify-resources-and-toolsets.mjs`, `harness/verify-cli.mjs`):**
   - Added `m5:ai-token-economy-budgets` (`44/44` MCP checks) validating live `mcp-qa-11x` `tools/list` (`full <= 22,528 B`, `core <= 14,336 B`, `0` tools `> 160c`, `0` params `> 80c`), `18-ai-token-economy.md`, and `llms.txt <= 4096 B` / `AGENTS.md <= 8192 B` budgets.
   - Added `cli:mandate5-ai-token-economy` (`16/16` CLI checks) validating minified ANSI-free `--json` stdout (`PASS <= 2 KB`, synthetic massive `FAIL <= 8 KB` with `truncated: true`, `remaining > 0`) on real compiled `qa-11x audit` and `sarif_baseline.py`.

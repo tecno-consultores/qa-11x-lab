@@ -5,13 +5,17 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+UPSTREAM_DIR = Path(os.environ.get("QA11X_UPSTREAM_DIR", "/upstream"))
+OPS_REPO = Path(os.environ.get("OPS_REPO_DIR", "/ops"))
 FLEET_REPO = Path(os.environ.get("FLEET_REPO_DIR", "/fleet"))
 CI_REPO = Path(os.environ.get("CI_REPO_DIR", "/ci"))
 CB_REPO = Path(os.environ.get("CB_REPO_DIR", "/cb"))
@@ -19,16 +23,22 @@ HUB_REPO = Path(os.environ.get("HUB_REPO_DIR", "/hub"))
 BUS_DIR = Path(os.environ.get("BUS_DIR", "/run/bus"))
 MUTANTS_DIR = Path(os.environ.get("MUTANTS_DIR", "/run/mutants"))
 
+sys.path.insert(0, str(UPSTREAM_DIR / ".agents" / "scripts"))
+sys.path.insert(0, str(OPS_REPO))
 sys.path.insert(0, str(FLEET_REPO / "src"))
 sys.path.insert(0, str(CI_REPO))
 sys.path.insert(0, str(CB_REPO / "src"))
 sys.path.insert(0, str(HUB_REPO / "scripts"))
 sys.path.insert(0, str(HUB_REPO / "backend" / "src"))
 
+import _sarif_sanitizer as sarif_sanitizer  # noqa: E402
 from compliance_bundle.cli import main as cb_cli_main  # noqa: E402
 from core import sarif_to_ci  # noqa: E402
+from engine._deploy_crypto import compute_attestation_sha256  # noqa: E402
+from engine.deploy_gate import DeployGateRequest, evaluate_deploy_gate  # noqa: E402
 from fleet_sync.cli import main as fleet_cli_main  # noqa: E402
 import hub_ingest_client  # noqa: E402
+import sarif_baseline  # noqa: E402
 from qa_hub.domain.attestation import SignatureStatus, verify_attestation  # noqa: E402
 from qa_hub.domain.cosign import (  # noqa: E402
     CosignKeyValidationError,
@@ -205,14 +215,19 @@ def _test_r6_rejected_suppression_and_sec06_snippet() -> None:
 
 
 def _test_wave5_cosign_tamper_and_sec06_private_key() -> None:
-    tampered = _read_json(BUS_DIR / "pr_verdict_attestation.json")
-    tampered["verdict"] = "BLOQUEADO"
+    valid_att = _read_json(BUS_DIR / "pr_verdict_attestation.json")
+    tampered = {**valid_att, "verdict": "BLOQUEADO"}
     bundle = _read_json(BUS_DIR / "pr_verdict_attestation.json.cosign.bundle")
     pub_pem = (BUS_DIR / "cosign.pub").read_text(encoding="utf-8")
     _assert_raises(
         CosignVerificationError,
         lambda: verify_cosign_bundle_offline(tampered, bundle, pub_pem),
         "Wave 5 Hub Cosign must fail closed on tampered attestation",
+    )
+    _assert_raises(
+        CosignVerificationError,
+        lambda: verify_cosign_bundle_offline(valid_att, None, pub_pem),
+        "C-02 Cosign signature stripping (bundle=None on key-registered Hub repo)",
     )
     fake_priv = "-----BEGIN " + "PRIVATE KEY-----\nFAKE_TEST_ONLY\n-----END PRIVATE KEY-----\n"
     _assert_raises(
@@ -222,6 +237,200 @@ def _test_wave5_cosign_tamper_and_sec06_private_key() -> None:
     )
 
 
+def _ops_digests_from_bus() -> tuple[str, str]:
+    fleet = _read_json(BUS_DIR / "fleet.lock.json")
+    images = fleet.get("images", [])
+    ops_entry = next(img for img in images if img.get("id") == "base-ops-11x")
+    image_digest = str(ops_entry["digest"])
+    rollback_digest = next(str(img["digest"]) for img in images if img.get("digest") != image_digest)
+    return image_digest, rollback_digest
+
+
+def _eval_ops_gate(att_path: Path, fleet_path: Path, digests: tuple[str, str]) -> dict[str, Any]:
+    topology = OPS_REPO / "tests" / "lab" / "nominal" / "client-topology.yaml"
+    return evaluate_deploy_gate(
+        DeployGateRequest(
+            topology_path=topology,
+            target_app="ecosystem-e2e-golden",
+            image_digest=digests[0],
+            rollback_digest=digests[1],
+            attestation_path=att_path,
+            fleet_lock_path=fleet_path,
+        )
+    )
+
+
+def _assert_ops_rejected(res: dict[str, Any], field: str, needle: str, label: str) -> None:
+    blockers_joined = " | ".join(res.get("blockers", []))
+    if res.get("verdict") != "NO_GO" or res.get(field, {}).get("status") != "FAILED":
+        raise AssertionError(f"E2E-02 ({label}): expected NO_GO/{field}=FAILED, got {res}")
+    if needle not in blockers_joined:
+        raise AssertionError(f"E2E-02 ({label}): expected blocker '{needle}', got {blockers_joined!r}")
+
+
+def _test_c01_ops_deploy_gate_fail_closed() -> None:
+    digests = _ops_digests_from_bus()
+    base_att = _read_json(BUS_DIR / "pr_verdict_attestation.json")
+    valid_fleet = BUS_DIR / "fleet.lock.json"
+
+    # (a) Non-canonical "CERTIFIED_CLEAN" verdict (with valid SHA-256) must fail closed
+    cert_clean = {**base_att, "verdict": "CERTIFIED_CLEAN"}
+    cert_clean["attestation_sha256"] = compute_attestation_sha256(cert_clean)
+    cert_clean_path = MUTANTS_DIR / "c01-certified-clean.json"
+    _write_json(cert_clean_path, cert_clean)
+    _assert_ops_rejected(
+        _eval_ops_gate(cert_clean_path, valid_fleet, digests),
+        "qa11x_attestation",
+        "Non-canonical",
+        "C-01 CERTIFIED_CLEAN verdict",
+    )
+
+    # (b) Tampered attestation_sha256 and dirty worktree_clean=false must fail closed
+    orig_sha = str(base_att["attestation_sha256"])
+    flipped_sha = ("0" if orig_sha[0] != "0" else "1") + orig_sha[1:]
+    tampered_sha_path = MUTANTS_DIR / "c01-tampered-sha256.json"
+    _write_json(tampered_sha_path, {**base_att, "attestation_sha256": flipped_sha})
+    _assert_ops_rejected(
+        _eval_ops_gate(tampered_sha_path, valid_fleet, digests),
+        "qa11x_attestation",
+        "attestation_sha256",
+        "C-01 tampered attestation_sha256",
+    )
+
+    dirty_att = {**base_att, "worktree_clean": False}
+    dirty_att["attestation_sha256"] = compute_attestation_sha256(dirty_att)
+    dirty_path = MUTANTS_DIR / "c01-dirty-worktree.json"
+    _write_json(dirty_path, dirty_att)
+    _assert_ops_rejected(
+        _eval_ops_gate(dirty_path, valid_fleet, digests),
+        "qa11x_attestation",
+        "worktree_clean",
+        "C-01 dirty worktree",
+    )
+
+    # (c) fleet.lock.json with certified: false (and valid .sha256 sidecar) must fail closed
+    uncert_fleet = _read_json(valid_fleet)
+    for item in uncert_fleet["images"]:
+        if item.get("digest") == digests[0]:
+            item["certified"] = False
+    uncert_fleet_path = MUTANTS_DIR / "c01-uncertified-fleet.lock.json"
+    _write_json(uncert_fleet_path, uncert_fleet)
+    fleet_hex = hashlib.sha256(uncert_fleet_path.read_bytes()).hexdigest()
+    Path(f"{uncert_fleet_path}.sha256").write_text(
+        f"{fleet_hex}  {uncert_fleet_path.name}\n", encoding="utf-8"
+    )
+    _assert_ops_rejected(
+        _eval_ops_gate(BUS_DIR / "pr_verdict_attestation.json", uncert_fleet_path, digests),
+        "fleet_lock",
+        "certified=true",
+        "C-01 fleet.lock certified=false",
+    )
+
+
+def _assert_secret_rule_not_baselinable(slug: str, rule_id: str) -> None:
+    ws = MUTANTS_DIR / f"c03-secret-{slug}"
+    if ws.exists():
+        shutil.rmtree(ws)
+    sarif_rel = ".agents/.cache/sarif/secrets.sarif"
+    fp = hashlib.sha256(f"{rule_id}|app/config.py|7".encode()).hexdigest()
+    _write_json(
+        ws / sarif_rel,
+        {
+            "version": "2.1.0",
+            "runs": [
+                {
+                    "tool": {"driver": {"name": "gitleaks" if "gitleaks" in slug else "ops-11x", "rules": []}},
+                    "results": [
+                        {
+                            "ruleId": rule_id,
+                            "level": "error",
+                            "message": {"text": f"Synthetic secret rule {rule_id}"},
+                            "locations": [
+                                {
+                                    "physicalLocation": {
+                                        "artifactLocation": {"uri": "app/config.py"},
+                                        "region": {"startLine": 7},
+                                    }
+                                }
+                            ],
+                            "partialFingerprints": {"primaryLocationLineHash": fp},
+                            "properties": {"severity": "HIGH"},
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    _write_json(
+        ws / ".agents" / "sarif-baseline.json",
+        {
+            "schema_version": "1.0",
+            "entries": [
+                {
+                    "fingerprint": fp,
+                    "rule_id": rule_id,
+                    "severity": "HIGH",
+                    "owner": "qa-lab",
+                    "reason": "Attempted secret baseline must fail closed",
+                    "created_at": "2026-12-01T00:00:00Z",
+                    "expires_at": "2027-01-15T00:00:00Z",
+                }
+            ],
+        },
+    )
+    res = sarif_baseline.evaluate_sarif_baseline(
+        ws, [sarif_rel], now_utc=datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+    )
+    diag_codes = {d.code for d in res.diagnostics}
+    if res.baseline_valid or not res.blocking or res.baselined or sarif_baseline.DIAG_FORBIDDEN not in diag_codes:
+        raise AssertionError(f"E2E-02 (C-03): secret rule '{rule_id}' was not blocked by sarif_baseline: {res}")
+
+
+def _test_c03_secret_baseline_and_opengrep_critical() -> None:
+    _assert_secret_rule_not_baselinable("gitleaks", "gitleaks-generic-api-key")
+    _assert_secret_rule_not_baselinable("ops-sec-001", "OPS-SEC-001")
+
+    raw_og = {
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "Opengrep",
+                        "semanticVersion": "2.2.0",
+                        "rules": [
+                            {
+                                "id": "qa11x.python.security.seeded-critical-eval",
+                                "defaultConfiguration": {"level": "error"},
+                                "properties": {"security-severity": "9.8"},
+                            }
+                        ],
+                    }
+                },
+                "results": [
+                    {
+                        "ruleId": "qa11x.python.security.seeded-critical-eval",
+                        "level": "error",
+                        "message": {"text": "Dynamic eval injection"},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "/src/app/vuln.py"},
+                                    "region": {"startLine": 4},
+                                }
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    cleaned = sarif_sanitizer.sanitize_sarif_document(raw_og, MUTANTS_DIR, tool_name="opengrep")
+    sev = cleaned["runs"][0]["results"][0]["properties"]["severity"]
+    if sev != "CRITICAL":
+        raise AssertionError(f"E2E-02 (C-03): _sarif_sanitizer flattened OpenGrep CRITICAL to {sev!r}")
+
+
 def main() -> int:
     MUTANTS_DIR.mkdir(parents=True, exist_ok=True)
     _test_r1_tampered_attestation()
@@ -229,9 +438,12 @@ def main() -> int:
     _test_r5_and_compliance_tampering()
     _test_r6_rejected_suppression_and_sec06_snippet()
     _test_wave5_cosign_tamper_and_sec06_private_key()
+    _test_c01_ops_deploy_gate_fail_closed()
+    _test_c03_secret_baseline_and_opengrep_critical()
     print(
         "✔ [E2E-02 Python] All adversarial fail-closed assertions PASS "
-        "(R1 tampered attestation, R2 uncertified fleet, R5/bundle bit-flip, R6 rejected suppression, SEC-06 snippet & Wave 5 Cosign tamper/private-key)."
+        "(R1-R6, SEC-06, C-01 ops-11x CERTIFIED_CLEAN/SHA/dirty/fleet, "
+        "C-02 Cosign tamper/strip/private-key, C-03 gitleaks/OPS-SEC-001/OpenGrep CRITICAL)."
     )
     return 0
 

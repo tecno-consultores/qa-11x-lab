@@ -93,6 +93,7 @@ def main() -> int:
         }
     )
     mut_path = BUS_DIR / "mutation_summary.json"
+    mut_doc = json.loads(mut_path.read_text(encoding="utf-8"))
     rc_emit = sarif_to_ci.main(
         [
             "--emit-ci-result",
@@ -111,13 +112,39 @@ def main() -> int:
     ci_res = json.loads(ci_result_path.read_text(encoding="utf-8"))
     if ci_res.get("schema_version") != "1.0.0":
         raise AssertionError(f"Expected ci_gate_result schema_version 1.0.0, got {ci_res.get('schema_version')!r}")
-    if ci_res.get("mutation_msi_pct") != 92.5 or ci_res.get("mutation_mode") != "incremental":
-        raise AssertionError(f"Wave 5 mutation propagation mismatch in ci_gate_result: {ci_res}")
+    if (
+        ci_res.get("mutation_mode") != mut_doc.get("mutation_mode")
+        or ci_res.get("mutation_mode") != "incremental"
+        or ci_res.get("mutation_msi_pct") != mut_doc.get("mutation_msi_pct")
+        or float(ci_res.get("mutation_msi_pct") or 0.0) < 80.0
+    ):
+        raise AssertionError(
+            f"Wave 5.5 mutation propagation mismatch in ci_gate_result: ci={ci_res} vs mut={mut_doc}"
+        )
+
+    # 5. Verify preserved Stage 1 Squawk SARIF converts cleanly via sarif_to_ci
+    squawk_sarif = BUS_DIR / "squawk-migrations.sarif"
+    gl_squawk_out = BUS_DIR / "gl-squawk-sast.json"
+    rc_sq = sarif_to_ci.main(
+        [
+            "--input",
+            str(squawk_sarif),
+            "--format",
+            "gitlab-sast",
+            "--timestamp",
+            FIXED_TS,
+            "--output",
+            str(gl_squawk_out),
+        ]
+    )
+    if rc_sq != 0 or not json.loads(gl_squawk_out.read_text(encoding="utf-8")).get("vulnerabilities"):
+        raise AssertionError(f"H-03: Squawk SARIF conversion failed in Stage 3 (rc={rc_sq})")
 
     shutil.copy2(ci_result_path, GOLDEN_DIR / ".agents" / "artifacts" / "ci_gate_result.json")
     print(
-        f"✔ [Stage 3 CI Adapters] validate_adapters + sarif_to_ci R6/VEX "
-        f"(active={len(vulns)}, ci_gate_result={ci_res['schema_version']})."
+        f"✔ [Stage 3 CI Adapters] validate_adapters + sarif_to_ci R6/VEX + Squawk SARIF "
+        f"(active={len(vulns)}, ci_gate_result={ci_res['schema_version']}, "
+        f"mutation={ci_res['mutation_mode']}/{ci_res['mutation_msi_pct']}%)."
     )
     return 0
 

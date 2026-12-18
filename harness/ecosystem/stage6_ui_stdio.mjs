@@ -97,8 +97,15 @@ try {
   assert.equal(ws.structuredContent.attestation.integrity, 'valid');
   assert.equal(ws.structuredContent.ciGateResult.schema_version, '1.0.0');
   assert.equal(ws.structuredContent.ciGateResult.verdict, 'PASS');
-  assert.equal(ws.structuredContent.mutationSummary.mode, 'incremental');
-  assert.equal(ws.structuredContent.mutationSummary.msiPct, 92.5);
+  const expectedMut = JSON.parse(
+    fs.readFileSync(path.join(GOLDEN_RO, '.agents', '.cache', 'mutation_summary.json'), 'utf8')
+  );
+  assert.equal(ws.structuredContent.mutationSummary.mode, expectedMut.mutation_mode);
+  assert.equal(ws.structuredContent.mutationSummary.msiPct, expectedMut.mutation_msi_pct);
+  assert.ok(
+    typeof expectedMut.mutation_msi_pct === 'number' && expectedMut.mutation_msi_pct >= 80,
+    `Expected real Stage 1 mutation MSI >= 80, got ${expectedMut.mutation_msi_pct}`
+  );
   assert.equal(ws.structuredContent.cosignSidecar.present, true);
   assert.equal(ws.structuredContent.cosignSidecar.validBundle, true);
 
@@ -121,6 +128,10 @@ try {
   assert.equal(sarif.structuredContent.severityCounts.HIGH, 2);
   assert.equal(sarif.structuredContent.severityCounts.LOW, 1);
   assert.equal(sarif.structuredContent.suppressionsCount, 1);
+  assert.equal(sarif.structuredContent.baseline.present, true);
+  assert.equal(sarif.structuredContent.baseline.baselinedCount, 1);
+  assert.equal(sarif.structuredContent.baseline.expiredCount, 0);
+  assert.equal(sarif.structuredContent.baseline.forbiddenCount, 0);
 
   // 6. AST graph reader
   const ast = await client.callTool({

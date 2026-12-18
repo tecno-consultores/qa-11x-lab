@@ -46,7 +46,7 @@ help:
 	@echo "  make verify-reverse-specs-selftest           Run deterministic reverse-specs grader self-test (10/10)"
 	@echo "  make grade-reverse-specs SCENARIO=<name> ANALYSIS_DIR=<dir>  Grade reverse-specs deliverables in Docker"
 	@echo "  make verify-dual-consumer                    Opt-in Python dual-consumer parity smoke (no PYTHONPATH)"
-	@echo "  make verify-ecosystem [WITH_LIVE_HUB=1]      Run 8-stage cross-repo E2E-01 + E2E-02 offline (<90s, :ro)"
+	@echo "  make verify-ecosystem [WITH_LIVE_HUB=1]      Run 9-stage cross-repo E2E-01 + E2E-02 offline (<90s, :ro)"
 	@echo "  make verify-all                              Run full lab verification sequentially (MCP + CLI + grader)"
 	@echo "  make benchmark-selftest                      Run opt-in agentic benchmark offline self-tests"
 	@echo "  make clean                                   Safely purge $(SANDBOX_DIR)"

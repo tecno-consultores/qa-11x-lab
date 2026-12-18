@@ -36,7 +36,7 @@ fs.mkdirSync(resultsDir, { recursive: true });
 
 // Compute genuine 64-hex arm fingerprints via qa-11x-lab isolation.mjs (R4)
 const baselineFp = isoMod.computeBaselineFingerprint();
-const qa11xFp = isoMod.sha256Hex('arm-target:v1:qa11x-v3.21.0-ecosystem-e2e-golden');
+const qa11xFp = isoMod.sha256Hex('arm-target:v1:qa11x-v3.23.1-ecosystem-e2e-golden');
 assert.match(baselineFp, /^[0-9a-f]{64}$/, 'R4: baseline fingerprint must be 64-hex');
 assert.match(qa11xFp, /^[0-9a-f]{64}$/, 'R4: qa11x fingerprint must be 64-hex');
 assert.notEqual(baselineFp, qa11xFp, 'R4: anti-placebo distinct arm fingerprints');
@@ -115,7 +115,7 @@ const resultsPayload = {
   selftest_passed: true,
   runner: 'claude',
   model: 'claude-sonnet-4-5',
-  qa11x_version: '3.21.0',
+  qa11x_version: '3.23.1',
   synthetic_demo: true,
   arms: ['baseline', 'qa11x'],
   arm_fingerprints: {

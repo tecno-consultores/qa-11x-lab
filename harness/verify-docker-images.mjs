@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -260,7 +260,53 @@ const IMAGE_SPECS = [
       'test "$rules_cnt" -ge 30',
       'opengrep scan --config /opt/opengrep-rules --no-git-ignore --sarif /repo >/tmp/opengrep.sarif',
       'tr -d " \\n\\t\\r" </tmp/opengrep.sarif | grep -q \'"results":\\[\\]\'',
-      'echo "opengrep=$(opengrep --version | head -n1) rules=${rules_cnt} goldStandardFP=0"',
+      'mkdir -p /tmp/seeded-vuln',
+      'printf \'import subprocess\\ndef run_unsafe(cmd):\\n    subprocess.run(cmd, shell=True)\\n    eval(cmd)\\n\' >/tmp/seeded-vuln/vuln.py',
+      'opengrep scan --config /opt/opengrep-rules --no-git-ignore --sarif /tmp/seeded-vuln >/tmp/vuln-bundled.sarif',
+      'grep -q "qa11x\\.python\\.security\\.subprocess-shell-true" /tmp/vuln-bundled.sarif',
+      'grep -q "qa11x\\.python\\.security\\.code-injection-eval-exec" /tmp/vuln-bundled.sarif',
+      'printf \'rules:\\n  - id: qa11x.python.security.seeded-critical-eval\\n    languages: [python]\\n    severity: CRITICAL\\n    message: "Seeded CRITICAL code injection via eval() (CWE-95)."\\n    metadata:\\n      category: security\\n      confidence: HIGH\\n      impact: HIGH\\n      security-severity: "9.8"\\n      cwe: ["CWE-95"]\\n    pattern: eval($X)\\n\' >/tmp/seeded-crit.yaml',
+      'opengrep scan --config /tmp/seeded-crit.yaml --no-git-ignore --sarif /tmp/seeded-vuln >/tmp/vuln-crit.sarif',
+      'grep -q "qa11x\\.python\\.security\\.seeded-critical-eval" /tmp/vuln-crit.sarif',
+      'printf "\\n__OPENGREP_BUNDLED_SARIF_START__\\n"',
+      'cat /tmp/vuln-bundled.sarif',
+      'printf "\\n__OPENGREP_BUNDLED_SARIF_END__\\n__OPENGREP_CRIT_SARIF_START__\\n"',
+      'cat /tmp/vuln-crit.sarif',
+      'printf "\\n__OPENGREP_CRIT_SARIF_END__\\n"',
+      'echo "opengrep=$(opengrep --version | head -n1) rules=${rules_cnt} goldStandardFP=0 seededVuln=OK seededCritical=OK"',
+    ].join(' && '),
+  },
+  {
+    name: 'img:base-ops-11x',
+    repo: 'sinfallas/base-ops-11x',
+    fallbacks: [
+      'sinfallas/base-ops-11x@sha256:fbaad34a579ccaad932b2cbe191a2b5ab17050a9452ba09ee83cd226f8cd2770',
+      'sinfallas/base-ops-11x:1.0.1',
+      'sinfallas/base-ops-11x:latest',
+    ],
+    shell: 'bash',
+    entrypoint: '/bin/bash',
+    tmpfs: '/tmp:rw,exec,nosuid,nodev',
+    extraRoRel: '',
+    probe: [
+      'test "$(id -u)" != "0"',
+      'sock="/var/run/docker"".""sock" && test ! -e "$sock"',
+      'tofu version >/dev/null',
+      'tflint --version >/dev/null',
+      'sops --version >/dev/null',
+      'age --version >/dev/null',
+      'conftest --version >/dev/null',
+      'trivy --version >/dev/null',
+      'restic version >/dev/null',
+      'zstd --version >/dev/null',
+      'cosign version >/dev/null',
+      'squawk --version >/dev/null',
+      'gitleaks version >/dev/null',
+      'greenmask --version >/dev/null',
+      'ansible-playbook --version >/dev/null',
+      'ansible-lint --version >/dev/null',
+      'python3 -c "import json; d=json.load(open(\'/opt/ops11x/tool-versions.json\')); assert d[\'schema_version\']==\'1.0.0\'"',
+      'echo "ops11x=1.0.1 tools=14 nonRoot=OK dockerSock=0 manifest=1.0.0"',
     ].join(' && '),
   },
   {
@@ -361,6 +407,7 @@ function emitPlan(planDir) {
       repo: spec.repo,
       allowRootImageDefault: Boolean(spec.allowRootImageDefault),
       shell: spec.shell,
+      entrypoint: spec.entrypoint ?? '',
       tmpfs: spec.tmpfs,
       extraRoRel: spec.extraRoRel ?? '',
       candidateRefs,
@@ -380,6 +427,7 @@ function emitPlan(planDir) {
       `NAME=${item.name}`,
       `REPO=${item.repo}`,
       `SHELL=${item.shell}`,
+      `ENTRYPOINT=${item.entrypoint}`,
       `ALLOW_ROOT=${item.allowRootImageDefault ? '1' : '0'}`,
       `TMPFS=${item.tmpfs}`,
       `EXTRA_RO_REL=${item.extraRoRel}`,
@@ -405,7 +453,80 @@ function printSummaryTable(rows) {
   process.stdout.write(`${divider}\n`);
 }
 
-function evaluateSingleResult(spec, resultsDir, strictPresent) {
+function extractMarkedJson(stdout, startMarker, endMarker) {
+  const startIdx = stdout.indexOf(startMarker);
+  if (startIdx < 0) return null;
+  const endIdx = stdout.indexOf(endMarker, startIdx + startMarker.length);
+  if (endIdx < 0) return null;
+  const raw = stdout.slice(startIdx + startMarker.length, endIdx).trim();
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function isCriticalSarifProps(props) {
+  if (!props || typeof props !== 'object') return false;
+  if (String(props.severity ?? '').trim().toUpperCase() === 'CRITICAL') return true;
+  const score = Number.parseFloat(String(props['security-severity'] ?? ''));
+  if (Number.isFinite(score) && score >= 9.0) return true;
+  return (
+    Array.isArray(props.tags) &&
+    props.tags.some((tag) => String(tag).trim().toLowerCase() === 'critical')
+  );
+}
+
+function hasCriticalFindingInSarif(sarifDoc) {
+  const run = Array.isArray(sarifDoc?.runs) ? sarifDoc.runs[0] : null;
+  const results = Array.isArray(run?.results) ? run.results : [];
+  if (results.length === 0) return false;
+  const rules = Array.isArray(run?.tool?.driver?.rules) ? run.tool.driver.rules : [];
+  const ruleMap = new Map(rules.filter((r) => r?.id).map((r) => [r.id, r]));
+  return results.some((res) => {
+    const rule = ruleMap.get(res?.ruleId);
+    return isCriticalSarifProps(res?.properties) || isCriticalSarifProps(rule?.properties);
+  });
+}
+
+async function verifyOpengrepCriticalContract(stdout, planDir) {
+  const bundled = extractMarkedJson(
+    stdout,
+    '__OPENGREP_BUNDLED_SARIF_START__',
+    '__OPENGREP_BUNDLED_SARIF_END__'
+  );
+  const crit = extractMarkedJson(
+    stdout,
+    '__OPENGREP_CRIT_SARIF_START__',
+    '__OPENGREP_CRIT_SARIF_END__'
+  );
+  const bundledResults = Array.isArray(bundled?.runs?.[0]?.results) ? bundled.runs[0].results : [];
+  const bundledIds = new Set(bundledResults.map((item) => item?.ruleId));
+  if (
+    !bundledIds.has('qa11x.python.security.subprocess-shell-true') ||
+    !bundledIds.has('qa11x.python.security.code-injection-eval-exec')
+  ) {
+    return 'OpenGrep bundled ruleset failed to detect seeded Python command/code injection findings';
+  }
+  if (!hasCriticalFindingInSarif(crit)) {
+    return 'OpenGrep seeded CRITICAL fixture failed to emit a real CRITICAL finding (security-severity >= 9.0)';
+  }
+  const ingesterPath = path.join(upstreamDir, 'mcp-server', 'dist', 'utils', 'sarifIngester.js');
+  if (!fs.existsSync(ingesterPath)) return null;
+  const critFile = path.join(planDir, 'results', 'opengrep-seeded-crit.sarif');
+  fs.writeFileSync(critFile, `${JSON.stringify(crit, null, 2)}\n`, 'utf8');
+  const { ingestSingleSarifReport } = await import(pathToFileURL(ingesterPath).href);
+  const findings = ingestSingleSarifReport(planDir, path.relative(planDir, critFile));
+  if (!findings.some((item) => item.severity === 'CRITICAL')) {
+    const sevs = findings.map((item) => item.severity).join(',') || 'none';
+    return `OpenGrep CRITICAL finding was flattened instead of preserved (severities=${sevs})`;
+  }
+  return null;
+}
+
+async function evaluateSingleResult(spec, planDir, strictPresent) {
+  const resultsDir = path.join(planDir, 'results');
   const meta = parseMetaFile(path.join(resultsDir, `${spec.idx}.meta`));
   const status = meta.STATUS ?? 'MISSING';
   const resolvedRef = meta.REF ?? spec.repo;
@@ -444,6 +565,12 @@ function evaluateSingleResult(spec, resultsDir, strictPresent) {
       detail: `Probe exited ${rc} on ${resolvedRef}:\nstdout=${stdout}\nstderr=${stderr}`,
     };
   }
+  if (spec.name === 'img:base-sast-opengrep') {
+    const critErr = await verifyOpengrepCriticalContract(stdout, planDir);
+    if (critErr) {
+      return { scenario: spec.name, status: 'FAIL', detail: `${resolvedRef}: ${critErr}` };
+    }
+  }
   const lastLine = stdout.trim().split(/\r?\n/).filter(Boolean).pop() ?? 'OK';
   return {
     scenario: spec.name,
@@ -452,15 +579,17 @@ function evaluateSingleResult(spec, resultsDir, strictPresent) {
   };
 }
 
-function verifyResults(planDir, strictPresent) {
+async function verifyResults(planDir, strictPresent) {
   const planPath = path.join(planDir, 'plan.json');
   assert.ok(fs.existsSync(planPath), `Missing image probe plan at ${planPath}`);
   const parsed = JSON.parse(fs.readFileSync(planPath, 'utf8'));
   const specs = Array.isArray(parsed.specs) ? parsed.specs : [];
   assert.ok(specs.length > 0, `Image probe plan contains 0 specs at ${planPath}`);
 
-  const resultsDir = path.join(planDir, 'results');
-  const rows = specs.map((spec) => evaluateSingleResult(spec, resultsDir, strictPresent));
+  const rows = [];
+  for (const spec of specs) {
+    rows.push(await evaluateSingleResult(spec, planDir, strictPresent));
+  }
   printSummaryTable(rows);
 
   const verifiedCount = rows.filter((r) => r.status === 'PASS').length;
@@ -494,7 +623,7 @@ function parseCliArgs(argv) {
   return opts;
 }
 
-function main() {
+async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.emitPlan && opts.verifyResults) {
     throw new Error('Flags --emit-plan and --verify-results are mutually exclusive.');
@@ -506,7 +635,7 @@ function main() {
   }
   if (opts.verifyResults) {
     const targetDir = opts.planDir || path.join(process.env.QA11X_SANDBOX_DIR || '/tmp/qa-11x-sandbox', 'image-probes');
-    verifyResults(targetDir, opts.strictPresent);
+    await verifyResults(targetDir, opts.strictPresent);
     return;
   }
   process.stderr.write(
@@ -516,4 +645,4 @@ function main() {
   process.exit(2);
 }
 
-main();
+await main();

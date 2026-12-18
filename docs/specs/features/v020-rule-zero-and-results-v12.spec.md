@@ -6,8 +6,8 @@
 - **Spec-ID:** SPEC-LAB-V020-RULE-ZERO-AND-RESULTS
 - **Status:** APPROVED
 - **Origin:** FORWARD
-- **Scope:** `harness/run-lab.sh`, `harness/verify-docker-images.mjs`, `harness/verify-local-mcp.mjs`, `Makefile`, `benchmarks/agentic/run.mjs`, `benchmarks/agentic/isolation.mjs`, `architecture/qa-11x-lab.calm.json`, `.qa-11x.json`, `README.md`, `README.es.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `TESTING.md`, `TESTING.es.md`, `SECURITY.md`, `SECURITY.es.md`, `ROADMAP.md`, `ROADMAP.es.md`
-- **Updated:** 2026-12-14
+- **Scope:** `harness/run-lab.sh`, `harness/verify-docker-images.mjs`, `harness/verify-local-mcp.mjs`, `harness/local-mcp/*`, `Makefile`, `benchmarks/agentic/run.mjs`, `benchmarks/agentic/isolation.mjs`, `architecture/qa-11x-lab.calm.json`, `.qa-11x.json`, `README.md`, `README.es.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `TESTING.md`, `TESTING.es.md`, `SECURITY.md`, `SECURITY.es.md`, `ROADMAP.md`, `ROADMAP.es.md`
+- **Updated:** 2026-12-18
 
 > **Cross-References:** Aligns Milestone 1 (`v0.2.0`) of [`ROADMAP.md`](../../../ROADMAP.md) with `SPEC-ECOSYSTEM-WAVE1-SHARED-CONTRACTS` (`REQ-002`, `REQ-007`, `REQ-009`, `REQ-010`, `REQ-012`) in `qa-11x-ecosystem`.
 
@@ -59,9 +59,9 @@
 
 | REQ-ID | Priority | Status | Implementation | Verification Test | Notes |
 | :--- | :---: | :---: | :--- | :--- | :--- |
-| REQ-001 | MUST | PASS | `harness/run-lab.sh:L139`, `harness/run-lab.sh:L236`, `harness/verify-docker-images.mjs:L326`, `harness/verify-local-mcp.mjs:L853` | `harness/verify-local-mcp.mjs:L1962` | Zero `docker.sock`, sequential host-orchestrated `graphs`/`images` (`QA_MAX_CONCURRENT_CONTAINERS=1`) |
-| REQ-002 | MUST | PASS | `harness/run-lab.sh:L12`, `Makefile:L10` | `harness/verify-local-mcp.mjs:L1862` | `@sha256:` pinned defaults (`QA_NODE_IMAGE`, `QA_PYTHON_IMAGE`, `QA_GRAPHIFY_IMAGE`) & `QA-GIT-MODE-01` `100755` |
+| REQ-001 | MUST | PASS | `harness/run-lab.sh:L169`, `harness/run-lab.sh:L268`, `harness/verify-docker-images.mjs:L394`, `harness/local-mcp/ecosystemAssertions.mjs:L393` | `harness/local-mcp/governancePreflight.mjs:L171` | Zero `docker.sock`, sequential host-orchestrated `graphs`/`images` (`QA_MAX_CONCURRENT_CONTAINERS=1`) |
+| REQ-002 | MUST | PASS | `harness/run-lab.sh:L17`, `Makefile:L10` | `harness/local-mcp/governancePreflight.mjs:L66` | `@sha256:` pinned defaults (`QA_NODE_IMAGE`, `QA_PYTHON_IMAGE`, `QA_GRAPHIFY_IMAGE`) & `QA-GIT-MODE-01` `100755` |
 | REQ-003 | MUST | PASS | `benchmarks/agentic/isolation.mjs:L92`, `benchmarks/agentic/run.mjs:L793` | `benchmarks/agentic/run.mjs:L471` | `results.json` `"1.2.0"`, 64-hex `arm_fingerprints` (`sha256("baseline:v1")`), frozen `claude\|codex\|custom` (`R4`) |
-| REQ-004 | MUST | PASS | `.qa-11x.json:L3`, `architecture/qa-11x-lab.calm.json:L1` | `harness/verify-local-mcp.mjs:L1987` | `tier: "enterprise"` `.qa-11x.json` + valid FINOS CALM `architecture/qa-11x-lab.calm.json` |
-| REQ-005 | MUST | PASS | `README.md:L1`, `README.es.md:L1`, `CHANGELOG.md:L1`, `TESTING.md:L1`, `SECURITY.md:L1`, `ROADMAP.md:L1` | `harness/verify-local-mcp.mjs:L1933` | EN canonical + 1:1 ES mirrors (`README`/`CHANGELOG`/`TESTING`/`SECURITY`/`ROADMAP`) + 10-repo block |
-| REQ-006 | MUST | PASS | `harness/run-lab.sh:L482`, `harness/run-lab.sh:L488`, `benchmarks/agentic/run.mjs:L1004` | `harness/verify-local-mcp.mjs:L2015`, `benchmarks/agentic/run.mjs:L471` | Zero regressions in `run-lab.sh all` and `benchmark-selftest` (`12/12` tasks, `$0` offline) |
+| REQ-004 | MUST | PASS | `.qa-11x.json:L3`, `architecture/qa-11x-lab.calm.json:L1` | `harness/local-mcp/governancePreflight.mjs:L204` | `tier: "enterprise"` `.qa-11x.json` + valid FINOS CALM `architecture/qa-11x-lab.calm.json` |
+| REQ-005 | MUST | PASS | `README.md:L1`, `README.es.md:L1`, `CHANGELOG.md:L1`, `TESTING.md:L1`, `SECURITY.md:L1`, `ROADMAP.md:L1` | `harness/local-mcp/governancePreflight.mjs:L142` | EN canonical + 1:1 ES mirrors (`README`/`CHANGELOG`/`TESTING`/`SECURITY`/`ROADMAP`) + 10-repo block |
+| REQ-006 | MUST | PASS | `harness/run-lab.sh:L805`, `harness/run-lab.sh:L822`, `benchmarks/agentic/run.mjs:L1004` | `harness/local-mcp/governancePreflight.mjs:L236`, `benchmarks/agentic/run.mjs:L471` | Zero regressions in `run-lab.sh all` and `benchmark-selftest` (`12/12` tasks, `$0` offline) |

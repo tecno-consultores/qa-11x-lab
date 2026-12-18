@@ -1174,6 +1174,249 @@ function checkMandate5AiTokenEconomy() {
   }
 }
 
+function assertCompactRunnerJson(res, expectedRc, maxBytes, label) {
+  assert.equal(
+    res.status,
+    expectedRc,
+    `${label} expected exit ${expectedRc}, got ${res.status}\nstdout=${res.stdout}\nstderr=${res.stderr}`
+  );
+  const raw = res.stdout.trim();
+  assert.ok(raw.length > 0, `${label} emitted empty stdout`);
+  assert.ok(!raw.includes('\n'), `${label} JSON must be minified single-line: ${raw}`);
+  assert.ok(!raw.includes('\u001b['), `${label} JSON must contain 0 ANSI escapes: ${raw}`);
+  const bytes = Buffer.byteLength(raw, 'utf8');
+  assert.ok(bytes <= maxBytes, `${label} JSON ${bytes} B exceeds ${maxBytes} B budget`);
+  return JSON.parse(raw);
+}
+
+function runLabBash(scriptPath, args, env = {}) {
+  return spawnSync('bash', [scriptPath, ...args], {
+    cwd: LAB_ROOT,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      HOME: '/tmp',
+      ...env,
+    },
+  });
+}
+
+function assertRunLabJsonContract(runLabPath, tmpSandbox) {
+  const helpTxt = runLabBash(runLabPath, ['--help']);
+  assert.equal(helpTxt.status, 0, `run-lab.sh --help exited ${helpTxt.status}`);
+  assert.ok(helpTxt.stdout.includes('--json'), 'run-lab.sh --help missing --json');
+  assert.ok(helpTxt.stdout.includes('Exit codes:'), 'run-lab.sh --help missing Exit codes');
+  assert.ok(helpTxt.stdout.includes('Examples:'), 'run-lab.sh --help missing Examples');
+
+  for (const args of [['--json', 'help'], ['help', '--json'], ['--help', '--json'], ['--json']]) {
+    const doc = assertCompactRunnerJson(runLabBash(runLabPath, args), 0, 2048, `run-lab ${args.join(' ')}`);
+    assert.equal(doc.schema_version, '1.0.0');
+    assert.equal(doc.tool, 'qa-11x-lab');
+    assert.equal(doc.command, 'help');
+    assert.equal(doc.status, 'PASS');
+    assert.equal(doc.ok, true);
+    assert.equal(doc.exit_code, 0);
+    assert.equal(typeof doc.duration_seconds, 'number');
+    assert.ok(typeof doc.summary === 'string' && doc.summary.length > 0);
+  }
+
+  fs.mkdirSync(tmpSandbox, { recursive: true });
+  const cleanAfter = assertCompactRunnerJson(
+    runLabBash(runLabPath, ['clean', '--json'], { SANDBOX_DIR: tmpSandbox }),
+    0,
+    2048,
+    'run-lab clean --json'
+  );
+  assert.equal(cleanAfter.tool, 'qa-11x-lab');
+  assert.equal(cleanAfter.command, 'clean');
+  assert.equal(cleanAfter.status, 'PASS');
+  assert.ok(cleanAfter.summary.includes('Cleaned sandbox:'), `Unexpected clean summary: ${cleanAfter.summary}`);
+
+  const cleanBefore = assertCompactRunnerJson(
+    runLabBash(runLabPath, ['--json', 'clean'], { SANDBOX_DIR: tmpSandbox }),
+    0,
+    2048,
+    'run-lab --json clean'
+  );
+  assert.equal(cleanBefore.status, 'PASS');
+  assert.ok(cleanBefore.summary.includes('Sandbox already clean:'), `Unexpected clean2 summary: ${cleanBefore.summary}`);
+
+  const cleanHuman = runLabBash(runLabPath, ['clean'], { SANDBOX_DIR: tmpSandbox });
+  assert.equal(cleanHuman.status, 0);
+  assert.ok(cleanHuman.stdout.includes('Sandbox already clean:'), 'run-lab clean without --json must stay human');
+
+  const failSandbox = assertCompactRunnerJson(
+    runLabBash(runLabPath, ['sandbox', '--scenario', 'nonexistent-scenario-99', '--json'], { SANDBOX_DIR: tmpSandbox }),
+    1,
+    8192,
+    'run-lab sandbox nonexistent --json'
+  );
+  assert.equal(failSandbox.schema_version, '1.0.0');
+  assert.equal(failSandbox.tool, 'qa-11x-lab');
+  assert.equal(failSandbox.command, 'sandbox');
+  assert.equal(failSandbox.status, 'FAIL');
+  assert.equal(failSandbox.ok, false);
+  assert.equal(failSandbox.exit_code, 1);
+  assert.ok(failSandbox.summary.includes('Scenario not found'), `Unexpected fail summary: ${failSandbox.summary}`);
+  assert.ok(typeof failSandbox.log_path === 'string' && fs.existsSync(failSandbox.log_path));
+  assert.equal(typeof failSandbox.truncated, 'boolean');
+  assert.equal(typeof failSandbox.remaining, 'number');
+
+  for (const args of [['unknown-cmd', '--json'], ['--json', 'unknown-cmd']]) {
+    const errDoc = assertCompactRunnerJson(
+      runLabBash(runLabPath, args, { SANDBOX_DIR: tmpSandbox }),
+      2,
+      8192,
+      `run-lab ${args.join(' ')}`
+    );
+    assert.equal(errDoc.tool, 'qa-11x-lab');
+    assert.equal(errDoc.command, 'unknown-cmd');
+    assert.equal(errDoc.status, 'FAIL');
+    assert.equal(errDoc.exit_code, 2);
+    assert.ok(errDoc.summary.includes('Unknown command'), `Unexpected err summary: ${errDoc.summary}`);
+  }
+
+  const badHelpExtra = assertCompactRunnerJson(
+    runLabBash(runLabPath, ['help', 'extra', '--json'], { SANDBOX_DIR: tmpSandbox }),
+    2,
+    2048,
+    'run-lab help extra --json'
+  );
+  assert.equal(badHelpExtra.status, 'FAIL');
+  assert.equal(badHelpExtra.exit_code, 2);
+
+  const badTail = assertCompactRunnerJson(
+    runLabBash(runLabPath, ['--tail', 'abc', '--json', 'local'], { SANDBOX_DIR: tmpSandbox }),
+    2,
+    2048,
+    'run-lab --tail abc --json'
+  );
+  assert.equal(badTail.status, 'FAIL');
+  assert.equal(badTail.exit_code, 2);
+
+  const badLogDir = assertCompactRunnerJson(
+    runLabBash(runLabPath, ['--json', '--log-dir', path.join(LAB_ROOT, 'forbidden'), 'local'], {
+      SANDBOX_DIR: tmpSandbox,
+    }),
+    2,
+    2048,
+    'run-lab --log-dir inside repo'
+  );
+  assert.equal(badLogDir.status, 'FAIL');
+  assert.equal(badLogDir.exit_code, 2);
+
+  const badRuleZero = assertCompactRunnerJson(
+    runLabBash(runLabPath, ['--json', 'images'], {
+      SANDBOX_DIR: tmpSandbox,
+      QA_MAX_CONCURRENT_CONTAINERS: '2',
+    }),
+    2,
+    8192,
+    'run-lab Rule Zero fail'
+  );
+  assert.equal(badRuleZero.status, 'FAIL');
+  assert.equal(badRuleZero.exit_code, 2);
+  assert.ok(badRuleZero.summary.includes('Rule Zero'));
+}
+
+function assertRunEcosystemJsonContract(ecoPath, tmpMissingSuite) {
+  const helpTxt = runLabBash(ecoPath, ['--help']);
+  assert.equal(helpTxt.status, 0, `run-ecosystem.sh --help exited ${helpTxt.status}`);
+  assert.ok(helpTxt.stdout.includes('--json'), 'run-ecosystem.sh --help missing --json');
+  assert.ok(helpTxt.stdout.includes('9-stage'), 'run-ecosystem.sh --help missing 9-stage');
+  assert.ok(helpTxt.stdout.includes('Exit codes:'), 'run-ecosystem.sh --help missing Exit codes');
+
+  for (const args of [['--help', '--json'], ['--json', '--help']]) {
+    const doc = assertCompactRunnerJson(runLabBash(ecoPath, args), 0, 2048, `run-ecosystem ${args.join(' ')}`);
+    assert.equal(doc.schema_version, '1.0.0');
+    assert.equal(doc.tool, 'qa-11x-lab-ecosystem');
+    assert.equal(doc.status, 'PASS');
+    assert.equal(doc.exit_code, 0);
+    assert.equal(doc.stages, 9);
+    assert.equal(doc.e2e_only, null);
+    assert.equal(doc.with_live_hub, false);
+    assert.equal(typeof doc.duration_seconds, 'number');
+    assert.equal(doc.max_seconds, 90);
+    assert.equal(doc.zero_footprint_verified, false);
+  }
+
+  const badFlagHuman = runLabBash(ecoPath, ['--unknown-flag']);
+  assert.equal(badFlagHuman.status, 2);
+  assert.equal(badFlagHuman.stdout.trim(), '', 'run-ecosystem without --json must keep stdout clean on error');
+  assert.ok(badFlagHuman.stderr.includes('Unknown ecosystem flag'));
+
+  const badFlagJson = assertCompactRunnerJson(
+    runLabBash(ecoPath, ['--unknown-flag', '--json']),
+    2,
+    8192,
+    'run-ecosystem --unknown-flag --json'
+  );
+  assert.equal(badFlagJson.tool, 'qa-11x-lab-ecosystem');
+  assert.equal(badFlagJson.status, 'FAIL');
+  assert.equal(badFlagJson.exit_code, 2);
+  assert.equal(badFlagJson.stages, 9);
+  assert.equal(badFlagJson.zero_footprint_verified, false);
+
+  const badE2e = assertCompactRunnerJson(
+    runLabBash(ecoPath, ['--e2e-only', 'bogus', '--json']),
+    2,
+    8192,
+    'run-ecosystem --e2e-only bogus --json'
+  );
+  assert.equal(badE2e.status, 'FAIL');
+  assert.equal(badE2e.e2e_only, null);
+
+  const badRuleZeroEco = assertCompactRunnerJson(
+    runLabBash(ecoPath, ['--json'], { QA_MAX_CONCURRENT_CONTAINERS: '2' }),
+    2,
+    8192,
+    'run-ecosystem Rule Zero fail'
+  );
+  assert.equal(badRuleZeroEco.status, 'FAIL');
+  assert.equal(badRuleZeroEco.exit_code, 2);
+  assert.ok(badRuleZeroEco.summary.includes('Rule Zero'));
+
+  const badMax = assertCompactRunnerJson(
+    runLabBash(ecoPath, ['--json'], { QA_ECOSYSTEM_MAX_SECONDS: 'notanint' }),
+    2,
+    8192,
+    'run-ecosystem invalid max_seconds'
+  );
+  assert.equal(badMax.status, 'FAIL');
+  assert.equal(badMax.max_seconds, 90);
+
+  const missingRepo = assertCompactRunnerJson(
+    runLabBash(ecoPath, ['--json', '--e2e-only', 'e2e-01', '--with-live-hub'], {
+      QA11X_SUITE_ROOT: tmpMissingSuite,
+    }),
+    1,
+    8192,
+    'run-ecosystem missing sibling repo'
+  );
+  assert.equal(missingRepo.schema_version, '1.0.0');
+  assert.equal(missingRepo.tool, 'qa-11x-lab-ecosystem');
+  assert.equal(missingRepo.status, 'FAIL');
+  assert.equal(missingRepo.exit_code, 1);
+  assert.equal(missingRepo.stages, 9);
+  assert.equal(missingRepo.e2e_only, 'e2e-01');
+  assert.equal(missingRepo.with_live_hub, true);
+  assert.equal(missingRepo.zero_footprint_verified, false);
+  assert.ok(missingRepo.summary.includes('Required sibling repository not found'));
+}
+
+function checkLabRunnersJsonContract() {
+  const runLabPath = path.join(LAB_ROOT, 'harness', 'run-lab.sh');
+  const ecoPath = path.join(LAB_ROOT, 'harness', 'ecosystem', 'run-ecosystem.sh');
+  const tmpRoot = fs.mkdtempSync(path.join('/tmp', 'qa-11x-m5-runners-'));
+  try {
+    assertRunLabJsonContract(runLabPath, path.join(tmpRoot, 'sbx'));
+    assertRunEcosystemJsonContract(ecoPath, path.join(tmpRoot, 'missing-suite'));
+    return 'run-lab.sh=OK(before/after/help/err), run-ecosystem.sh=OK(9-stage/stderr/err)';
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
 function main() {
   assert.ok(fs.existsSync(distIndexJs), `Missing local MCP build: ${distIndexJs}`);
   assert.ok(fs.existsSync(sandboxDir), `Missing sandbox dir: ${sandboxDir}`);
@@ -1194,6 +1437,7 @@ function main() {
     ['cli:m45-sarif-brownfield-baseline', checkM45SarifBrownfieldBaseline],
     ['cli:m46-ast-incremental-mutation', checkM46AstIncrementalMutation],
     ['cli:mandate5-ai-token-economy', checkMandate5AiTokenEconomy],
+    ['cli:lab-runners-json-contract', checkLabRunnersJsonContract],
     ['cli:sandbox-zero-footprint', checkCliSandboxZeroFootprint],
   ];
 
