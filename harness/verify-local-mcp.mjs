@@ -171,6 +171,7 @@ async function main() {
       ...process.env,
       QA11X_WORKSPACE_ROOTS: opts.sandboxDir,
       QA_BLUEPRINTS_LOCAL_PATH: opts.upstreamDir,
+      QA11X_REFERENCE_DATE: process.env.QA11X_REFERENCE_DATE ?? '2026-12-15',
     },
     stderr: 'pipe',
   });

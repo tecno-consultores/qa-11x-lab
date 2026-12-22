@@ -38,6 +38,9 @@ source "${HARNESS_DIR}/_sandbox-path-guard.sh"
 DOCKER_UID="$(id -u)"
 DOCKER_GID="$(id -g)"
 WITH_LIVE_HUB=0
+SKIP_OPTIONAL_SIBLINGS=0
+HAS_WEBSITE=1
+HAS_OPS=1
 E2E_ONLY=""
 JSON_MODE=0
 JSON_EMITTED=0
@@ -56,6 +59,7 @@ Usage: ./harness/run-lab.sh ecosystem [--with-live-hub] [--e2e-only e2e-01|e2e-0
 Options:
   --with-live-hub             Opt-in: boot qa-11x-hub ephemeral Compose on internal:true (QA_OFFLINE=1)
                               and verify live POST /api/v1/ingest/* + /api/v1/dashboard/summary + 4xx SEC-06.
+  --skip-optional-siblings    Allow skipping Stage 8 (qa-11x-website) / Stage 9 (ops-11x) when optional siblings are absent.
   --e2e-only <e2e-01|e2e-02>  Run only E2E-01 (9-stage golden chain) or E2E-02 (bus seed + adversarial).
   --json                      Route progress banners to stderr and emit single-line compact ANSI-free JSON
                               on stdout (<=2KB PASS, <=8KB FAIL).
@@ -224,6 +228,10 @@ while [ "$#" -gt 0 ]; do
       WITH_LIVE_HUB=1
       shift
       ;;
+    --skip-optional-siblings)
+      SKIP_OPTIONAL_SIBLINGS=1
+      shift
+      ;;
     --e2e-only)
       if [ "$#" -lt 2 ]; then
         fail_eco 2 "ERROR: --e2e-only requires e2e-01 or e2e-02."
@@ -287,10 +295,20 @@ REPOS=(
   "${HUB_REPO}"
   "${UI_REPO}"
   "${BENCH_REPO}"
-  "${WEBSITE_REPO}"
-  "${OPS_REPO}"
   "${LAB_ROOT}"
 )
+
+if [ -d "${WEBSITE_REPO}" ]; then
+  REPOS+=("${WEBSITE_REPO}")
+else
+  HAS_WEBSITE=0
+fi
+
+if [ -d "${OPS_REPO}" ]; then
+  REPOS+=("${OPS_REPO}")
+else
+  HAS_OPS=0
+fi
 
 assert_repos_present() {
   local repo
@@ -299,6 +317,12 @@ assert_repos_present() {
       fail_eco 1 "ERROR: Required sibling repository not found: ${repo}"
     fi
   done
+  if [ "${HAS_WEBSITE}" -eq 0 ] && [ "${SKIP_OPTIONAL_SIBLINGS}" -eq 0 ]; then
+    fail_eco 1 "ERROR: Required sibling repository not found: ${WEBSITE_REPO} (pass --skip-optional-siblings to skip optional Stage 8)"
+  fi
+  if [ "${HAS_OPS}" -eq 0 ] && [ "${SKIP_OPTIONAL_SIBLINGS}" -eq 0 ]; then
+    fail_eco 1 "ERROR: Required sibling repository not found: ${OPS_REPO} (pass --skip-optional-siblings to skip optional Stage 9)"
+  fi
   if [ ! -f "${QA11X_UPSTREAM_DIR}/mcp-server/dist/index.js" ]; then
     fail_eco 1 "ERROR: Missing built upstream MCP dist at ${QA11X_UPSTREAM_DIR}/mcp-server/dist/index.js"
   fi
@@ -308,10 +332,10 @@ assert_repos_present() {
   if [ ! -f "${BENCH_REPO}/dist/cli.js" ]; then
     fail_eco 1 "ERROR: Missing built qa-11x-bench dist at ${BENCH_REPO}/dist/cli.js"
   fi
-  if [ ! -d "${WEBSITE_REPO}/node_modules" ]; then
+  if [ "${HAS_WEBSITE}" -eq 1 ] && [ ! -d "${WEBSITE_REPO}/node_modules" ]; then
     fail_eco 1 "ERROR: Missing hydrated node_modules at ${WEBSITE_REPO}/node_modules"
   fi
-  if [ ! -f "${OPS_REPO}/engine/deploy_gate.py" ]; then
+  if [ "${HAS_OPS}" -eq 1 ] && [ ! -f "${OPS_REPO}/engine/deploy_gate.py" ]; then
     fail_eco 1 "ERROR: Missing ops-11x deploy_gate.py at ${OPS_REPO}/engine/deploy_gate.py"
   fi
   if ! docker volume inspect "${HUB_UV_CACHE_VOLUME}" >/dev/null 2>&1; then
@@ -509,25 +533,33 @@ run_offline_node \
   "${QA_NODE_IMAGE}" node /lab/harness/ecosystem/stage7_bench_leaderboard.mjs
 
 # --- E2E-01 Stage 8 (Website sync-leaderboard.mjs + offline 62-route Vite SSG) ---
-CURRENT_STAGE="stage8-website-ssg"
-run_offline_node \
-  -e WEBSITE_REPO_DIR=/website -e WEBSITE_WORK_DIR=/run/website-work -e BUS_DIR=/run/bus \
-  -v "${WEBSITE_REPO}:/website:ro" \
-  -v "${LAB_ROOT}:/lab:ro" \
-  -v "${RUN_DIR}:/run:rw" \
-  -w /run/website-work \
-  "${QA_NODE_IMAGE}" node /lab/harness/ecosystem/stage8_website_ssg.mjs
+if [ "${HAS_WEBSITE}" -eq 1 ]; then
+  CURRENT_STAGE="stage8-website-ssg"
+  run_offline_node \
+    -e WEBSITE_REPO_DIR=/website -e WEBSITE_WORK_DIR=/run/website-work -e BUS_DIR=/run/bus \
+    -v "${WEBSITE_REPO}:/website:ro" \
+    -v "${LAB_ROOT}:/lab:ro" \
+    -v "${RUN_DIR}:/run:rw" \
+    -w /run/website-work \
+    "${QA_NODE_IMAGE}" node /lab/harness/ecosystem/stage8_website_ssg.mjs
+else
+  echo "⚠️  [Stage 8] Optional sibling qa-11x-website absent (--skip-optional-siblings active); skipping Stage 8."
+fi
 
 # --- E2E-01 Stage 9 (ops-11x deploy_gate.py: real Stage 1 attestation + Stage 2 fleet.lock.json, :ro) ---
-CURRENT_STAGE="stage9-ops-deploy-gate"
-run_offline_python \
-  -e OPS_REPO_DIR=/ops -e BUS_DIR=/run/bus -e OPS_WORK_DIR=/run/ops-work \
-  -v "${OPS_REPO}:/ops:ro" \
-  -v "${LAB_ROOT}:/lab:ro" \
-  -v "${BUS_DIR}:/run/bus:ro" \
-  -v "${OPS_WORK}:/run/ops-work:rw" \
-  -w /ops \
-  "${QA_PYTHON_IMAGE}" python3 /lab/harness/ecosystem/stage9_ops_deploy_gate.py
+if [ "${HAS_OPS}" -eq 1 ]; then
+  CURRENT_STAGE="stage9-ops-deploy-gate"
+  run_offline_python \
+    -e OPS_REPO_DIR=/ops -e BUS_DIR=/run/bus -e OPS_WORK_DIR=/run/ops-work \
+    -v "${OPS_REPO}:/ops:ro" \
+    -v "${LAB_ROOT}:/lab:ro" \
+    -v "${BUS_DIR}:/run/bus:ro" \
+    -v "${OPS_WORK}:/run/ops-work:rw" \
+    -w /ops \
+    "${QA_PYTHON_IMAGE}" python3 /lab/harness/ecosystem/stage9_ops_deploy_gate.py
+else
+  echo "⚠️  [Stage 9] Optional sibling ops-11x absent (--skip-optional-siblings active); skipping Stage 9."
+fi
 
 echo "✅ [E2E-01] All 9/9 golden-chain-offline stages PASSED."
 

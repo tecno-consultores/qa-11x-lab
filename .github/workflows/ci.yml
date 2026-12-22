@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+# Ephemeral non-root Rule Zero CI for qa-11x-lab self-verification (CON-05).
+
+name: QA-11X Lab Self-Verification CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa-lab-self-verify:
+    name: Harness Lint, Unit, BATS & Self-Lab (Rule Zero)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run serialized Rule Zero QA suite
+        env:
+          COMPOSE_PARALLEL_LIMIT: "1"
+          QA_MAX_CONCURRENT_CONTAINERS: "1"
+        run: |
+          make qa-lint
+          make qa-unit
+          make qa-bats
+          make qa-lab

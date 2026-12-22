@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+
+pre-commit:
+  parallel: false
+  commands:
+    lab-qa:
+      run: make qa-lint && make qa-unit && make qa-bats && make qa-lab

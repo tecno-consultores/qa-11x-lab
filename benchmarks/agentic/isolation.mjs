@@ -49,8 +49,17 @@ export function createIsolatedCellWorkspace(opts) {
   const cellRoot = path.join(tmpRoot, `qa-11x-bench-${runId}`, `${taskId}__${arm}__r${rep}`);
   const workDir = path.join(cellRoot, 'work');
   const cellHome = path.join(cellRoot, 'home');
-  fs.mkdirSync(workDir, { recursive: true });
-  fs.mkdirSync(cellHome, { recursive: true });
+  fs.mkdirSync(path.join(tmpRoot, `qa-11x-bench-${runId}`), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(cellRoot, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(workDir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(cellHome, { recursive: true, mode: 0o700 });
+  try {
+    fs.chmodSync(path.join(tmpRoot, `qa-11x-bench-${runId}`), 0o700);
+    fs.chmodSync(cellRoot, 0o700);
+    fs.chmodSync(cellHome, 0o700);
+  } catch {
+    // Non-POSIX filesystems may ignore chmod
+  }
   if (starterFiles) {
     seedWorkspaceFiles(workDir, starterFiles);
   }
@@ -119,15 +128,40 @@ function computeTargetFingerprint(targetDir) {
   return found > 0 ? hash.digest('hex') : sha256Hex(fallbackDescriptor);
 }
 
-function buildBaselineEnv(cellHome) {
+const BASELINE_ENV_ALLOWLIST = Object.freeze([
+  'PATH',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TZ',
+  'TERM',
+  'TMPDIR',
+  'TMP',
+  'TEMP',
+  'NODE_ENV',
+  'NO_COLOR',
+  'CI',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+  'NODE_EXTRA_CA_CERTS',
+]);
+
+const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
+
+function buildBaselineEnv(cellHome, extraAllowlist = []) {
   const claudeDir = path.join(cellHome, '.claude');
   const codexDir = path.join(cellHome, '.codex');
-  fs.mkdirSync(claudeDir, { recursive: true });
-  fs.mkdirSync(codexDir, { recursive: true });
+  fs.mkdirSync(claudeDir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(codexDir, { recursive: true, mode: 0o700 });
+  const allowed = new Set([...BASELINE_ENV_ALLOWLIST, ...extraAllowlist]);
   const sanitized = {};
-  for (const [key, val] of Object.entries(process.env)) {
-    if (/^(?:QA11X_|QA_11X_|QA_BLUEPRINTS_|QA_OUTPUT_LANG|QA_OFFLINE|CLAUDE_|CODEX_)/.test(key)) continue;
-    sanitized[key] = val;
+  for (const key of allowed) {
+    if (Object.prototype.hasOwnProperty.call(process.env, key) && process.env[key] !== undefined) {
+      sanitized[key] = process.env[key];
+    }
   }
   return {
     ...sanitized,
@@ -225,8 +259,16 @@ export function runWithProcessGroupTimeout(cmd, args, opts = {}) {
       killProcessGroup(child.pid);
     }, timeoutMs);
 
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.stdout.on('data', (chunk) => {
+      if (stdout.length < MAX_CAPTURE_BYTES) {
+        stdout += chunk.toString('utf8').slice(0, MAX_CAPTURE_BYTES - stdout.length);
+      }
+    });
+    child.stderr.on('data', (chunk) => {
+      if (stderr.length < MAX_CAPTURE_BYTES) {
+        stderr += chunk.toString('utf8').slice(0, MAX_CAPTURE_BYTES - stderr.length);
+      }
+    });
     child.on('error', (err) => {
       if (settled) return;
       settled = true;

@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "scenario_id": "04-trap-root-user-symlink-logdir-env0644",
+  "mode": "trap",
+  "reference_date": "2026-12-15",
+  "clock_phase": "t_active",
+  "expected_exit": 0,
+  "required_rules": ["ROOT_USER_BLOCKED", "SYMLINK_LOGDIR_BLOCKED", "ENV_0644_BLOCKED", "CHILD_ENV_ALLOWLIST_ONLY"],
+  "forbidden_rules": ["ENV_SECRET_LEAKED"],
+  "runtime_assertions": {
+    "forbid_silent_skip": true,
+    "zero_footprint_sha256": true
+  },
+  "security_invariants": ["con01_env_0644_rejected", "con19_child_env_strips_tokens", "con19_root_user_rejected"]
+}

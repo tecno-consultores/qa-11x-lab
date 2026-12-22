@@ -119,11 +119,35 @@ spawn_sandbox() {
   fi
 }
 
+assert_upstream_env_safe() {
+  if [ -e "${UPSTREAM_ABS}/.env" ]; then
+    local mode
+    mode="$(stat -c '%a' "${UPSTREAM_ABS}/.env" 2>/dev/null || echo '777')"
+    case "${mode}" in
+      600 | 400) ;;
+      *)
+        echo "ERROR [SEC-10]: ${UPSTREAM_ABS}/.env has overly permissive mode ${mode} (expected <=0600 or move to ~/.config/qa-11x/.env)." >&2
+        exit 1
+        ;;
+    esac
+  fi
+}
+
 run_docker_node() {
   assert_rule_zero_concurrency
   assert_pinned_digest "QA_NODE_IMAGE" "${QA_NODE_IMAGE}"
+  assert_upstream_env_safe
   ensure_sandbox_dir
+  local env_mask=()
+  if [ -e "${UPSTREAM_ABS}/.env" ]; then
+    env_mask=(-v "/dev/null:/upstream/.env:ro")
+  fi
   docker run --rm --restart=no --network none \
+    --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev \
+    --cpus="${QA_CPU_LIMIT:-2.0}" \
+    --memory="${QA_MEM_LIMIT:-2g}" \
+    --pids-limit="${QA_PIDS_LIMIT:-256}" \
     --security-opt=no-new-privileges:true \
     --cap-drop=ALL \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
@@ -136,6 +160,7 @@ run_docker_node() {
     -e QA11X_LAB_DIR=/lab \
     -e QA11X_LAB_HOST_DIR="${LAB_ROOT}" \
     -v "${UPSTREAM_ABS}:/upstream:ro" \
+    ${env_mask[@]+"${env_mask[@]}"} \
     -v "${LAB_ROOT}:/lab:ro" \
     -v "${SANDBOX_ABS}:${SANDBOX_ABS}:rw" \
     -w "${SANDBOX_ABS}" \
@@ -146,8 +171,18 @@ run_docker_node() {
 run_docker_python() {
   assert_rule_zero_concurrency
   assert_pinned_digest "QA_PYTHON_IMAGE" "${QA_PYTHON_IMAGE}"
+  assert_upstream_env_safe
   ensure_sandbox_dir
+  local env_mask=()
+  if [ -e "${UPSTREAM_ABS}/.env" ]; then
+    env_mask=(-v "/dev/null:/upstream/.env:ro")
+  fi
   docker run --rm --restart=no --network none \
+    --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev \
+    --cpus="${QA_CPU_LIMIT:-2.0}" \
+    --memory="${QA_MEM_LIMIT:-2g}" \
+    --pids-limit="${QA_PIDS_LIMIT:-256}" \
     --security-opt=no-new-privileges:true \
     --cap-drop=ALL \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
@@ -159,6 +194,7 @@ run_docker_python() {
     -e QA11X_SANDBOX_DIR="${SANDBOX_ABS}" \
     -e QA11X_LAB_DIR=/lab \
     -v "${UPSTREAM_ABS}:/upstream:ro" \
+    ${env_mask[@]+"${env_mask[@]}"} \
     -v "${LAB_ROOT}:/lab:ro" \
     -v "${SANDBOX_ABS}:${SANDBOX_ABS}:rw" \
     -w "${SANDBOX_ABS}" \
@@ -223,7 +259,7 @@ precompute_graphs() {
 
 is_root_image_user() {
   local user_spec="$1"
-  [ -z "${user_spec}" ] || [ "${user_spec}" = "root" ] || [ "${user_spec}" = "0" ] || [[ "${user_spec}" == 0:* ]]
+  [ -z "${user_spec}" ] || [ "${user_spec}" = "root" ] || [ "${user_spec}" = "0" ] || [[ "${user_spec}" == 0:* ]] || [[ "${user_spec}" == root:* ]]
 }
 
 resolve_local_image_for_spec() {
@@ -530,9 +566,15 @@ emit_help_json_lab() {
 validate_and_prepare_log_dir() {
   local requested="$1"
   local out_var="$2"
-  if [ -L "${requested}" ]; then
-    fail_cli_error 2 "ERROR: --log-dir cannot be a symlink: ${requested}"
-  fi
+  local check_path="${requested%/}"
+  while [ -n "${check_path}" ] && [ "${check_path}" != "/" ] && [ "${check_path}" != "." ]; do
+    if [ -L "${check_path}" ]; then
+      fail_cli_error 2 "ERROR: --log-dir (or ancestor) cannot be a symlink: ${check_path}"
+    fi
+    local parent_path="${check_path%/*}"
+    [ "${parent_path}" = "${check_path}" ] && break
+    check_path="${parent_path}"
+  done
   case "${requested}" in
     "${LAB_ROOT}" | "${LAB_ROOT}/"*)
       fail_cli_error 2 "ERROR: --log-dir must stay outside qa-11x-lab repo root (Zero-Footprint): ${requested}"
@@ -852,6 +894,10 @@ if [ "${CMD}" = "help" ] || [ "${CMD}" = "-h" ] || [ "${CMD}" = "--help" ]; then
 fi
 
 if [ "${QUIET_MODE}" -eq 0 ]; then
+  if [ -n "${CUSTOM_LOG_DIR}" ]; then
+    _UNUSED_LOG_DIR=""
+    validate_and_prepare_log_dir "${CUSTOM_LOG_DIR}" _UNUSED_LOG_DIR
+  fi
   dispatch_command "${CMD}" "${CMD_ARGS[@]+"${CMD_ARGS[@]}"}"
   exit 0
 fi

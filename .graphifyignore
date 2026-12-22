@@ -1,0 +1,3 @@
+# Exclude ground-truth trap fixtures from root AST graph (CON-07)
+scenarios/
+tests/lab/

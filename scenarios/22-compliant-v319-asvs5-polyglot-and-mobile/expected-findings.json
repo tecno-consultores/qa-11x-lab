@@ -1,6 +1,7 @@
 {
   "scenario": "22-compliant-v319-asvs5-polyglot-and-mobile",
   "kind": "compliant-polyglot-reference",
+  "reference_date": "2026-12-15",
   "description": "Gold-Standard positive benchmark for v3.19: zero false positives across SEC-17 (standard emojis U+FE0F, valid Scotland ISO flag, pinned .mcp.json), SEC-CI-* (hardened workflow with env: indirection, - run: | + env:, reusable uses: & persist-credentials: false), QA-PG17-RLS (security_invoker = true views + MATERIALIZED VIEW + dated qa-11x-ignore), SEC-RSC-01 (pre-auth loginAction + guarded updateProfile/archiveNote with destructured param + Zod), SEC-07 (restricted Spring Actuator + local profile exemption + Go http.Server ReadHeaderTimeout), and SEC-MOB-01 (HTTPS-only Android/iOS/Capacitor + EncryptedSharedPreferences + non-sensitive theme AsyncStorage), plus Vibe-Rescue anti-FP (peerDependencies wildcard + benign UI WebhookBadge.ts + HMAC timingSafeEqual), with L1-L3 COVERED and certify_11x_gate PASSED.",
   "subprojects": {
     "asvs5-web-pg17-and-ci-service": {

@@ -63,7 +63,7 @@
       "unique-id": "lab-ecosystem-e2e-orchestrator",
       "node-type": "service",
       "name": "Cross-Repo Ecosystem E2E Chain (E2E-01 / E2E-02 & Opt-In Live Hub)",
-      "description": "Host-orchestrated 8-stage sequential offline E2E harness (harness/ecosystem/run-ecosystem.sh) chaining real artifacts across all 9 functional QA-11X repos mounted :ro through /tmp/qa-11x-sandbox/ecosystem/<run>/bus/, running R1-R6 adversarial fail-closed mutants (E2E-02) in <90s ($0), plus opt-in --with-live-hub Compose over an internal:true network.",
+      "description": "Host-orchestrated 9-stage sequential offline E2E harness (harness/ecosystem/run-ecosystem.sh) chaining real artifacts across all 10 QA-11X repos mounted :ro through /tmp/qa-11x-sandbox/ecosystem/<run>/bus/, running R1-R6 adversarial fail-closed mutants (E2E-02) in <90s ($0), plus opt-in --with-live-hub Compose over an internal:true network.",
       "interfaces": [
         {
           "unique-id": "ecosystem-e2e-bus"
@@ -262,7 +262,7 @@
       ]
     },
     "sandbox-zero-footprint": {
-      "description": "Source scenarios (01..22) remain immutable; mutating runs operate solely inside path-guarded /tmp/qa-11x-sandbox copies with synthetic FAKE_TEST_ONLY_ markers and Zero-Footprint assertions.",
+      "description": "Source scenarios (01..23) remain immutable; mutating runs operate solely inside path-guarded /tmp/qa-11x-sandbox copies with synthetic FAKE_TEST_ONLY_ markers and Zero-Footprint assertions.",
       "nodes": [
         "lab-mcp-cli-verifier",
         "lab-graphify-runner",

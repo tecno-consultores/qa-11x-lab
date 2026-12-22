@@ -5,6 +5,7 @@
   "lang": "en",
   "stacks": [
     "node-backend",
+    "python",
     "bash-scripts"
   ],
   "roadmapPolicy": "living",

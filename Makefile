@@ -28,7 +28,7 @@ SCENARIO_FLAG := $(if $(strip $(SCENARIO)),--scenario "$(strip $(SCENARIO))",)
 STRICT_PRESENT_FLAG := $(if $(filter 1 true yes,$(STRICT_PRESENT)),--strict-present,)
 LIVE_HUB_FLAG := $(if $(filter 1 true yes,$(WITH_LIVE_HUB)),--with-live-hub,)
 
-.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-mutations-only verify-resources verify-cli verify-images verify-reverse-specs-selftest grade-reverse-specs verify-dual-consumer verify-ecosystem verify-all benchmark-selftest clean
+.PHONY: help sandbox verify-local verify-scenario verify-local-graphs verify-mutations verify-mutations-only verify-resources verify-cli verify-images verify-reverse-specs-selftest grade-reverse-specs verify-dual-consumer verify-ecosystem verify-all benchmark-selftest qa-lint qa-unit qa-bats qa-lab clean
 
 help:
 	@echo "qa-11x-lab — Ground-Truth Testbed for @sinfallas/mcp-qa-11x"
@@ -103,6 +103,20 @@ verify-all:
 
 benchmark-selftest:
 	@$(LAB_ENV) ./harness/run-lab.sh benchmark-selftest
+
+qa-lint:
+	@QA_UID=$$(id -u) QA_GID=$$(id -g) docker compose -f docker-compose.qa.yml run --rm -T qa-bash bash -euo pipefail -c 'shellcheck -s bash -x -S warning harness/*.sh harness/ecosystem/*.sh && shfmt -i 2 -ci -d harness/*.sh harness/ecosystem/*.sh'
+	@QA_UID=$$(id -u) QA_GID=$$(id -g) docker compose -f docker-compose.qa.yml run --rm -T qa-python bash -euo pipefail -c 'ruff check harness/ tests/unit/'
+
+qa-unit:
+	@QA_UID=$$(id -u) QA_GID=$$(id -g) docker compose -f docker-compose.qa.yml run --rm -T qa-node node --test tests/unit/*.test.mjs
+	@QA_UID=$$(id -u) QA_GID=$$(id -g) docker compose -f docker-compose.qa.yml run --rm -T qa-python pytest -q --import-mode=importlib -o cache_dir=/tmp/pytest-cache tests/unit/
+
+qa-bats:
+	@QA_UID=$$(id -u) QA_GID=$$(id -g) docker compose -f docker-compose.qa.yml run --rm -T qa-bash bats tests/bats/
+
+qa-lab:
+	@QA_UID=$$(id -u) QA_GID=$$(id -g) docker compose -f docker-compose.qa.yml run --rm -T qa-lab node tests/lab/run-lab.mjs --json
 
 clean:
 	@$(LAB_ENV) ./harness/run-lab.sh clean
