@@ -9,6 +9,8 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-22
+
 ### Hardening, Self-Test Suites & `QA-LAB-11X-STD` (2026-12-22 Audit Remediation)
 - **Harness Isolation & Clock Determinism (`CON-01`, `CON-19`, `CON-22`):** Enforced allowlisted child env (`0o700` dirs, 8 MiB capture cap) in `benchmarks/agentic/isolation.mjs`, `assert_upstream_env_safe` + `.env` `/dev/null` mask + `--read-only`/limits + `root:*`/symlink-ancestor validation in `harness/run-lab.sh`, `--skip-optional-siblings` in `run-ecosystem.sh`, and deterministic `QA11X_REFERENCE_DATE=2026-12-15` clock pinning for Scenario 22.
 - **Self-Testing, AST & `QA-LAB-11X-STD` (`CON-05`):** Added `docker-compose.qa.yml`, `lefthook.yml`, `.github/workflows/ci.yml`, `tests/bats/test_harness_scripts.bats`, `tests/unit/test_harness_node.test.mjs`, `tests/unit/test_ecosystem_stages.unit.py`, `.graphifyignore` + root AST graph (`graphify-out/graph.json`), `architecture/qa-11x-lab.calm.json` 9-stage parity, and 4-scenario self-lab (`tests/lab/run-lab.mjs --json`) preserving `scenarios/01..23`.
