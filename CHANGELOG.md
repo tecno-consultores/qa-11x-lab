@@ -9,6 +9,9 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+- **CI Lint Compliance (`harness/*.sh`, `harness/ecosystem/*.py`, `harness/verify-dual-consumer-parity.py`):** Formatted `harness/{_sandbox-path-guard,clean-sandbox,spawn-sandbox}.sh` with `shfmt -i 2 -ci` and resolved 41 Ruff findings (`I001`, `RUF100`, `PLW1510`, `TRY004`, `ISC004`) across ecosystem harness scripts.
+
 ## [1.3.2] - 2026-12-22
 
 ### Hardening, Self-Test Suites & `QA-LAB-11X-STD` (2026-12-22 Audit Remediation)

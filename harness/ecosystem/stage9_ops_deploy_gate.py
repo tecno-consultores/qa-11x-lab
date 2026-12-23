@@ -17,7 +17,7 @@ OPS_WORK = Path(os.environ.get("OPS_WORK_DIR", "/run/ops-work"))
 
 sys.path.insert(0, str(OPS_REPO))
 
-from engine import deploy_gate  # noqa: E402
+from engine import deploy_gate
 
 
 def _require(condition: bool, message: str) -> None:

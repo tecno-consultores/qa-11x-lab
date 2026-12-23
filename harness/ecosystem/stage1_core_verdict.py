@@ -59,6 +59,7 @@ def _run_pytest_coverage() -> tuple[Path, Path]:
         env=pytest_env,
         capture_output=True,
         text=True,
+        check=False,
     )
     if proc.returncode != 0:
         raise AssertionError(f"Golden pytest failed:\n{proc.stdout}\n{proc.stderr}")
@@ -106,6 +107,7 @@ def _generate_cosign_keypair(cosign_dir: Path, env: dict[str, str]) -> tuple[Pat
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     if kp_proc.returncode != 0:
         raise AssertionError(f"cosign generate-key-pair failed:\n{kp_proc.stdout}\n{kp_proc.stderr}")
@@ -163,6 +165,7 @@ def _generate_and_verify_verdict(
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     if verdict_proc.returncode != 0:
         raise AssertionError(
@@ -191,6 +194,7 @@ def _generate_and_verify_verdict(
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     if verify_proc.returncode != 0:
         raise AssertionError(f"M49 cosign_sidecar verify failed:\n{verify_proc.stdout}\n{verify_proc.stderr}")
@@ -219,6 +223,7 @@ def _run_squawk_gate_and_preserve(env: dict[str, str]) -> Path:
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     if pg_na.returncode != 20:
         raise AssertionError(f"M47: expected exit 20 N/A on golden repo, got rc={pg_na.returncode}: {pg_na.stdout}")
@@ -235,6 +240,7 @@ def _run_squawk_gate_and_preserve(env: dict[str, str]) -> Path:
             env=env,
             capture_output=True,
             text=True,
+            check=False,
         )
         if pg_bad.returncode != 1:
             raise AssertionError(
@@ -254,7 +260,14 @@ def _run_single_mutant(mut_work: Path, target_file: Path, orig_src: str, pair: t
     if before not in orig_src:
         raise AssertionError(f"H-03 mutant seed not found in {target_file}: {before!r}")
     target_file.write_text(orig_src.replace(before, after, 1), encoding="utf-8")
-    proc = subprocess.run(["pytest", "-q", "-x"], cwd=str(mut_work), env=env, capture_output=True, text=True)
+    proc = subprocess.run(
+        ["pytest", "-q", "-x"],
+        cwd=str(mut_work),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     target_file.write_text(orig_src, encoding="utf-8")
     return proc.returncode != 0
 
@@ -300,7 +313,14 @@ def _emit_real_mutation_summary(env: dict[str, str]) -> tuple[Path, dict[str, An
         "--graph",
         "graphify-out/graph.json",
     ]
-    plan_proc = subprocess.run([*base_cmd, "--json"], cwd=str(GOLDEN_DIR), env=env, capture_output=True, text=True)
+    plan_proc = subprocess.run(
+        [*base_cmd, "--json"],
+        cwd=str(GOLDEN_DIR),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     if plan_proc.returncode != 0:
         raise AssertionError(f"H-03 select_tests_by_blast_radius plan failed:\n{plan_proc.stdout}\n{plan_proc.stderr}")
     plan = json.loads(plan_proc.stdout)
@@ -326,6 +346,7 @@ def _emit_real_mutation_summary(env: dict[str, str]) -> tuple[Path, dict[str, An
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     if write_proc.returncode != 0:
         raise AssertionError(
@@ -386,6 +407,7 @@ def _emit_and_verify_sarif_baseline(env: dict[str, str]) -> Path:
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     bl_res = json.loads(bl_proc.stdout) if bl_proc.stdout.strip().startswith("{") else {}
     if (

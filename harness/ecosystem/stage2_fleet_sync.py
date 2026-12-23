@@ -29,10 +29,10 @@ REQUIRED_REPO_TAGS: tuple[tuple[str, str], ...] = (
 
 sys.path.insert(0, str(FLEET_REPO / "src"))
 
-from fleet_sync.cli import main as fleet_cli_main  # noqa: E402
-from fleet_sync.contracts import ImageCertification, write_certification_report  # noqa: E402
-from fleet_sync.lockfile import sidecar_sha256_path, verify_lockfile_sidecars  # noqa: E402
-from fleet_sync.manifest import compute_manifest_sha256, load_manifest  # noqa: E402
+from fleet_sync.cli import main as fleet_cli_main
+from fleet_sync.contracts import ImageCertification, write_certification_report
+from fleet_sync.lockfile import sidecar_sha256_path, verify_lockfile_sidecars
+from fleet_sync.manifest import compute_manifest_sha256, load_manifest
 
 
 def _assert_required_repo_tags(images_list: list[dict[str, Any]]) -> None:

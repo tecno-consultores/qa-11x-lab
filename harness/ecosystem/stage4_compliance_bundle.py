@@ -40,7 +40,7 @@ EXTENDED_FRAMEWORK_PROPS: tuple[str, ...] = (
 
 sys.path.insert(0, str(CB_REPO / "src"))
 
-from compliance_bundle.cli import main as cb_cli_main  # noqa: E402
+from compliance_bundle.cli import main as cb_cli_main
 
 
 def _sha256(path: Path) -> str:

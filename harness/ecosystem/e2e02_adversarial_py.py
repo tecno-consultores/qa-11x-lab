@@ -31,24 +31,24 @@ sys.path.insert(0, str(CB_REPO / "src"))
 sys.path.insert(0, str(HUB_REPO / "scripts"))
 sys.path.insert(0, str(HUB_REPO / "backend" / "src"))
 
-import _sarif_sanitizer as sarif_sanitizer  # noqa: E402
-from compliance_bundle.cli import main as cb_cli_main  # noqa: E402
-from core import sarif_to_ci  # noqa: E402
-from engine._deploy_crypto import compute_attestation_sha256  # noqa: E402
-from engine.deploy_gate import DeployGateRequest, evaluate_deploy_gate  # noqa: E402
-from fleet_sync.cli import main as fleet_cli_main  # noqa: E402
-import hub_ingest_client  # noqa: E402
-import sarif_baseline  # noqa: E402
-from qa_hub.domain.attestation import SignatureStatus, verify_attestation  # noqa: E402
-from qa_hub.domain.cosign import (  # noqa: E402
+import _sarif_sanitizer as sarif_sanitizer
+import hub_ingest_client
+import sarif_baseline
+from compliance_bundle.cli import main as cb_cli_main
+from core import sarif_to_ci
+from engine._deploy_crypto import compute_attestation_sha256
+from engine.deploy_gate import DeployGateRequest, evaluate_deploy_gate
+from fleet_sync.cli import main as fleet_cli_main
+from qa_hub.domain.attestation import SignatureStatus, verify_attestation
+from qa_hub.domain.cosign import (
     CosignKeyValidationError,
     CosignVerificationError,
     validate_cosign_public_key_pem,
     verify_cosign_bundle_offline,
 )
-from qa_hub.domain.fleet_lock import FleetLockValidationError, evaluate_fleet_lock  # noqa: E402
-from qa_hub.domain.governance import GovernancePayloadError, verify_compliance_manifest  # noqa: E402
-from qa_hub.domain.sarif import SarifValidationError, parse_sarif_report  # noqa: E402
+from qa_hub.domain.fleet_lock import FleetLockValidationError, evaluate_fleet_lock
+from qa_hub.domain.governance import GovernancePayloadError, verify_compliance_manifest
+from qa_hub.domain.sarif import SarifValidationError, parse_sarif_report
 
 
 def _read_json(path: Path) -> dict[str, Any]:

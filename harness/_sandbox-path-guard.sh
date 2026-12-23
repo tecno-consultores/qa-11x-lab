@@ -59,7 +59,7 @@ resolve_and_validate_sandbox_dest() {
   fi
 
   local -a segments=()
-  IFS='/' read -r -a segments <<< "${rel_tail}"
+  IFS='/' read -r -a segments <<<"${rel_tail}"
   local cur="${canon_base}"
   local seg
   for seg in "${segments[@]}"; do

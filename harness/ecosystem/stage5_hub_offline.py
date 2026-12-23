@@ -23,23 +23,23 @@ MIN_FLEET_IMAGES = 45
 sys.path.insert(0, str(HUB_REPO / "scripts"))
 sys.path.insert(0, str(HUB_REPO / "backend" / "src"))
 
-import hub_ingest_client  # noqa: E402
-from qa_hub.domain.attestation import SignatureStatus, verify_attestation  # noqa: E402
-from qa_hub.domain.cosign import CosignStatus, verify_cosign_bundle_offline  # noqa: E402
-from qa_hub.domain.fleet_lock import evaluate_fleet_lock  # noqa: E402
-from qa_hub.domain.governance import (  # noqa: E402
+import hub_ingest_client
+from qa_hub.domain.attestation import SignatureStatus, verify_attestation
+from qa_hub.domain.cosign import CosignStatus, verify_cosign_bundle_offline
+from qa_hub.domain.fleet_lock import evaluate_fleet_lock
+from qa_hub.domain.governance import (
     parse_ci_gate_result,
     parse_repo_metadata,
     verify_compliance_manifest,
 )
-from qa_hub.domain.sarif import parse_sarif_report  # noqa: E402
-from qa_hub.security.json_strict import loads_strict_json  # noqa: E402
+from qa_hub.domain.sarif import parse_sarif_report
+from qa_hub.security.json_strict import loads_strict_json
 
 
 def _load_json(path: Path) -> dict[str, Any]:
     parsed = loads_strict_json(path.read_text(encoding="utf-8"))
     if not isinstance(parsed, dict):
-        raise AssertionError(f"Expected JSON object in {path}")
+        raise TypeError(f"Expected JSON object in {path}")
     return parsed
 
 

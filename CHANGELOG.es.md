@@ -9,6 +9,9 @@ Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (fo
 
 ## [Unreleased]
 
+### Corregido
+- **Conformidad de Lint en CI (`harness/*.sh`, `harness/ecosystem/*.py`, `harness/verify-dual-consumer-parity.py`):** Formateados `harness/{_sandbox-path-guard,clean-sandbox,spawn-sandbox}.sh` con `shfmt -i 2 -ci` y resueltos 41 hallazgos de Ruff (`I001`, `RUF100`, `PLW1510`, `TRY004`, `ISC004`) en los scripts del harness de ecosistema.
+
 ## [1.3.2] - 2026-12-22
 
 ### Endurecimiento, Suites Propias y `QA-LAB-11X-STD` (Remediación Auditoría 2026-12-22)

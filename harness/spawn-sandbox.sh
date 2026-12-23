@@ -35,7 +35,7 @@ while [ "$#" -gt 0 ]; do
       SELECTED_SCENARIO="$2"
       shift 2
       ;;
-    -h|--help)
+    -h | --help)
       usage
       exit 0
       ;;

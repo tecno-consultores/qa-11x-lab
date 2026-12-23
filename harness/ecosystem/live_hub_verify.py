@@ -26,7 +26,7 @@ REPO_SLUG = "tecno-consultores/ecosystem-e2e-golden"
 QA11X_VERSION = "3.23.1"
 
 sys.path.insert(0, str(HUB_REPO / "scripts"))
-import hub_ingest_client  # noqa: E402
+import hub_ingest_client
 
 
 def _http_json(

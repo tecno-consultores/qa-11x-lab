@@ -18,7 +18,7 @@ FIXED_TS = "2026-12-15T12:00:00"
 
 sys.path.insert(0, str(CI_REPO))
 
-from core import sarif_to_ci, validate_adapters  # noqa: E402
+from core import sarif_to_ci, validate_adapters
 
 
 def main() -> int:

@@ -317,8 +317,10 @@ def _run_inline_ts_checks(
     node_bin = node_bin_arg or shutil.which("node")
     if not node_bin or not MCP_CLI.is_file():
         return [
-            "bounds-ts:unavailable: node binary or compiled mcp-server/dist/index.js not found; "
-            "run via ./harness/run-lab.sh dual-consumer or pass --emit-boundaries-fixtures"
+            (
+                "bounds-ts:unavailable: node binary or compiled mcp-server/dist/index.js not found; "
+                "run via ./harness/run-lab.sh dual-consumer or pass --emit-boundaries-fixtures"
+            )
         ], 0
     failures: list[str] = []
     for record in records:
