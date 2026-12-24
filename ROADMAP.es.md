@@ -18,18 +18,7 @@
 
 ## 📊 Hitos Activos y Planificados
 
-| Hito | Alcance y Versión Objetivo | Prioridad · Ola · Dependencias | Estado | Progreso |
-| :--- | :--- | :--- | :---: | :---: |
-| **Backlog Post-v1.0.0** | `v1.4.0+` — Driver Nativo Opt-In `gemini` y Exportadores Estadísticos Extendidos | Baja · Post-Ola 3 · Todos los Hitos de Ola 1–3 del Ecosistema `v1.0.0` Graduados (`100%`) | ⏳ Pendiente | `0%` |
-
----
-
-## ⏳ Backlog Post-v1.0.0: `v1.4.0+` — Driver Nativo Opt-In `gemini` y Exportadores Estadísticos Extendidos
-
-- [ ] Incorporar driver CLI nativo opt-in `gemini` en `benchmarks/agentic/run.mjs` junto a los flujos actuales `--runner custom` + `model` sin alterar las compuertas offline `$0`.
-- [ ] Evaluar bootstrap pareado PCG32 `B=10000`, ajustes Holm-Bonferroni/McNemar y exportadores Inspect/JSONL estrictamente como banderas aditivas opt-in.
-
-**Criterios de Salida:** Cero regresiones en `verify-all` (`44/44` MCP, `16/16` CLI, `10/10` reverse-specs), `benchmark-selftest` (`12/12`), `verify-ecosystem` (`E2E-01` 9 etapas + `E2E-02`) y `--with-live-hub`.
+> _Sin hitos activos ni planificados pendientes (driver nativo `gemini`, PCG32 `B=10000`, McNemar/Holm-Bonferroni y exportador Inspect JSONL entregados bajo `[Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md))._
 
 ---
 
@@ -54,7 +43,7 @@
 
 | Contrato / Artefacto | Dueño | Consumidores | `schema_version` | Compatibilidad y Aserción E2E |
 | :--- | :--- | :--- | :---: | :--- |
-| `runs/*/results.json` | `qa-11x-lab` | `qa-11x-bench` | `"1.2.0"` | `arm_fingerprints` 64-hex, raíz `selftest_passed`, `started_at`, `runs_per_task` (alias `runs_per_cell`), `runner` `claude\|codex\|custom`. |
+| `runs/*/results.json` | `qa-11x-lab` | `qa-11x-bench` | `"1.2.0"` | `arm_fingerprints` 64-hex, raíz `selftest_passed`, `started_at`, `runs_per_task` (alias `runs_per_cell`), `runner` `claude\|codex\|gemini\|custom`. |
 | `pr_verdict_attestation.json` | `qa-testing-blueprints` | `hub`, `compliance-bundle`, `ui`, `ci-adapters` | `1` (int) | JSON canónico v1 congelado + HMAC; `manifest_sha256: str\|null` verificado en repos consumidores sin `manifest.json`. |
 | `*.sarif` (`.agents/{artifacts,.cache/sarif}`) | `qa-testing-blueprints` | `ci-adapters`, `compliance-bundle`, `hub`, `ui` | `"2.1.0"` | Precedencia unificada de 4 niveles, `partialFingerprints` deterministas, ignorar `status: "rejected"`, `--strip-snippets` + compuerta `SEC-06`. |
 | `diagnose-session` (`case.json` / `--json`) | `qa-testing-blueprints` | `qa-11x-ui` | `"1.0.0"` | Envoltorio aditivo `{schema_version, redact, report}` leído desde `.agents/.cache/forensics/case.json` y `.agents/artifacts/`. |
@@ -82,4 +71,3 @@
 - **Cero mutación de `scenarios/01`–`22`:** Los escenarios base de Ground Truth son inmutables; el E2E del ecosistema usa el escenario dedicado `scenarios/23-ecosystem-e2e-golden/`.
 - **Cero tools MCP canónicas nuevas ni imágenes Docker dedicadas para CI/lab:** El núcleo se mantiene bloqueado en `20` tools canónicas (`mcp_tools_catalog_sha256`), y todos los pasos reutilizan las imágenes `sinfallas/*` y Playwright ya fijadas por `@sha256:`.
 - **Cero auto-`git push` ni automatización de despliegues remotos:** La soberanía local (`QA-GIT-GATE-01`) rige sin excepciones en `qa-11x-lab` y en todos los eslabones del E2E.
-- **Extensiones estadísticas y drivers pospuestos post-v1.0:** El driver CLI nativo `gemini` en `benchmarks/agentic/run.mjs` (usar `--runner custom` + `model` mientras tanto), bootstrap `B=10000` PCG32, ajustes Holm-Bonferroni/McNemar y exportadores Inspect/JSONL quedan fuera de alcance para `v0.2.0`–`v1.0.0`.

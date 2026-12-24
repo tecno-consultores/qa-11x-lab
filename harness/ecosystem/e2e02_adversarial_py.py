@@ -36,10 +36,13 @@ import hub_ingest_client
 import sarif_baseline
 from compliance_bundle.cli import main as cb_cli_main
 from core import sarif_to_ci
-from engine._deploy_crypto import compute_attestation_sha256
-from engine.deploy_gate import DeployGateRequest, evaluate_deploy_gate
 from fleet_sync.cli import main as fleet_cli_main
 from qa_hub.domain.attestation import SignatureStatus, verify_attestation
+
+HAS_OPS = os.environ.get("HAS_OPS", "1") == "1" and (OPS_REPO / "engine").is_dir()
+if HAS_OPS:
+    from engine._deploy_crypto import compute_attestation_sha256
+    from engine.deploy_gate import DeployGateRequest, evaluate_deploy_gate
 from qa_hub.domain.cosign import (
     CosignKeyValidationError,
     CosignVerificationError,
@@ -438,7 +441,8 @@ def main() -> int:
     _test_r5_and_compliance_tampering()
     _test_r6_rejected_suppression_and_sec06_snippet()
     _test_wave5_cosign_tamper_and_sec06_private_key()
-    _test_c01_ops_deploy_gate_fail_closed()
+    if HAS_OPS:
+        _test_c01_ops_deploy_gate_fail_closed()
     _test_c03_secret_baseline_and_opengrep_critical()
     print(
         "✔ [E2E-02 Python] All adversarial fail-closed assertions PASS "

@@ -154,8 +154,10 @@ const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
 function buildBaselineEnv(cellHome, extraAllowlist = []) {
   const claudeDir = path.join(cellHome, '.claude');
   const codexDir = path.join(cellHome, '.codex');
+  const geminiDir = path.join(cellHome, '.gemini');
   fs.mkdirSync(claudeDir, { recursive: true, mode: 0o700 });
   fs.mkdirSync(codexDir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(geminiDir, { recursive: true, mode: 0o700 });
   const allowed = new Set([...BASELINE_ENV_ALLOWLIST, ...extraAllowlist]);
   const sanitized = {};
   for (const key of allowed) {
@@ -168,20 +170,28 @@ function buildBaselineEnv(cellHome, extraAllowlist = []) {
     HOME: cellHome,
     CLAUDE_CONFIG_DIR: claudeDir,
     CODEX_HOME: codexDir,
+    GEMINI_CLI_HOME: cellHome,
     XDG_CONFIG_HOME: path.join(cellHome, '.config'),
   };
 }
 
-/** Build isolated environment, MCP config, Codex config.toml, and SHA-256 fingerprint for a benchmark arm. */
+/** Build isolated environment, MCP config, Codex config.toml, Gemini settings.json, and SHA-256 fingerprint for a benchmark arm. */
 export function buildArmEnvironment(opts) {
   const { arm, cellHome, upstreamDir, candidateDir, workDir } = opts;
   const baseEnv = buildBaselineEnv(cellHome);
+  const geminiSettingsCandidate = path.join(cellHome, '.gemini', 'settings.json');
   if (arm === 'baseline') {
+    if (fs.existsSync(geminiSettingsCandidate)) {
+      throw new Error(
+        `Anti-placebo baseline leak detected: unexpected ${geminiSettingsCandidate} in baseline arm.`
+      );
+    }
     return {
       env: baseEnv,
       pluginDir: null,
       mcpConfigPath: null,
       codexConfigPath: null,
+      geminiSettingsPath: null,
       mcpServerEntry: null,
       fingerprint: computeBaselineFingerprint(),
     };
@@ -198,6 +208,7 @@ export function buildArmEnvironment(opts) {
   fs.writeFileSync(mcpConfigPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
 
   let codexConfigPath = null;
+  let geminiSettingsPath = null;
   if (mcpServerEntry) {
     codexConfigPath = path.join(cellHome, '.codex', 'config.toml');
     const codexToml = [
@@ -208,6 +219,9 @@ export function buildArmEnvironment(opts) {
       '',
     ].join('\n');
     fs.writeFileSync(codexConfigPath, codexToml, 'utf8');
+
+    geminiSettingsPath = geminiSettingsCandidate;
+    fs.writeFileSync(geminiSettingsPath, `${JSON.stringify(mcpConfig, null, 2)}\n`, 'utf8');
   }
 
   return {
@@ -220,6 +234,7 @@ export function buildArmEnvironment(opts) {
     pluginDir: targetDir,
     mcpConfigPath,
     codexConfigPath,
+    geminiSettingsPath,
     mcpServerEntry,
     fingerprint: computeTargetFingerprint(targetDir),
   };

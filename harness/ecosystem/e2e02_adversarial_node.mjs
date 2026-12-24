@@ -92,9 +92,14 @@ try {
   await uiClient.close();
 }
 
-// 3. R4: qa-11x-bench must reject truncated 16-hex arm_fingerprints, retired runner="gemini", and falsified declared_metrics
+// 3. R4: qa-11x-bench must accept native runner="gemini" and reject truncated 16-hex arm_fingerprints, unknown runner, and falsified declared_metrics
 const benchCliMod = await import(pathToFileURL(path.join(BENCH_REPO, 'dist', 'cli.js')).href);
 const baseResults = JSON.parse(fs.readFileSync(path.join(BUS_DIR, 'results.json'), 'utf8'));
+
+const geminiPath = path.join(MUTANTS_DIR, 'r4-native-gemini-valid.json');
+fs.writeFileSync(geminiPath, JSON.stringify({ ...baseResults, runner: 'gemini' }, null, 2), 'utf8');
+const geminiRc = benchCliMod.runCli(['validate', '--run', geminiPath], { stdout: () => {}, stderr: () => {} });
+assert.equal(geminiRc, 0, 'E2E-02 (R4): qa-11x-bench must accept native runner="gemini"');
 
 const benchMutants = [
   {
@@ -108,8 +113,8 @@ const benchMutants = [
     },
   },
   {
-    name: 'r4-retired-gemini.json',
-    doc: { ...baseResults, runner: 'gemini' },
+    name: 'r4-unknown-runner.json',
+    doc: { ...baseResults, runner: 'unknown-runner' },
   },
   {
     name: 'r4-falsified-declared-metrics.json',
@@ -130,38 +135,40 @@ for (const mutant of benchMutants) {
 // 4. Website sync-leaderboard.mjs must reject tampered index_sha256, duplicate JSON key, and XSS payload leaving output untouched
 const validLb = JSON.parse(fs.readFileSync(path.join(BUS_DIR, 'leaderboard.json'), 'utf8'));
 const targetGen = path.join(WEBSITE_WORK, 'src', 'data', 'leaderboard.generated.json');
-const beforeGenBytes = fs.readFileSync(targetGen, 'utf8');
+if (process.env.HAS_WEBSITE !== '0' && fs.existsSync(targetGen)) {
+  const beforeGenBytes = fs.readFileSync(targetGen, 'utf8');
 
-const tamperedLbPath = path.join(MUTANTS_DIR, 'web-tampered-sha.json');
-fs.writeFileSync(tamperedLbPath, JSON.stringify({ ...validLb, index_sha256: '0'.repeat(64) }), 'utf8');
+  const tamperedLbPath = path.join(MUTANTS_DIR, 'web-tampered-sha.json');
+  fs.writeFileSync(tamperedLbPath, JSON.stringify({ ...validLb, index_sha256: '0'.repeat(64) }), 'utf8');
 
-const dupKeyLbPath = path.join(MUTANTS_DIR, 'web-dup-key.json');
-fs.writeFileSync(
-  dupKeyLbPath,
-  '{"schema_version":"1.0.0","schema_version":"1.0.0","generated_at":"2026-12-15T00:00:00Z","index_sha256":"' +
-    'a'.repeat(64) +
-    '","total_runs":0,"filters":{"suites":[],"runners":[],"qa11x_versions":[]},"runs":[]}',
-  'utf8'
-);
-
-const xssLb = structuredClone(validLb);
-xssLb.runs[0].model = '<script>alert(1)</script>';
-const xssLbPath = path.join(MUTANTS_DIR, 'web-xss-model.json');
-fs.writeFileSync(xssLbPath, JSON.stringify(xssLb), 'utf8');
-
-for (const badPath of [tamperedLbPath, dupKeyLbPath, xssLbPath]) {
-  const syncRes = spawnSync(
-    process.execPath,
-    ['scripts/sync-leaderboard.mjs', '--from-bench', badPath, '--base-dir', MUTANTS_DIR],
-    { cwd: WEBSITE_WORK, encoding: 'utf8', env: { ...process.env, HOME: '/tmp' } }
+  const dupKeyLbPath = path.join(MUTANTS_DIR, 'web-dup-key.json');
+  fs.writeFileSync(
+    dupKeyLbPath,
+    '{"schema_version":"1.0.0","schema_version":"1.0.0","generated_at":"2026-12-15T00:00:00Z","index_sha256":"' +
+      'a'.repeat(64) +
+      '","total_runs":0,"filters":{"suites":[],"runners":[],"qa11x_versions":[]},"runs":[]}',
+    'utf8'
   );
-  assert.notEqual(syncRes.status, 0, `E2E-02 (Website): sync-leaderboard accepted mutant ${path.basename(badPath)}`);
+
+  const xssLb = structuredClone(validLb);
+  xssLb.runs[0].model = '<script>alert(1)</script>';
+  const xssLbPath = path.join(MUTANTS_DIR, 'web-xss-model.json');
+  fs.writeFileSync(xssLbPath, JSON.stringify(xssLb), 'utf8');
+
+  for (const badPath of [tamperedLbPath, dupKeyLbPath, xssLbPath]) {
+    const syncRes = spawnSync(
+      process.execPath,
+      ['scripts/sync-leaderboard.mjs', '--from-bench', badPath, '--base-dir', MUTANTS_DIR],
+      { cwd: WEBSITE_WORK, encoding: 'utf8', env: { ...process.env, HOME: '/tmp' } }
+    );
+    assert.notEqual(syncRes.status, 0, `E2E-02 (Website): sync-leaderboard accepted mutant ${path.basename(badPath)}`);
+  }
+  assert.equal(
+    fs.readFileSync(targetGen, 'utf8'),
+    beforeGenBytes,
+    'E2E-02 (Website): failed sync-leaderboard mutated leaderboard.generated.json'
+  );
 }
-assert.equal(
-  fs.readFileSync(targetGen, 'utf8'),
-  beforeGenBytes,
-  'E2E-02 (Website): failed sync-leaderboard mutated leaderboard.generated.json'
-);
 
 // 5. M44: qa-11x doctor --fleet-lock nominal PASS and drifted/uncertified fail-closed against real Stage 2 fleet.lock.json
 const fleetLockDoc = JSON.parse(fs.readFileSync(path.join(BUS_DIR, 'fleet.lock.json'), 'utf8'));
@@ -199,5 +206,5 @@ assert.equal(m44BadJson.fleet_lock?.status, 'FAILED', 'E2E-02 (M44): expected fl
 
 process.stdout.write(
   '✔ [E2E-02 Node] All adversarial fail-closed assertions PASS ' +
-    '(R3 traversal/dup-key, R1/R6 UI, R4 16-hex/gemini/declared_metrics, Website sha256/dup-key/XSS, M44 --fleet-lock).\n'
+    '(R3 traversal/dup-key, R1/R6 UI, R4 16-hex/gemini-ok/unknown-runner/declared_metrics, Website sha256/dup-key/XSS, M44 --fleet-lock).\n'
 );

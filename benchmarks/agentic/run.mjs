@@ -7,7 +7,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { compareArms, renderComparisonMarkdown } from './compare.mjs';
+import {
+  CompareUsageError,
+  compareArms,
+  exportInspectJsonl,
+  renderComparisonMarkdown,
+  validateBootstrapResamples,
+  validatePrngName,
+} from './compare.mjs';
 import { evaluateWorkspace, isTestRelPath, runAgentTests } from './evaluator.mjs';
 import {
   buildArmEnvironment,
@@ -23,7 +30,7 @@ import {
 import { ALL_TASKS, CORE_TASKS, EXTENDED_TASKS, findTaskById, getTasksForSuite } from './tasks.mjs';
 
 export const RESULTS_SCHEMA_VERSION = '1.2.0';
-export const VALID_RUNNERS = Object.freeze(['claude', 'codex', 'custom']);
+export const VALID_RUNNERS = Object.freeze(['claude', 'codex', 'gemini', 'custom']);
 
 const BENCH_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_RUNS_ROOT = path.join(BENCH_DIR, 'runs');
@@ -507,7 +514,6 @@ function verifyEvaluatorAndHarnessRegressions(runId) {
     for (const allowedRunner of VALID_RUNNERS) {
       assert.equal(parseCliArgs(['--runner', allowedRunner]).runner, allowedRunner);
     }
-    assert.throws(() => parseCliArgs(['--runner', 'gemini']), /Unsupported runner/i);
     assert.throws(() => parseCliArgs(['--runner', 'unknown']), /Unsupported runner/i);
 
     const sampleDoc = buildResultsDocument({
@@ -579,7 +585,7 @@ function verifyEvaluatorAndHarnessRegressions(runId) {
         suite: 'core',
         seed: 42,
         selftestPassed: true,
-        runner: 'gemini',
+        runner: 'unknown-runner',
         model: 'unspecified',
         qa11xVersion: '3.20.1',
         syntheticDemo: false,
@@ -590,6 +596,63 @@ function verifyEvaluatorAndHarnessRegressions(runId) {
       }),
       /Unsupported runner/i
     );
+    const geminiDoc = buildResultsDocument({
+      runId: 'r-gemini-ok',
+      startedAt: '2026-12-24T00:00:00.000Z',
+      suite: 'core',
+      seed: 42,
+      selftestPassed: true,
+      runner: 'gemini',
+      model: 'gemini-2.5-pro',
+      qa11xVersion: '3.24.2',
+      syntheticDemo: true,
+      arms: ['baseline', 'qa11x'],
+      armFingerprints: { baseline: baseFpCtx.fingerprint, qa11x: qaFpCtx.fingerprint },
+      runsPerTask: 1,
+      results: [],
+    });
+    assert.equal(geminiDoc.runner, 'gemini');
+    const geminiCell = makeTmpCell('gemini-arm', {});
+    const geminiBase = buildArmEnvironment({
+      arm: 'baseline',
+      runner: 'gemini',
+      cellHome: geminiCell.cellHome,
+      upstreamDir: fakeUpstream,
+      workDir: geminiCell.workDir,
+    });
+    assert.equal(geminiBase.geminiSettingsPath, null);
+    assert.equal(
+      fs.existsSync(path.join(geminiCell.cellHome, '.gemini', 'settings.json')),
+      false,
+      'Baseline arm must never write .gemini/settings.json'
+    );
+    const geminiQa = buildArmEnvironment({
+      arm: 'qa11x',
+      runner: 'gemini',
+      cellHome: geminiCell.cellHome,
+      upstreamDir: fakeUpstream,
+      workDir: geminiCell.workDir,
+    });
+    assert.ok(geminiQa.geminiSettingsPath && fs.existsSync(geminiQa.geminiSettingsPath));
+    const geminiSettings = JSON.parse(fs.readFileSync(geminiQa.geminiSettingsPath, 'utf8'));
+    assert.ok(geminiSettings.mcpServers?.['qa-11x']?.command === 'node');
+    const geminiTel = extractGeminiTelemetry(
+      JSON.stringify({
+        stats: {
+          models: {
+            'gemini-2.5-pro': {
+              tokens: { prompt: 120, candidates: 45 },
+              api: { totalRequests: 2, totalLatencyMs: 900 },
+            },
+          },
+        },
+      }),
+      500
+    );
+    assert.equal(geminiTel.in_tokens, 120);
+    assert.equal(geminiTel.out_tokens, 45);
+    assert.equal(geminiTel.turns, 2);
+    assert.equal(geminiTel.duration_ms, 900);
     assert.throws(
       () => buildResultsDocument({
         runId: 'r-fail-4',
@@ -690,6 +753,44 @@ function extractCodexTelemetry(stdout, fallbackDurationMs) {
   };
 }
 
+export function extractGeminiTelemetry(stdout, fallbackDurationMs) {
+  try {
+    const parsed = JSON.parse(stdout);
+    const models = parsed?.stats?.models;
+    if (models && typeof models === 'object') {
+      let inTok = 0;
+      let outTok = 0;
+      let sawTok = false;
+      let turns = 0;
+      let latencyMs = 0;
+      for (const m of Object.values(models)) {
+        const tok = m?.tokens || {};
+        if (typeof tok.prompt === 'number') { inTok += tok.prompt; sawTok = true; }
+        if (typeof tok.candidates === 'number') { outTok += tok.candidates; sawTok = true; }
+        if (typeof m?.api?.totalRequests === 'number') turns += m.api.totalRequests;
+        if (typeof m?.api?.totalLatencyMs === 'number') latencyMs += m.api.totalLatencyMs;
+      }
+      return {
+        cost_usd: typeof parsed.total_cost_usd === 'number' ? parsed.total_cost_usd : null,
+        in_tokens: sawTok ? inTok : null,
+        out_tokens: sawTok ? outTok : null,
+        duration_ms: latencyMs > 0 ? latencyMs : fallbackDurationMs,
+        turns: turns > 0 ? turns : null,
+      };
+    }
+    const usage = parsed.usage || {};
+    return {
+      cost_usd: typeof parsed.total_cost_usd === 'number' ? parsed.total_cost_usd : null,
+      in_tokens: typeof usage.input_tokens === 'number' ? usage.input_tokens : null,
+      out_tokens: typeof usage.output_tokens === 'number' ? usage.output_tokens : null,
+      duration_ms: typeof parsed.duration_ms === 'number' ? parsed.duration_ms : fallbackDurationMs,
+      turns: typeof parsed.num_turns === 'number' ? parsed.num_turns : null,
+    };
+  } catch {
+    return { cost_usd: null, in_tokens: null, out_tokens: null, duration_ms: fallbackDurationMs, turns: null };
+  }
+}
+
 async function invokeAgentRunner(opts) {
   const { runner, runnerCmd, prompt, workDir, armCtx, model, timeoutMs, cellRoot, task, arm } = opts;
   const fullPrompt = `${prompt}\n${NO_SERVER_PROMPT_SUFFIX}`;
@@ -722,6 +823,28 @@ async function invokeAgentRunner(opts) {
     if (model) args.push('--model', model);
     const res = await runWithProcessGroupTimeout('codex', args, { cwd: workDir, env: armCtx.env, timeoutMs });
     return { ...res, telemetry: extractCodexTelemetry(res.stdout, res.durationMs) };
+  }
+
+  if (runner === 'gemini') {
+    const baselineLeak = path.join(armCtx.env.HOME || '', '.gemini', 'settings.json');
+    if (arm === 'baseline' && fs.existsSync(baselineLeak)) {
+      throw new Error(`Anti-placebo baseline leak detected: ${baselineLeak} exists in baseline arm.`);
+    }
+    if (
+      arm !== 'baseline' &&
+      (!armCtx.mcpServerEntry ||
+        !fs.existsSync(armCtx.mcpServerEntry) ||
+        !armCtx.geminiSettingsPath ||
+        !fs.existsSync(armCtx.geminiSettingsPath))
+    ) {
+      throw new Error(
+        `Anti-placebo pre-flight failed: missing Gemini MCP settings (${armCtx.geminiSettingsPath}) or server (${armCtx.mcpServerEntry})`
+      );
+    }
+    const args = ['-p', fullPrompt, '--output-format', 'json', '--approval-mode', 'auto_edit'];
+    if (model) args.push('--model', model);
+    const res = await runWithProcessGroupTimeout('gemini', args, { cwd: workDir, env: armCtx.env, timeoutMs });
+    return { ...res, telemetry: extractGeminiTelemetry(res.stdout, res.durationMs) };
   }
 
   if (runner === 'custom') {
@@ -758,7 +881,7 @@ async function invokeAgentRunner(opts) {
     };
   }
 
-  throw new Error(`Unsupported runner '${runner}'. Use claude, codex, or custom.`);
+  throw new Error(`Unsupported runner '${runner}'. Use claude, codex, gemini, or custom.`);
 }
 
 export function assertValidRunner(runner) {
@@ -882,7 +1005,7 @@ function assertDistinctArmConfigs(opts) {
           `Invalid arm fingerprint for '${arm}': expected 64-hex lowercase SHA-256, got '${ctx.fingerprint}'.`
         );
       }
-      if (arm !== 'baseline' && (opts.runner === 'claude' || opts.runner === 'codex')) {
+      if (arm !== 'baseline' && (opts.runner === 'claude' || opts.runner === 'codex' || opts.runner === 'gemini')) {
         if (!ctx.mcpServerEntry || !fs.existsSync(ctx.mcpServerEntry)) {
           throw new Error(
             `Anti-placebo pre-flight failed for arm '${arm}': missing compiled MCP server at '${ctx.mcpServerEntry}'. Run 'make build' first.`
@@ -890,6 +1013,9 @@ function assertDistinctArmConfigs(opts) {
         }
         if (opts.runner === 'codex' && (!ctx.codexConfigPath || !fs.existsSync(ctx.codexConfigPath))) {
           throw new Error(`Anti-placebo pre-flight failed for arm '${arm}': missing .codex/config.toml`);
+        }
+        if (opts.runner === 'gemini' && (!ctx.geminiSettingsPath || !fs.existsSync(ctx.geminiSettingsPath))) {
+          throw new Error(`Anti-placebo pre-flight failed for arm '${arm}': missing .gemini/settings.json`);
         }
       }
       if (uniqueArms.length >= 2) {
@@ -1017,9 +1143,19 @@ async function runLiveBenchmark(opts) {
     results,
   });
   fs.writeFileSync(path.join(outDir, 'results.json'), `${JSON.stringify(outJson, null, 2)}\n`, 'utf8');
+  if (opts.exportInspectJsonl) {
+    exportInspectJsonl(results, opts.exportInspectJsonl, { runId });
+  }
   console.log(`Saved run output to ${outDir}`);
   if (opts.arms.length >= 2) {
-    const report = compareArms(results, { armA: opts.arms[0], armB: opts.arms[1] });
+    const report = compareArms(results, {
+      armA: opts.arms[0],
+      armB: opts.arms[1],
+      bootstrapSeed: opts.seed,
+      bootstrapResamples: opts.bootstrapResamples,
+      prng: opts.prng,
+      statsExtended: opts.statsExtended,
+    });
     console.log(`\n${renderComparisonMarkdown(report)}`);
   }
 }
@@ -1065,7 +1201,7 @@ function parsePositiveIntFlag(flag, raw, min = 1) {
   return n;
 }
 
-function parseCliArgs(argv) {
+export function parseCliArgs(argv) {
   const opts = {
     selftest: false,
     rescore: null,
@@ -1082,6 +1218,10 @@ function parseCliArgs(argv) {
     outDir: null,
     upstreamDir: null,
     candidateDir: null,
+    bootstrapResamples: 1000,
+    prng: 'lcg',
+    statsExtended: false,
+    exportInspectJsonl: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const tok = argv[i];
@@ -1103,7 +1243,11 @@ function parseCliArgs(argv) {
     else if (tok === '--out-dir') opts.outDir = argv[++i];
     else if (tok === '--upstream-dir') opts.upstreamDir = argv[++i];
     else if (tok === '--candidate-dir') opts.candidateDir = argv[++i];
-    else throw new Error(`Unknown flag: ${tok}`);
+    else if (tok === '--bootstrap-resamples') opts.bootstrapResamples = validateBootstrapResamples(argv[++i]);
+    else if (tok === '--prng') opts.prng = validatePrngName(argv[++i]);
+    else if (tok === '--stats-extended') opts.statsExtended = true;
+    else if (tok === '--export-inspect-jsonl') opts.exportInspectJsonl = argv[++i];
+    else throw new CompareUsageError(`Unknown flag: ${tok}`);
   }
   return opts;
 }
@@ -1127,6 +1271,6 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   main().catch((err) => {
     console.error(`ERROR: ${err?.stack || err}`);
-    process.exit(1);
+    process.exit(err instanceof CompareUsageError ? err.exitCode : 1);
   });
 }

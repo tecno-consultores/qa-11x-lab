@@ -18,18 +18,7 @@
 
 ## 📊 Active & Planned Milestones
 
-| Milestone | Scope & Target Release | Priority · Wave · Dependencies | Status | Progress |
-| :--- | :--- | :--- | :---: | :---: |
-| **Post-v1.0.0 Backlog** | `v1.4.0+` — Opt-In Native `gemini` Benchmark Driver & Extended Statistical Exporters | Low · Post-Wave 3 · All Wave 1–3 Suite `v1.0.0` Milestones Graduated (`100%`) | ⏳ Pending | `0%` |
-
----
-
-## ⏳ Post-v1.0.0 Backlog: `v1.4.0+` — Opt-In Native `gemini` Benchmark Driver & Extended Statistical Exporters
-
-- [ ] Add opt-in native `gemini` CLI driver to `benchmarks/agentic/run.mjs` alongside existing `--runner custom` + `model` workflows without altering offline `$0` default gates.
-- [ ] Evaluate optional `B=10000` PCG32 paired bootstrap, Holm-Bonferroni/McNemar multi-comparison adjustments, and Inspect/JSONL exporters strictly as additive opt-in flags.
-
-**Exit Criteria:** Zero regression across `verify-all` (`44/44` MCP, `16/16` CLI, `10/10` reverse-specs), `benchmark-selftest` (`12/12`), `verify-ecosystem` (`E2E-01` 9 stages + `E2E-02`), and `--with-live-hub`.
+> _No active or planned milestones are currently queued (`Post-v1.0.0` native `gemini` driver, PCG32 `B=10000`, McNemar/Holm-Bonferroni & Inspect JSONL exporter delivered under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md))._
 
 ---
 
@@ -54,7 +43,7 @@
 
 | Contract / Artifact | Owner | Consumers | `schema_version` | Compatibility & E2E Assertion |
 | :--- | :--- | :--- | :---: | :--- |
-| `runs/*/results.json` | `qa-11x-lab` | `qa-11x-bench` | `"1.2.0"` | 64-hex `arm_fingerprints`, root `selftest_passed`, `started_at`, `runs_per_task` (`runs_per_cell` alias), `runner` `claude\|codex\|custom`. |
+| `runs/*/results.json` | `qa-11x-lab` | `qa-11x-bench` | `"1.2.0"` | 64-hex `arm_fingerprints`, root `selftest_passed`, `started_at`, `runs_per_task` (`runs_per_cell` alias), `runner` `claude\|codex\|gemini\|custom`. |
 | `pr_verdict_attestation.json` | `qa-testing-blueprints` | `hub`, `compliance-bundle`, `ui`, `ci-adapters` | `1` (int) | Frozen v1 canonical JSON + HMAC; `manifest_sha256: str\|null` verified on consumer repos without `manifest.json`. |
 | `*.sarif` (`.agents/{artifacts,.cache/sarif}`) | `qa-testing-blueprints` | `ci-adapters`, `compliance-bundle`, `hub`, `ui` | `"2.1.0"` | Unified 4-level severity precedence, deterministic `partialFingerprints`, ignore `status: "rejected"`, `--strip-snippets` + `SEC-06` gate. |
 | `diagnose-session` (`case.json` / `--json`) | `qa-testing-blueprints` | `qa-11x-ui` | `"1.0.0"` | Additive wrapper `{schema_version, redact, report}` read from `.agents/.cache/forensics/case.json` and `.agents/artifacts/`. |
@@ -82,4 +71,3 @@
 - **Zero mutation of `scenarios/01`–`22`:** Existing ground-truth scenarios remain immutable; ecosystem E2E uses dedicated `scenarios/23-ecosystem-e2e-golden/`.
 - **Zero new canonical MCP tools or dedicated CI/lab Docker images:** Core remains locked at `20` canonical tools (`mcp_tools_catalog_sha256`), and all steps reuse existing `@sha256:` pinned `sinfallas/*` and Playwright images.
 - **Zero auto-`git push` or remote deployment automation:** Local sovereignty (`QA-GIT-GATE-01`) applies unconditionally across `qa-11x-lab` and every ecosystem E2E stage.
-- **Deferred post-v1.0 benchmark extensions:** Native `gemini` CLI driver in `benchmarks/agentic/run.mjs` (use `--runner custom` + `model` until implemented), `B=10000` PCG32 bootstrap, Holm-Bonferroni/McNemar adjustments, and Inspect/JSONL exporters remain out of scope for `v0.2.0`–`v1.0.0`.

@@ -11,13 +11,21 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  CompareUsageError,
+  compareArms,
+  createPcg32,
+  exactMcNemarTest,
+  exportInspectJsonl,
   geometricMean,
+  holmBonferroniAdjust,
   mean,
   median,
   pairedBootstrapCI95,
+  parseCliArgs as parseCompareCliArgs,
   signTestPValue,
 } from '../../benchmarks/agentic/compare.mjs';
 import {
+  buildArmEnvironment,
   computeBaselineFingerprint,
   createIsolatedCellWorkspace,
   isSha256Hex,
@@ -25,6 +33,11 @@ import {
   sha256Hex,
   verifyCleanIsolation,
 } from '../../benchmarks/agentic/isolation.mjs';
+import {
+  VALID_RUNNERS,
+  extractGeminiTelemetry,
+  parseCliArgs as parseRunCliArgs,
+} from '../../benchmarks/agentic/run.mjs';
 import {
   ALL_TASKS,
   CORE_TASKS,
@@ -125,5 +138,112 @@ test('CON-05: all 19 .mjs harness and benchmark modules pass node --check syntax
     execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
     const head = fs.readFileSync(file, 'utf8').slice(0, 250);
     assert.ok(head.includes('SPDX-License-Identifier: MIT'), `Missing SPDX header in ${file}`);
+  }
+});
+
+test('SPEC-LAB-V140 REQ-001..REQ-003: native gemini driver, PCG32 B=10000, McNemar/Holm & Inspect JSONL', () => {
+  assert.deepEqual([...VALID_RUNNERS], ['claude', 'codex', 'gemini', 'custom']);
+  const runOpts = parseRunCliArgs([
+    '--runner',
+    'gemini',
+    '--bootstrap-resamples',
+    '10000',
+    '--prng',
+    'pcg32',
+    '--stats-extended',
+    '--export-inspect-jsonl',
+    'out/inspect.jsonl',
+  ]);
+  assert.equal(runOpts.runner, 'gemini');
+  assert.equal(runOpts.bootstrapResamples, 10000);
+  assert.equal(runOpts.prng, 'pcg32');
+  assert.equal(runOpts.statsExtended, true);
+  assert.throws(() => parseRunCliArgs(['--bootstrap-resamples', '50']), CompareUsageError);
+  assert.throws(() => parseCompareCliArgs(['--prng', 'invalid']), CompareUsageError);
+
+  const tmpBase = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'qa-lab-v140-'));
+  try {
+    const fakeUp = path.join(tmpBase, 'upstream');
+    const mcpEntry = path.join(fakeUp, 'mcp-server', 'dist', 'index.js');
+    fs.mkdirSync(path.dirname(mcpEntry), { recursive: true });
+    fs.writeFileSync(mcpEntry, '// stub\n', 'utf8');
+
+    const baseHome = path.join(tmpBase, 'base-home');
+    const qaHome = path.join(tmpBase, 'qa-home');
+    fs.mkdirSync(baseHome, { recursive: true });
+    fs.mkdirSync(qaHome, { recursive: true });
+
+    const baseCtx = buildArmEnvironment({
+      arm: 'baseline',
+      runner: 'gemini',
+      cellHome: baseHome,
+      upstreamDir: fakeUp,
+      workDir: tmpBase,
+    });
+    assert.equal(baseCtx.geminiSettingsPath, null);
+    assert.equal(fs.existsSync(path.join(baseHome, '.gemini', 'settings.json')), false);
+
+    // Baseline arm must fail closed if .gemini/settings.json already exists
+    fs.writeFileSync(path.join(baseHome, '.gemini', 'settings.json'), '{}', 'utf8');
+    assert.throws(
+      () =>
+        buildArmEnvironment({
+          arm: 'baseline',
+          runner: 'gemini',
+          cellHome: baseHome,
+          upstreamDir: fakeUp,
+          workDir: tmpBase,
+        }),
+      /baseline leak/i
+    );
+
+    const qaCtx = buildArmEnvironment({
+      arm: 'qa11x',
+      runner: 'gemini',
+      cellHome: qaHome,
+      upstreamDir: fakeUp,
+      workDir: tmpBase,
+    });
+    assert.ok(qaCtx.geminiSettingsPath && fs.existsSync(qaCtx.geminiSettingsPath));
+    assert.notEqual(baseCtx.fingerprint, qaCtx.fingerprint);
+
+    const rng1 = createPcg32(42);
+    const rng2 = createPcg32(42);
+    assert.deepEqual([rng1(), rng1(), rng1()], [rng2(), rng2(), rng2()]);
+
+    const mc = exactMcNemarTest(6, 0);
+    assert.equal(mc.b, 6);
+    assert.equal(mc.c, 0);
+    assert.equal(mc.p_value, 0.03125);
+
+    const holm = holmBonferroniAdjust({ safe_pass: 0.01, mutation_killed: 0.04 });
+    assert.equal(holm.safe_pass.adjusted_p, 0.02);
+    assert.equal(holm.mutation_killed.adjusted_p, 0.04);
+
+    const tel = extractGeminiTelemetry('{"usage":{"input_tokens":10,"output_tokens":5},"num_turns":1}', 200);
+    assert.equal(tel.in_tokens, 10);
+    assert.equal(tel.out_tokens, 5);
+
+    const cmp = compareArms(
+      [
+        { task: 't1', arm: 'baseline', rep: 1, safe_pass: false, mutation: { status: 'SURVIVED' } },
+        { task: 't1', arm: 'qa11x', rep: 1, safe_pass: true, mutation: { status: 'KILLED' } },
+        { task: 't2', arm: 'baseline', rep: 1, safe_pass: false, mutation: { status: 'SURVIVED' } },
+        { task: 't2', arm: 'qa11x', rep: 1, safe_pass: true, mutation: { status: 'KILLED' } },
+      ],
+      { bootstrapResamples: 10000, prng: 'pcg32', statsExtended: true }
+    );
+    assert.equal(cmp.stats_extended.prng, 'pcg32');
+    assert.equal(cmp.stats_extended.bootstrap_resamples, 10000);
+
+    const exp = exportInspectJsonl(
+      [{ task: 't1', arm: 'qa11x', rep: 1, runner: 'gemini', model: 'gemini-2.5-pro', safe_pass: true }],
+      'inspect.jsonl',
+      { runId: 'r1', baseDir: tmpBase }
+    );
+    assert.equal(exp.records, 1);
+    assert.throws(() => exportInspectJsonl([], '../escape.jsonl', { baseDir: tmpBase }), /SEC-PATH-01/);
+  } finally {
+    fs.rmSync(tmpBase, { recursive: true, force: true });
   }
 });

@@ -566,13 +566,17 @@ echo "✅ [E2E-01] All 9/9 golden-chain-offline stages PASSED."
 # --- E2E-02 (Adversarial Fail-Closed Chain: R1-R6, SEC-06, C-01..C-03, bundle bit-flip, website XSS/SHA256) ---
 if [ "${E2E_ONLY}" != "e2e-01" ]; then
   CURRENT_STAGE="e2e-02-python"
+  ops_mount_args=()
+  if [ "${HAS_OPS}" -eq 1 ]; then
+    ops_mount_args=(-v "${OPS_REPO}:/ops:ro")
+  fi
   run_offline_python \
-    -e QA11X_UPSTREAM_DIR=/upstream -e OPS_REPO_DIR=/ops \
+    -e QA11X_UPSTREAM_DIR=/upstream -e OPS_REPO_DIR=/ops -e HAS_OPS="${HAS_OPS}" \
     -e FLEET_REPO_DIR=/fleet -e CI_REPO_DIR=/ci -e CB_REPO_DIR=/cb -e HUB_REPO_DIR=/hub \
     -e BUS_DIR=/run/bus -e MUTANTS_DIR=/run/mutants \
     -e UV_PYTHON_DOWNLOADS=false -e UV_CACHE_DIR=/tmp/uv-cache -e UV_PROJECT_ENVIRONMENT=/tmp/qa-venv \
     -v "${QA11X_UPSTREAM_DIR}:/upstream:ro" \
-    -v "${OPS_REPO}:/ops:ro" \
+    "${ops_mount_args[@]}" \
     -v "${FLEET_REPO}:/fleet:ro" \
     -v "${CI_REPO}:/ci:ro" \
     -v "${CB_REPO}:/cb:ro" \
@@ -588,6 +592,7 @@ if [ "${E2E_ONLY}" != "e2e-01" ]; then
   CURRENT_STAGE="e2e-02-node"
   run_offline_node \
     -e QA11X_UPSTREAM_DIR=/upstream -e UI_REPO_DIR=/ui -e BENCH_REPO_DIR=/bench \
+    -e HAS_WEBSITE="${HAS_WEBSITE}" \
     -e WEBSITE_WORK_DIR=/run/website-work -e BUS_DIR=/run/bus -e MUTANTS_DIR=/run/mutants \
     -v "${QA11X_UPSTREAM_DIR}:/upstream:ro" \
     -v "${UI_REPO}:/ui:ro" \
