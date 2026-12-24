@@ -12,7 +12,7 @@
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.
 > 2. Once a milestone reaches `100%`, summarize user-facing deliverables under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and graduate it out of `ROADMAP.{md,es.md}`.
-> 3. **Delivered History (`v0.1.0`, `v1.2.0` / Milestone 1 Rule Zero & `results.json` `1.2.0`, `v1.3.0` / Milestones 2–3 `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Suite `v1.0.0` Freeze & M42–M44 Parity, `v1.3.1` Wave 4–5/5.5 Stage 9 `ops-11x` & Mandate #5, `v1.3.2–v1.3.3` Hardening, Self-Tests, Root AST, `QA-LAB-11X-STD` & CI Lint Sync):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
+> 3. **Delivered History (`v0.1.0`, `v1.2.0` / Milestone 1 Rule Zero & `results.json` `1.2.0`, `v1.3.0` / Milestones 2–3 `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Suite `v1.0.0` Freeze & M42–M44 Parity, `v1.3.1` Wave 4–5/5.5 Stage 9 `ops-11x` & Mandate #5, `v1.3.2–v1.4.0` Hardening, Self-Tests, Root AST, `QA-LAB-11X-STD` & CI Lint Sync):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
 
 ---
 

@@ -12,7 +12,7 @@
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
-> 3. **Historial Entregado (`v0.1.0`, `v1.2.0` / Hito 1 Rule Zero y `results.json` `1.2.0`, `v1.3.0` / Hitos 2–3 `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Congelación `v1.0.0` y Paridad M42–M44, `v1.3.1` Olas 4–5/5.5 Etapa 9 `ops-11x` y Mandato #5, `v1.3.2–v1.3.3` Hardening, Auto-Pruebas, AST Raíz, `QA-LAB-11X-STD` y Lint CI):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, `v1.2.0` / Hito 1 Rule Zero y `results.json` `1.2.0`, `v1.3.0` / Hitos 2–3 `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Congelación `v1.0.0` y Paridad M42–M44, `v1.3.1` Olas 4–5/5.5 Etapa 9 `ops-11x` y Mandato #5, `v1.3.2–v1.4.0` Hardening, Auto-Pruebas, AST Raíz, `QA-LAB-11X-STD` y Lint CI):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
 
 ---
 

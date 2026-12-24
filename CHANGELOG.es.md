@@ -9,6 +9,8 @@ Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (fo
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-24
+
 ### Añadido
 - **Driver Nativo `gemini`, PCG32/McNemar/Holm-Bonferroni y Exportador Inspect JSONL (`SPEC-LAB-V140-GEMINI-STATS`, `benchmarks/agentic/{isolation,compare,run}.mjs`, `tests/unit/test_harness_node.test.mjs`):**
   - Añadido driver CLI nativo opt-in `--runner gemini` con `cellHome/.gemini/settings.json` aislado solo en brazos no-baseline (guardia anti-placebo fail-closed en baseline) y parseo determinista `extractGeminiTelemetry`.
