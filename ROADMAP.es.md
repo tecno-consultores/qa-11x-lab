@@ -12,7 +12,7 @@
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
-> 3. **Historial Entregado (`v0.1.0`, `v1.2.0` / Hito 1 Rule Zero y `results.json` `1.2.0`, `v1.3.0` / Hito 2 `23-ecosystem-e2e-golden` y `E2E-01`/`E2E-02`/`--with-live-hub` + Hito 3 Congelación de Certificación `v1.0.0` de los 9 Repos, Escenarios `01`–`23` y Paridad M42–M44):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, `v1.2.0` / Hito 1 Rule Zero y `results.json` `1.2.0`, `v1.3.0` / Hitos 2–3 `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Congelación `v1.0.0` y Paridad M42–M44, `v1.3.1` Olas 4–5/5.5 Etapa 9 `ops-11x` y Mandato #5, `v1.3.2–v1.3.3` Hardening, Auto-Pruebas, AST Raíz, `QA-LAB-11X-STD` y Lint CI):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
 
 ---
 
@@ -29,7 +29,7 @@
 - [ ] Incorporar driver CLI nativo opt-in `gemini` en `benchmarks/agentic/run.mjs` junto a los flujos actuales `--runner custom` + `model` sin alterar las compuertas offline `$0`.
 - [ ] Evaluar bootstrap pareado PCG32 `B=10000`, ajustes Holm-Bonferroni/McNemar y exportadores Inspect/JSONL estrictamente como banderas aditivas opt-in.
 
-**Criterios de Salida:** Cero regresiones en `verify-all` (`43/43` MCP, `13/13` CLI, `10/10` reverse-specs), `benchmark-selftest` (`12/12`), `verify-ecosystem` (`E2E-01` + `E2E-02`) y `--with-live-hub`.
+**Criterios de Salida:** Cero regresiones en `verify-all` (`44/44` MCP, `16/16` CLI, `10/10` reverse-specs), `benchmark-selftest` (`12/12`), `verify-ecosystem` (`E2E-01` 9 etapas + `E2E-02`) y `--with-live-hub`.
 
 ---
 
@@ -44,7 +44,7 @@
 ### Harness E2E Cross-Repo (`scenarios/23-ecosystem-e2e-golden` y `run-lab.sh ecosystem`)
 
 - **Rule Zero orquestado desde host:** `./harness/run-lab.sh ecosystem` ejecuta pasos secuenciales de un solo contenedor desde Bash en host (jamás montando `/var/run/docker.sock` dentro de ningún contenedor), montando los 9 repositorios hermanos en `:ro` e intercambiando artefactos únicamente a través de `/tmp/qa-11x-sandbox/ecosystem/<run>/bus/`.
-- **E2E-01 (`golden-chain-offline`, 8 pasos, `< 90s`):** (1) CLI `qa-11x` + `generate_pr_verdict.py` + `diagnose-session` sobre copia sandbox de `23-ecosystem-e2e-golden` -> (2) `qa-11x-fleet-sync` `export-lock` -> (3) `qa-11x-ci-adapters` `sarif_to_ci.py` + `validate_adapters.py` -> (4) `qa-11x-compliance-bundle` doble `build --repo :ro` determinista + `verify` (`0` líneas de código fuente) -> (5) `qa-11x-hub` `hub_ingest_client.py --dry-run` + validadores de dominio (más `--with-live-hub` opt-in) -> (6) `qa-11x-ui` MCP stdio vivo `open_qa11x_studio` + loaders `app_*` en `:ro` -> (7) `qa-11x-bench` `validate` + `ingest` + `build-site` (`$0`) -> (8) `qa-11x-website` `sync-leaderboard.mjs --from-bench` + build SSG offline verificando `index_sha256`, `0 v-html` y `0 <form>`.
+- **E2E-01 (`golden-chain-offline`, 9 pasos, `< 90s`):** (1) CLI `qa-11x` + `generate_pr_verdict.py` + `diagnose-session` sobre copia sandbox de `23-ecosystem-e2e-golden` -> (2) `qa-11x-fleet-sync` `export-lock` -> (3) `qa-11x-ci-adapters` `sarif_to_ci.py` + `validate_adapters.py` -> (4) `qa-11x-compliance-bundle` doble `build --repo :ro` determinista + `verify` (`0` líneas de código fuente) -> (5) `qa-11x-hub` `hub_ingest_client.py --dry-run` + validadores de dominio (más `--with-live-hub` opt-in) -> (6) `qa-11x-ui` MCP stdio vivo `open_qa11x_studio` + loaders `app_*` en `:ro` -> (7) `qa-11x-bench` `validate` + `ingest` + `build-site` (`$0`) -> (8) `qa-11x-website` `sync-leaderboard.mjs --from-bench` + build SSG offline verificando `index_sha256`, `0 v-html` y `0 <form>` -> (9) `ops-11x` `deploy_gate.py` verificando `pr_verdict_attestation.json` + `fleet.lock.json --group ops-11x` (`--skip-optional-siblings` cuando no está presente).
 - **E2E-02 (`adversarial-chain-fail-closed`):** Inyecta atestaciones alteradas, payloads SARIF con `snippet`/secretos `SEC-06`, supresiones `status: "rejected"`, `fleet.lock.json` sin certificar o con deriva, `bundle-manifest.json` corrupto y métricas `results.json` falsificadas, exigiendo `rc != 0` en cada eslabón y `0` mutaciones en los 9 repositorios `:ro`.
 - **Suite Agéntica A/B Opt-In:** Las corridas LLM en vivo de [`benchmarks/agentic/README.md`](benchmarks/agentic/README.md) permanecen estrictamente opt-in; las compuertas por defecto del laboratorio ejecutan `benchmark-selftest` (`12/12` tareas) offline con `$0` de gasto API.
 

@@ -9,6 +9,11 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-24
+
+### Changed
+- **Stage 2 Hub `1.2.2` Alignment & Governance Sync (`harness/ecosystem/stage2_fleet_sync.py`, `architecture/qa-11x-lab.calm.json`, `ROADMAP.{md,es.md}`, `CHANGELOG.{md,es.md}`):** Updated Stage 2 required `qa-11x-hub-{api,web}` tags to live Docker Hub `1.2.2`, synchronized `ROADMAP.{md,es.md}` (9-stage `E2E-01` incl. `ops-11x`, `44/44` MCP, `16/16` CLI), and backfilled Wave 5.5 Stage 9 notes under `[1.3.1]`.
+
 ### Fixed
 - **CI Lint Compliance (`harness/*.sh`, `harness/ecosystem/*.py`, `harness/verify-dual-consumer-parity.py`):** Formatted `harness/{_sandbox-path-guard,clean-sandbox,spawn-sandbox}.sh` with `shfmt -i 2 -ci` and resolved 41 Ruff findings (`I001`, `RUF100`, `PLW1510`, `TRY004`, `ISC004`) across ecosystem harness scripts.
 
@@ -17,10 +22,12 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 ### Hardening, Self-Test Suites & `QA-LAB-11X-STD` (2026-12-22 Audit Remediation)
 - **Harness Isolation & Clock Determinism (`CON-01`, `CON-19`, `CON-22`):** Enforced allowlisted child env (`0o700` dirs, 8 MiB capture cap) in `benchmarks/agentic/isolation.mjs`, `assert_upstream_env_safe` + `.env` `/dev/null` mask + `--read-only`/limits + `root:*`/symlink-ancestor validation in `harness/run-lab.sh`, `--skip-optional-siblings` in `run-ecosystem.sh`, and deterministic `QA11X_REFERENCE_DATE=2026-12-15` clock pinning for Scenario 22.
 - **Self-Testing, AST & `QA-LAB-11X-STD` (`CON-05`):** Added `docker-compose.qa.yml`, `lefthook.yml`, `.github/workflows/ci.yml`, `tests/bats/test_harness_scripts.bats`, `tests/unit/test_harness_node.test.mjs`, `tests/unit/test_ecosystem_stages.unit.py`, `.graphifyignore` + root AST graph (`graphify-out/graph.json`), `architecture/qa-11x-lab.calm.json` 9-stage parity, and 4-scenario self-lab (`tests/lab/run-lab.mjs --json`) preserving `scenarios/01..23`.
+- **Ecosystem Alignment (`16220dc`):** Aligned Stage 2 Hub digest/tag checks to `1.2.1`, updated Stage 8 `qa-11x-website` `ADR-002` `10`-route verification log, and added canonical bilingual `docs-11x` links in `README.{md,es.md}`.
 
 ## [1.3.1] - 2026-12-18
 
 ### Added
+- **Wave 5.5 Stabilization (`139075e`) — Stage 9 `ops-11x`, Modular `local-mcp` Split & Real Wave 4–5/Boundaries Parity:** Added Stage 9 (`harness/ecosystem/stage9_ops_deploy_gate.py`) validating `ops-11x` `deploy_gate.py` against `pr_verdict_attestation.json` and `fleet.lock.json --group ops-11x` in `E2E-01`/`E2E-02`, modularized `harness/verify-local-mcp.mjs` across `harness/local-mcp/{clientAndHelpers,ecosystemAssertions,governancePreflight,polyglotVerifiers,scenarioVerifiers}.mjs`, added Dual-Consumer Python↔TS `boundaries.json` parity (`harness/verify-dual-consumer-boundaries-ts.mjs`), and upgraded Wave 4–5 E2E checks to execute real offline tools.
 - **Docker Quiet Execution & Pass-Quiet Runner Modes (`QA-AI-TOKEN-ECON-01`, `harness/run-lab.sh`):** Added global `-q/--quiet`, `--json`, `--tail <N>`, and `--log-dir <dir>` modes to `harness/run-lab.sh` (persisting full logs in mode-`0700` sandbox `.logs/` outside repo root to preserve Zero-Footprint, stripping CSI+OSC+control bytes, and enforcing exact UTF-8 byte caps `<= 2048 B` PASS / `<= 8192 B` FAIL) and injected `NO_COLOR=1` + `TERM=dumb` across all ephemeral Docker helpers.
 - **Mandate #5 — Strict AI Token Economy Verification Gates (`QA-AI-TOKEN-ECON-01`, `harness/verify-resources-and-toolsets.mjs`, `harness/verify-cli.mjs`):**
   - Added `m5:ai-token-economy-budgets` (`44/44` MCP checks) validating live `mcp-qa-11x` `tools/list` (`full <= 22,528 B`, `core <= 14,336 B`, `0` tools `> 160c`, `0` params `> 80c`), `18-ai-token-economy.md`, and `llms.txt <= 4096 B` / `AGENTS.md <= 8192 B` budgets.

@@ -4,7 +4,7 @@
     {
       "qa-11x": {
         "standard": "QA-11X v3.23",
-        "version": "1.3.2",
+        "version": "1.3.3",
         "project": "qa-11x-lab",
         "tier": "enterprise",
         "owner": "Tecno Consultores"
