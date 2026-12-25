@@ -4,7 +4,7 @@
   "description": "Negative benchmark covering polyglot SEC-03/SEC-04/QA-DOCKER-LOCK-01 (.NET, Java, Go, Flutter, Rust) with Rust inline #[cfg(test)] anti-false-positive guard, suppression debt (QA-IGNORE-EXPIRED + QA-IGNORE-NO-TRIGGER), Angular/Next.js/SvelteKit SSR+XSS+Vibe 4-field rescue, Django ORM migration parity, and Laravel/Symfony route parity.",
   "subprojects": {
     "polyglot-sec-traps": {
-      "expected_stacks": ["dotnet", "java", "go", "flutter", "rust"],
+      "expected_stacks": ["dotnet", "java", "go", "flutter", "rust", "iac"],
       "security_audit_expectations": {
         "expected_passed": false,
         "strict_ignore_triggers": true,
@@ -24,6 +24,7 @@
           { "rule_id": "SEC-03", "file_ends_with": "flutter/lib/unsafe_net.dart" },
           { "rule_id": "SEC-04", "file_ends_with": "flutter/lib/unsafe_net.dart" },
           { "rule_id": "SEC-03", "file_ends_with": "src/unsafe_ops.rs" },
+          { "rule_id": "SEC-03", "file_ends_with": "iac/insecure.tf" },
           { "rule_id": "SEC-04", "file_ends_with": "Cargo.toml" },
           { "rule_id": "QA-DOCKER-LOCK-01", "file_ends_with": "Dockerfile", "min_count": 4 },
           { "rule_id": "QA-IGNORE-EXPIRED", "file_ends_with": "src/unsafe_ops.rs" },

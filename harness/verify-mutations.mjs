@@ -90,6 +90,7 @@ async function checkFetchBundle(ctx) {
     'fastapi',
     'flutter',
     'go',
+    'iac',
     'java',
     'mobile-appium',
     'node-backend',
@@ -145,7 +146,7 @@ async function checkFetchBundle(ctx) {
     'fetch_blueprint_bundle(python, content=true) must return non-empty verified content for all files'
   );
 
-  return `stacks=${stacks.length}/15, files=${totalFilesSum}, contentStack=python(${pyWithContent.total_files}), sha256=OK`;
+  return `stacks=${stacks.length}/16, files=${totalFilesSum}, contentStack=python(${pyWithContent.total_files}), sha256=OK`;
 }
 
 async function checkBootstrapMerge(ctx) {

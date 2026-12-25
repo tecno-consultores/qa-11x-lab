@@ -1,0 +1,17 @@
+services:
+  qa-opentofu:
+    image: sinfallas/base-opentofu:1.13@sha256:83c907560c762851105633bcf94ebb28cea4a70a3523c3f6c8372b7ba2c90845
+    user: "${QA_UID:-1000}:${QA_GID:-1000}"
+    read_only: true
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=128m
+    working_dir: /app
+    volumes:
+      - .:/app

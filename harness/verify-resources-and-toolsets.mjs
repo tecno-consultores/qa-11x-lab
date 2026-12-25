@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const EXPECTED_15_STACKS = [
+const EXPECTED_16_STACKS = [
   'python',
   'fastapi',
   'node-backend',
@@ -23,9 +23,10 @@ const EXPECTED_15_STACKS = [
   'go',
   'flutter',
   'rust',
+  'iac',
 ];
 
-const POLYGLOT_STACK_NAMES = ['dotnet', 'java', 'go', 'flutter', 'rust'];
+const POLYGLOT_STACK_NAMES = ['dotnet', 'java', 'go', 'flutter', 'rust', 'iac'];
 
 const ALL_13_RESOURCE_CHECKS = [
   {
@@ -34,7 +35,7 @@ const ALL_13_RESOURCE_CHECKS = [
     validate: (text) => {
       const parsed = JSON.parse(text);
       assert.ok(parsed.stacks && typeof parsed.stacks === 'object', 'manifest missing stacks');
-      for (const stackName of EXPECTED_15_STACKS) {
+      for (const stackName of EXPECTED_16_STACKS) {
         assert.ok(
           Object.prototype.hasOwnProperty.call(parsed.stacks, stackName),
           `manifest.stacks missing expected stack '${stackName}'`
@@ -206,7 +207,7 @@ async function checkAll13Resources(ctx) {
       );
     }
   }
-  return `surface=${staticCount}+${tmplUris.size}, resources=13/13, stacks=15/15, reads=${readCalls}`;
+  return `surface=${staticCount}+${tmplUris.size}, resources=13/13, stacks=16/16, reads=${readCalls}`;
 }
 
 async function checkPolyglotStackReadmes(ctx) {

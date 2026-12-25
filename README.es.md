@@ -9,7 +9,7 @@
 [![Tier: Enterprise](https://img.shields.io/badge/QA--11X-Enterprise-22d3ee.svg)](.qa-11x.json)
 [![Soberanía Local](https://img.shields.io/badge/Policy-QA--GIT--GATE--01-0ea5e9.svg)](SECURITY.es.md)
 
-Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`15/15` stacks + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro; `20/20` tools MCP canónicas; `13/13` MCP resources; `--toolset=core|auto|full`; `14/14` subcomandos CLI E2E incl. `diagnose-session`; `13/13` skills modulares con `16` referencias en `qa-11x-architect`; plugins multi-marketplace + hook `SessionStart`; `find_test_polluter.py` `O(log N)`; compuerta SDD/EARS + `spec_coverage` + Living Roadmap Patrón A; `13/13` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`; `45` reglas estáticas OWASP ASVS 5.0 / MASVS / zizmor / `SEC-17` / PG17 / `SEC-RSC-01` / `SEC-MOB-01` / Actuator / Go Slowloris; auditoría Vitest 4 `coverage.include`; `QA-GITIGNORE-TEST-01`; limpieza segura en 3 niveles; compuerta opt-in `RED -> GREEN`; y garantías de Huella Cero `:ro`) sobre código fuente real y benchmarks controlados (positivos y negativos).
+Banco de pruebas local (**Ground-Truth Testbed**) diseñado para validar empíricamente el build en desarrollo de `@sinfallas/mcp-qa-11x` (`16/16` stacks incl. `iac` doble motor OpenTofu 1.13 y Terraform 1.17 + paridad Zero-New-Image para Flask, 5 frameworks de IA agéntica, Fastify, NestJS, Koa, Hono HTTP/OpenAPI y Nuxt 3–4 / Nitro; `20/20` tools MCP canónicas; `13/13` MCP resources; `--toolset=core|auto|full`; `14/14` subcomandos CLI E2E incl. `diagnose-session`; `13/13` skills modulares con `19` referencias en `qa-11x-architect`; plugins multi-marketplace + hook `SessionStart`; `find_test_polluter.py` `O(log N)`; compuerta SDD/EARS + `spec_coverage` + Living Roadmap Patrón A; `15/15` imágenes base `sinfallas/*` + `mcr.microsoft.com/playwright:v1.65.2-noble`; `45` reglas estáticas OWASP ASVS 5.0 / MASVS / zizmor / `SEC-17` / PG17 / `SEC-RSC-01` / `SEC-MOB-01` / Actuator / Go Slowloris; auditoría Vitest 4 `coverage.include`; `QA-GITIGNORE-TEST-01`; limpieza segura en 3 niveles; compuerta opt-in `RED -> GREEN`; y garantías de Huella Cero `:ro`) sobre código fuente real y benchmarks controlados (positivos y negativos).
 
 ## Requisitos Previos
 
@@ -41,7 +41,7 @@ No se requiere `make` en el host: todos los targets de `Makefile` delegan 1:1 en
 ./harness/run-lab.sh scenario 23-ecosystem-e2e-golden
 ./harness/run-lab.sh ecosystem  # E2E-01 de 8 etapas + E2E-02 fail-closed R1-R6 offline (<90s, $0, :ro en 9 repos)
 ./harness/run-lab.sh ecosystem --with-live-hub # Opt-in: Compose efímero de qa-11x-hub sobre internal:true (QA_OFFLINE=1, PG17+KeyDB+API)
-./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 15/15 stacks, --toolset=core|auto|full, promptGuard y plugins+hook M42
+./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 16/16 stacks, --toolset=core|auto|full, promptGuard y plugins+hook M42
 ./harness/run-lab.sh mutations  # Escenarios solo-lectura + 13 checks mutantes (20/20 tools MCP, 3-level clean, RED->GREEN, SDD/Living Roadmap)
 ./harness/run-lab.sh cli        # Suite CLI E2E (12/12 checks -> 14/14 subcomandos incl. diagnose-session)
 ./harness/run-lab.sh images     # Plan sin socket + sondas secuenciales en host para las 13 imágenes sinfallas/* + Playwright

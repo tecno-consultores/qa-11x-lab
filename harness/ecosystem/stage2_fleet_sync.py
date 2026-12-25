@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
-"""Stage 2: qa-11x-fleet-sync offline rotate --apply + export-lock (R2 re-anchoring, 45 imgs / 8 ops-11x)."""
+"""Stage 2: qa-11x-fleet-sync offline rotate --apply + export-lock (R2 re-anchoring, 47 imgs / 8 ops-11x)."""
 
 from __future__ import annotations
 
@@ -17,13 +17,15 @@ WORK_DIR = Path(os.environ.get("FLEET_WORK_DIR", "/run/fleet-work"))
 GOLDEN_DIR = Path(os.environ.get("GOLDEN_WORK_DIR", "/run/golden-work"))
 BUS_DIR = Path(os.environ.get("BUS_DIR", "/run/bus"))
 
-EXPECTED_TOTAL_IMAGES = 45
+EXPECTED_TOTAL_IMAGES = 47
 EXPECTED_OPS_IMAGES = 8
 REQUIRED_REPO_TAGS: tuple[tuple[str, str], ...] = (
     ("sinfallas/qa-11x-hub-api", "1.2.2"),
     ("sinfallas/qa-11x-hub-web", "1.2.2"),
     ("sinfallas/base-python-poetry", "3.15"),
     ("sinfallas/base-sast-opengrep", "2.2.0"),
+    ("sinfallas/base-opentofu", "1.13"),
+    ("sinfallas/base-terraform", "1.17"),
     ("sinfallas/base-ops-11x", "1.0.1"),
 )
 
@@ -51,7 +53,7 @@ def _assert_full_lock_catalog(lock_doc: dict[str, Any]) -> list[dict[str, Any]]:
     if len(images_list) != EXPECTED_TOTAL_IMAGES:
         raise AssertionError(
             f"Expected {EXPECTED_TOTAL_IMAGES} Wave 5.5 catalog images "
-            f"(37 qa-11x/third-party + {EXPECTED_OPS_IMAGES} ops-11x), got {len(images_list)}"
+            f"(39 qa-11x/third-party + {EXPECTED_OPS_IMAGES} ops-11x), got {len(images_list)}"
         )
     _assert_required_repo_tags(images_list)
     ops_entry = next((item for item in images_list if item.get("id") == "base-ops-11x"), None)

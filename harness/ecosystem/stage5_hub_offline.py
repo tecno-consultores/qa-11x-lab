@@ -18,7 +18,7 @@ HUB_REPO = Path(os.environ.get("HUB_REPO_DIR", "/hub"))
 BUS_DIR = Path(os.environ.get("BUS_DIR", "/run/bus"))
 GOLDEN_RO = Path(os.environ.get("GOLDEN_RO_DIR", "/golden-ro"))
 EXPECTED_QA11X_VERSION = "3.23.1"
-MIN_FLEET_IMAGES = 45
+MIN_FLEET_IMAGES = 47
 
 sys.path.insert(0, str(HUB_REPO / "scripts"))
 sys.path.insert(0, str(HUB_REPO / "backend" / "src"))

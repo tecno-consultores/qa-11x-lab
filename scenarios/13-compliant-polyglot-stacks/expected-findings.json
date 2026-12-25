@@ -35,6 +35,11 @@
       "forbidden_orphan_source_files": ["src/calc.rs", "src/schema.rs"],
       "required_covered_layers": [1, 2, 3],
       "required_passed_checks": ["orm_alembic_parity"]
+    },
+    "iac-module": {
+      "expected_stacks": ["iac"],
+      "max_orphan_source_files": 0,
+      "required_covered_layers": [1, 3]
     }
   }
 }

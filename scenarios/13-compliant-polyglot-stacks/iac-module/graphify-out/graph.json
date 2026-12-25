@@ -1,0 +1,10 @@
+{
+  "directed": true,
+  "nodes": [
+    { "id": "main_tf", "label": "service_name", "source_file": "main.tf" },
+    { "id": "main_tftest", "label": "validates_default_service_name", "source_file": "tests/main.tftest.hcl" }
+  ],
+  "links": [
+    { "source": "main_tftest", "target": "main_tf", "relation": "calls" }
+  ]
+}

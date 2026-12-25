@@ -9,6 +9,9 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+### Added
+- **IaC Stack #16 Ground-Truth Coverage (`iac/` — OpenTofu 1.13 & Terraform 1.17):** Added `img:base-opentofu` and `img:base-terraform` offline runtime contract probes to `harness/verify-docker-images.mjs`, expanded `harness/verify-resources-and-toolsets.mjs` and `harness/verify-mutations.mjs` to `16/16` stacks (including bilingual `blueprint://iac/readme`), added gold-standard positive benchmark `scenarios/13-compliant-polyglot-stacks/iac-module/`, and added HCL `SEC-03` negative trap `scenarios/12-polyglot-security-parity-and-debt/polyglot-sec-traps/iac/insecure.tf`.
+
 ## [1.4.0] - 2026-12-24
 
 ### Added
