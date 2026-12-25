@@ -13,7 +13,8 @@
           "SEC-04",
           "QA-DOCKER-LOCK-01",
           "QA-IGNORE-EXPIRED",
-          "QA-IGNORE-NO-TRIGGER"
+          "QA-IGNORE-NO-TRIGGER",
+          "QA-IGNORE-FORBIDDEN"
         ],
         "required_file_rules": [
           { "rule_id": "SEC-03", "file_ends_with": "dotnet/UnsafeStore.cs" },
@@ -27,8 +28,9 @@
           { "rule_id": "SEC-03", "file_ends_with": "iac/insecure.tf" },
           { "rule_id": "SEC-04", "file_ends_with": "Cargo.toml" },
           { "rule_id": "QA-DOCKER-LOCK-01", "file_ends_with": "Dockerfile", "min_count": 4 },
-          { "rule_id": "QA-IGNORE-EXPIRED", "file_ends_with": "src/unsafe_ops.rs" },
-          { "rule_id": "QA-IGNORE-NO-TRIGGER", "file_ends_with": "src/unsafe_ops.rs" }
+          { "rule_id": "QA-IGNORE-FORBIDDEN", "file_ends_with": "src/unsafe_ops.rs" },
+          { "rule_id": "QA-IGNORE-EXPIRED", "file_ends_with": "go/unsafe_exec.go" },
+          { "rule_id": "QA-IGNORE-NO-TRIGGER", "file_ends_with": "go/unsafe_exec.go" }
         ],
         "forbidden_files_in_findings": [
           "src/safe_inline_tests.rs"

@@ -10,6 +10,8 @@ class FastAPI:
 # Intentional SEC-04 (XXE) & SEC-07 (Swagger in prod) & SEC-10 (hardcoded secret)
 API_KEY = "prod_sec10_synthetic_fixture_value_9999"
 app = FastAPI()
+suppressed_app = FastAPI()  # qa-11x-ignore SEC-07: intentional fixture validating audit suppression
+expired_app = FastAPI()  # qa-11x-ignore SEC-07: expired waiver fixture (expires=2020-01-01)
 
 
 def parse_xml_payload(raw: str) -> str:

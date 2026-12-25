@@ -287,7 +287,11 @@ const IMAGE_SPECS = [
   {
     name: 'img:base-sast-opengrep',
     repo: 'sinfallas/base-sast-opengrep',
-    fallbacks: ['sinfallas/base-sast-opengrep:2.2.0', 'sinfallas/base-sast-opengrep:latest'],
+    fallbacks: [
+      'sinfallas/base-sast-opengrep:2.2.0@sha256:759284e4b46faf12393d8308d470a32a73894bb957571e11a2992646f5608449',
+      'sinfallas/base-sast-opengrep:2.2.0',
+      'sinfallas/base-sast-opengrep:latest',
+    ],
     shell: 'sh',
     tmpfs: '/tmp',
     extraRoRel: 'scenarios/07-compliant-enterprise-11x:/repo:ro',
@@ -295,14 +299,16 @@ const IMAGE_SPECS = [
       'opengrep --version >/dev/null',
       'test -d /opt/opengrep-rules',
       'rules_cnt="$(grep -rhE "^[[:space:]]*-[[:space:]]*id:" /opt/opengrep-rules | wc -l | tr -d " ")"',
-      'test "$rules_cnt" -ge 30',
+      'test "$rules_cnt" -ge 42',
       'opengrep scan --config /opt/opengrep-rules --no-git-ignore --sarif /repo >/tmp/opengrep.sarif',
       'tr -d " \\n\\t\\r" </tmp/opengrep.sarif | grep -q \'"results":\\[\\]\'',
       'mkdir -p /tmp/seeded-vuln',
       'printf \'import subprocess\\ndef run_unsafe(cmd):\\n    subprocess.run(cmd, shell=True)\\n    eval(cmd)\\n\' >/tmp/seeded-vuln/vuln.py',
+      'printf \'resource "aws_security_group" "open" {\\n  ingress {\\n    cidr_blocks = ["0.0.0.0/0"]\\n  }\\n}\\n\' >/tmp/seeded-vuln/vuln.tf',
       'opengrep scan --config /opt/opengrep-rules --no-git-ignore --sarif /tmp/seeded-vuln >/tmp/vuln-bundled.sarif',
       'grep -q "qa11x\\.python\\.security\\.subprocess-shell-true" /tmp/vuln-bundled.sarif',
       'grep -q "qa11x\\.python\\.security\\.code-injection-eval-exec" /tmp/vuln-bundled.sarif',
+      'grep -q "qa11x\\.terraform\\.security\\.unrestricted-ingress-cidr" /tmp/vuln-bundled.sarif',
       'printf \'rules:\\n  - id: qa11x.python.security.seeded-critical-eval\\n    languages: [python]\\n    severity: CRITICAL\\n    message: "Seeded CRITICAL code injection via eval() (CWE-95)."\\n    metadata:\\n      category: security\\n      confidence: HIGH\\n      impact: HIGH\\n      security-severity: "9.8"\\n      cwe: ["CWE-95"]\\n    pattern: eval($X)\\n\' >/tmp/seeded-crit.yaml',
       'opengrep scan --config /tmp/seeded-crit.yaml --no-git-ignore --sarif /tmp/seeded-vuln >/tmp/vuln-crit.sarif',
       'grep -q "qa11x\\.python\\.security\\.seeded-critical-eval" /tmp/vuln-crit.sarif',
@@ -540,12 +546,17 @@ async function verifyOpengrepCriticalContract(stdout, planDir) {
     '__OPENGREP_CRIT_SARIF_END__'
   );
   const bundledResults = Array.isArray(bundled?.runs?.[0]?.results) ? bundled.runs[0].results : [];
-  const bundledIds = new Set(bundledResults.map((item) => item?.ruleId));
+  const bundledIds = bundledResults
+    .map((item) => (typeof item?.ruleId === 'string' ? item.ruleId : ''))
+    .filter(Boolean);
+  const hasBundledRule = (suffix) =>
+    bundledIds.some((id) => id === suffix || id.endsWith(`.${suffix}`));
   if (
-    !bundledIds.has('qa11x.python.security.subprocess-shell-true') ||
-    !bundledIds.has('qa11x.python.security.code-injection-eval-exec')
+    !hasBundledRule('qa11x.python.security.subprocess-shell-true') ||
+    !hasBundledRule('qa11x.python.security.code-injection-eval-exec') ||
+    !hasBundledRule('qa11x.terraform.security.unrestricted-ingress-cidr')
   ) {
-    return 'OpenGrep bundled ruleset failed to detect seeded Python command/code injection findings';
+    return 'OpenGrep bundled ruleset failed to detect seeded Python/Terraform findings';
   }
   if (!hasCriticalFindingInSarif(crit)) {
     return 'OpenGrep seeded CRITICAL fixture failed to emit a real CRITICAL finding (security-severity >= 9.0)';

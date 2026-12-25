@@ -21,13 +21,14 @@
       "QA-DOCKER-TTY-01",
       "QA-PG17-RLS",
       "QA-IGNORE-EXPIRED",
+      "QA-IGNORE-FORBIDDEN",
       "SARIF:trivy:CVE-2026-9999"
     ],
     "forbidden_rule_ids": [
       "SARIF:trivy:TRIVY-PASS-01",
       "SARIF:trivy:TRIVY-SUPP-01"
     ],
-    "required_suppressed_rule_ids": ["SEC-03"],
+    "required_suppressed_rule_ids": ["SEC-07"],
     "required_sarif_rule_substring": "AVD-DS-0002"
   },
   "certify_expectations": {
