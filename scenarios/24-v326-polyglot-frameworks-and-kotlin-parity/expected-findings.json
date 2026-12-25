@@ -1,0 +1,67 @@
+{
+  "scenario": "24-v326-polyglot-frameworks-and-kotlin-parity",
+  "kind": "polyglot-security-and-parity",
+  "description": "Negative benchmark for v3.26 Level-1 frameworks and First-Class Kotlin JVM (0 new Docker images): verifies orphan Astro/Remix/RRv7/TanStack Start routes, orphan .astro and Blazor .razor UI components, Drizzle/TypeORM/Kotlin Exposed ORM migration drift, Litestar orphan routes, Quarkus/JAX-RS + Micronaut + Ktor orphan routes, and Kotlin SQL template injection (SEC-03).",
+  "subprojects": {
+    "astro-remix-tanstack-parity": {
+      "expected_stacks": ["node-backend", "react-frontend"],
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": [
+          "orm_alembic_parity",
+          "zero_orphan_api_endpoints",
+          "zero_orphan_ui_components"
+        ],
+        "required_blocker_substrings": [
+          "Drizzle ORM",
+          "ghost_table",
+          "TypeORM",
+          "orphan_items",
+          "[DELETE] /api/users/{id}",
+          "/api/orders/{id}",
+          "/api/items/{id}",
+          "OrphanCard.astro"
+        ]
+      }
+    },
+    "litestar-parity": {
+      "expected_stacks": ["fastapi"],
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["zero_orphan_api_endpoints"],
+        "required_blocker_substrings": ["/api/v1/reports/{report_id}"]
+      }
+    },
+    "blazor-razor-parity": {
+      "expected_stacks": ["dotnet"],
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": ["zero_orphan_ui_components"],
+        "required_blocker_substrings": ["OrphanWidget.razor"]
+      }
+    },
+    "jvm-kotlin-quarkus-micronaut-ktor": {
+      "expected_stacks": ["java"],
+      "security_audit_expectations": {
+        "expected_passed": false,
+        "required_rule_ids": ["SEC-03"],
+        "required_file_rules": [
+          { "rule_id": "SEC-03", "file_ends_with": "UnsafeRepo.kt" }
+        ]
+      },
+      "certify_expectations": {
+        "expected_gate_passed": false,
+        "expected_failed_checks": [
+          "orm_alembic_parity",
+          "zero_orphan_api_endpoints"
+        ],
+        "required_blocker_substrings": [
+          "ghost_orders",
+          "/api/quarkus/items",
+          "/api/micro/ping",
+          "/api/ktor/users"
+        ]
+      }
+    }
+  }
+}

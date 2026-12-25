@@ -1,0 +1,19 @@
+[project]
+name = "litestar-service"
+version = "0.1.0"
+dependencies = ["litestar>=2.14"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint.mccabe]
+max-complexity = 5
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+
+[tool.mypy]
+strict = true
+
+[tool.pytest.ini_options]
+addopts = "--cov=src --cov-fail-under=95"

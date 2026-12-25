@@ -1,0 +1,11 @@
+{
+  "name": "astro-remix-tanstack-parity",
+  "private": true,
+  "dependencies": {
+    "astro": "^5.0.0",
+    "@react-router/node": "^7.0.0",
+    "@tanstack/react-start": "^1.0.0",
+    "drizzle-orm": "^0.40.0",
+    "typeorm": "^0.3.20"
+  }
+}

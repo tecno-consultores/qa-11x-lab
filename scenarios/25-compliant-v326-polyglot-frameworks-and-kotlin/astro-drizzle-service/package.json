@@ -1,0 +1,21 @@
+{
+  "name": "astro-drizzle-service",
+  "private": true,
+  "dependencies": {
+    "astro": "^5.0.0",
+    "drizzle-orm": "^0.40.0",
+    "typeorm": "^0.3.20"
+  },
+  "devDependencies": {
+    "eslint": "^10.0.0",
+    "eslint-plugin-security": "^3.0.0",
+    "eslint-plugin-sonarjs": "^3.0.0",
+    "vitest": "^4.1.0",
+    "@vitest/coverage-v8": "^4.1.0"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "astro check",
+    "test:unit": "vitest run --coverage"
+  }
+}

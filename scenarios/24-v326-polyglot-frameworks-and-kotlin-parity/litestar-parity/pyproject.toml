@@ -1,0 +1,7 @@
+[project]
+name = "litestar-parity"
+version = "0.1.0"
+dependencies = ["litestar>=2.14"]
+
+[tool.mypy]
+strict = true

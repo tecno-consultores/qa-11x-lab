@@ -9,7 +9,7 @@
 [![Tier: Enterprise](https://img.shields.io/badge/QA--11X-Enterprise-22d3ee.svg)](.qa-11x.json)
 [![Local Sovereignty](https://img.shields.io/badge/Policy-QA--GIT--GATE--01-0ea5e9.svg)](SECURITY.md)
 
-Local **Ground-Truth Testbed** designed to empirically validate the local development build of `@sinfallas/mcp-qa-11x` (`16/16` hydratable stacks incl. dual-engine `iac` OpenTofu 1.13 & Terraform 1.17 + Zero-New-Image parity for Flask, 5 agentic-AI frameworks, Fastify, NestJS, Koa, Hono HTTP/OpenAPI, and Nuxt 3–4 / Nitro; `20/20` canonical MCP tools; `13/13` MCP resources; `--toolset=core|auto|full`; `14/14` CLI subcommands incl. `diagnose-session`; `13/13` modular skills with `19` references in `qa-11x-architect`; multi-marketplace plugins + `SessionStart` hook; `find_test_polluter.py` `O(log N)`; SDD/EARS conformance + `spec_coverage` + Pattern A Living Roadmap; `15/15` `sinfallas/*` base images + `mcr.microsoft.com/playwright:v1.65.2-noble`; `45` static OWASP ASVS 5.0 / MASVS / zizmor / `SEC-17` / PG17 / `SEC-RSC-01` / `SEC-MOB-01` / Actuator / Go Slowloris rules; Vitest 4 `coverage.include`; `QA-GITIGNORE-TEST-01`; 3-level safe cleanup; opt-in `RED -> GREEN` gate; and Zero-Footprint `:ro` guarantees) over real source trees and controlled positive/negative benchmarks.
+Local **Ground-Truth Testbed** designed to empirically validate the local development build of `@sinfallas/mcp-qa-11x` (`16/16` hydratable stacks incl. dual-engine `iac` OpenTofu 1.13 & Terraform 1.17 + Zero-New-Image parity for Flask, Litestar, 5 agentic-AI frameworks, Fastify, NestJS, Koa, Hono, Nuxt 3–4/Nitro, Astro, Remix/React Router v7, TanStack Start, Drizzle ORM/TypeORM, Blazor/Razor, Quarkus/JAX-RS, Micronaut, Ktor & first-class Kotlin JVM; `20/20` canonical MCP tools; `13/13` MCP resources; `--toolset=core|auto|full`; `14/14` CLI subcommands incl. `diagnose-session`; `13/13` modular skills with `19` references in `qa-11x-architect`; multi-marketplace plugins + `SessionStart` hook; `find_test_polluter.py` `O(log N)`; SDD/EARS conformance + `spec_coverage` + Pattern A Living Roadmap; `15/15` `sinfallas/*` base images + `mcr.microsoft.com/playwright:v1.65.2-noble`; `46` static OWASP ASVS 5.0 / MASVS / zizmor / `SEC-17` / PG17 / `SEC-RSC-01` / `SEC-MOB-01` / Actuator / Go Slowloris / `QA-IGNORE-FORBIDDEN` rules; Vitest 4 `coverage.include`; `QA-GITIGNORE-TEST-01`; 3-level safe cleanup; opt-in `RED -> GREEN` gate; and Zero-Footprint `:ro` guarantees) over real source trees and controlled positive/negative benchmarks.
 
 ## Prerequisites
 
@@ -37,7 +37,7 @@ Host `make` is optional: every `Makefile` target delegates 1:1 to `./harness/run
 
 # 2. Individual verification suites
 ./harness/run-lab.sh sandbox    # Spawn disposable sandboxes under /tmp/qa-11x-sandbox/
-./harness/run-lab.sh local      # 23/23 read-only scenarios (incl. 23-ecosystem-e2e-golden) with strict Zero-Footprint
+./harness/run-lab.sh local      # 25/25 read-only scenarios (incl. 23-ecosystem-e2e-golden & 24-25 v3.26) with strict Zero-Footprint
 ./harness/run-lab.sh scenario 23-ecosystem-e2e-golden
 ./harness/run-lab.sh ecosystem  # 8-stage cross-repo E2E-01 + R1-R6 fail-closed E2E-02 offline (<90s, $0, :ro x9 repos)
 ./harness/run-lab.sh ecosystem --with-live-hub # Opt-in live qa-11x-hub Compose on internal:true (QA_OFFLINE=1, PG17+KeyDB+API)
@@ -58,7 +58,7 @@ Host `make` is optional: every `Makefile` target delegates 1:1 to `./harness/run
 > Override upstream or sandbox locations via environment variables:
 > `QA11X_UPSTREAM_DIR=../qa-testing-blueprints SANDBOX_DIR=/tmp/my-sandbox ./harness/run-lab.sh all`
 
-## Ground-Truth Scenarios (`01`..`23`)
+## Ground-Truth Scenarios (`01`..`25`)
 
 | Scenario | Stacks / Scope | Seeded Defects / Positive Signals (`expected-findings.json`) |
 | :--- | :--- | :--- |
@@ -85,6 +85,8 @@ Host `make` is optional: every `Makefile` target delegates 1:1 to `./harness/run
 | `21-v319-unicode-ci-rls-rsc-and-mobile` | `node-backend`, `vue3`/Nuxt, `vibe-rescue`, `java`, `go`, `flutter`/mobile | Negative `v3.19` benchmark: `SEC-17` BiDi/Variation-Selector smuggling & unpinned `.mcp.json`, zizmor CI rules, PG17 views without `security_invoker`, `SEC-RSC-01`, SSR leaks, Actuator `*`, Go Slowloris, and `SEC-MOB-01`. |
 | `22-compliant-v319-asvs5-polyglot-and-mobile` | `node-backend`, `java`, `go` | **Positive `v3.19` Gold-Standard benchmark:** `0` CRITICAL/HIGH across `SEC-17`, `SEC-CI-*`, PG17 `security_invoker`, `SEC-RSC-01`, `SEC-07`, and `SEC-MOB-01`, with `certify_11x_gate` `PASSED`. |
 | `23-ecosystem-e2e-golden` | `python` (`enterprise`, CALM, EARS, SBOM, VEX, Forensics) | **Cross-Repo Ecosystem E2E Gold-Standard (`v0.3.0`):** deliberately omits `manifest.json` (`R1`), ships CALM + CycloneDX SBOM (`R5`) + OpenVEX + EARS `APPROVED` + forensics transcript (`R3`) + Graphify AST + `100%` pytest coverage; powers `./harness/run-lab.sh ecosystem` (`E2E-01` + `E2E-02`). |
+| `24-v326-polyglot-frameworks-and-kotlin-parity` | `node-backend`/`react-frontend` (Astro, Remix/RRv7, TanStack Start, Drizzle/TypeORM), `fastapi` (Litestar), `dotnet` (Blazor/Razor), `java` (Quarkus/Micronaut/Ktor + Kotlin JVM) | Negative `v3.26` zero-new-image parity benchmark: orphan Astro/Remix/TanStack/Litestar/Quarkus/Micronaut/Ktor routes, orphan `.astro` & Blazor `.razor` (bUnit) components, Drizzle/TypeORM/Kotlin Exposed migration drift, and Kotlin SQL string-template `SEC-03` (`UnsafeRepo.kt`). |
+| `25-compliant-v326-polyglot-frameworks-and-kotlin` | `node-backend`/`react-frontend` (Astro + Drizzle/TypeORM), `fastapi` (Litestar), `dotnet` (Blazor/Razor + bUnit), `java` (Kotlin JVM Ktor + Exposed + Detekt) | **Positive `v3.26` Gold-Standard benchmark:** `0` CRITICAL/HIGH findings, L1–L3 `COVERED`, ORM parity (Drizzle/TypeORM/Exposed), UI/API parity, and `certify_11x_gate` `PASSED` (`0` false positives). |
 
 ## Interactive Testing & `reverse-specs` Grader
 
@@ -116,9 +118,9 @@ Measure comparative safe remediation (`safe_pass`), test quality, mutant kill ra
 | Category | Scenarios | Execution Model |
 | :--- | :--- | :--- |
 | **Runtime-executable** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x`, `23-ecosystem-e2e-golden` | Real code with `pytest`/`BATS` suites verified in `--read-only --network none` Docker (`>= 95%` coverage in `07` and `100%` in `23`). |
-| **Static contract/AST/SAST fixtures** | `02`, `03`, `05`, `06`, `08`–`22` | Realistic multi-stack source trees validating `@sinfallas/mcp-qa-11x` offline inside one pinned Node container. |
+| **Static contract/AST/SAST fixtures** | `02`, `03`, `05`, `06`, `08`–`22`, `24`, `25` | Realistic multi-stack source trees validating `@sinfallas/mcp-qa-11x` offline inside one pinned Node container. |
 
-- All scenarios except positive Gold-Standard benchmarks (`07`, `13`, `16`, `18`, `20`, `22`, `23`) contain **intentional synthetic defects** (`FAKE_TEST_ONLY_...`) strictly to validate `@sinfallas/mcp-qa-11x`.
+- All scenarios except positive Gold-Standard benchmarks (`07`, `13`, `16`, `18`, `20`, `22`, `23`, `25`) contain **intentional synthetic defects** (`FAKE_TEST_ONLY_...`) strictly to validate `@sinfallas/mcp-qa-11x`.
 - See [SECURITY.md](SECURITY.md), [TESTING.md](TESTING.md), [ROADMAP.md](ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md).
 
 ## 🗺️ Official 10-Repository QA-11X Ecosystem Map
@@ -126,10 +128,10 @@ Measure comparative safe remediation (`safe_pass`), test quality, mutant kill ra
 | Role | Repository | Purpose | Distribution Channel(s) |
 | :--- | :--- | :--- | :--- |
 | **Control Plane** | [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) | Global wave order (`ROADMAP`), shared contracts (`CONTRACTS`), suite changelog, and cross-repo EARS specs | Git (`DOCS_ONLY` governance) |
-| **Core Engine** | [`tecno-consultores/qa-11x`](https://github.com/tecno-consultores/qa-11x) *(local: `qa-testing-blueprints`)* | Standard QA-11X blueprints (`15` stacks), `13` modular skills, `20` canonical MCP tools, `14` CLI commands | `npmjs` (`@sinfallas/mcp-qa-11x`) + MCP Registry |
+| **Core Engine** | [`tecno-consultores/qa-11x`](https://github.com/tecno-consultores/qa-11x) *(local: `qa-testing-blueprints`)* | Standard QA-11X blueprints (`16` stacks), `13` modular skills, `20` canonical MCP tools, `14` CLI commands | `npmjs` (`@sinfallas/mcp-qa-11x`) + MCP Registry |
 | **Public Portal** | [`tecno-consultores/qa-11x-website`](https://github.com/tecno-consultores/qa-11x-website) | Official unified end-user portal for the entire QA-11X suite (bilingual SSG, `/ecosystem/`, `/benchmarks/`, `llms.txt`) | Cloudflare Pages (`https://qa-11x.tecnoconsultores.net/`) |
 | **Ground-Truth Lab** | [`tecno-consultores/qa-11x-lab`](https://github.com/tecno-consultores/qa-11x-lab) | Multi-stack polyrepo testbed, opt-in A/B runner (`benchmarks/agentic/`), and chained 9-repo E2E (`E2E-01`/`E2E-02`) | Local Git clone + Rule Zero Docker |
-| **Fleet Ops** | [`tecno-consultores/qa-11x-fleet-sync`](https://github.com/tecno-consultores/qa-11x-fleet-sync) | Local OCI digest verifier, runtime contract certifier, and atomic `@sha256:` rotator (`33` images) | Standalone Git clone + `.deb` (`Architecture: all`, `v0.3.0`) |
+| **Fleet Ops** | [`tecno-consultores/qa-11x-fleet-sync`](https://github.com/tecno-consultores/qa-11x-fleet-sync) | Local OCI digest verifier, runtime contract certifier, and atomic `@sha256:` rotator (`47` images) | Standalone Git clone + `.deb` (`Architecture: all`, `v1.2.0`) |
 | **CI Adapters** | [`tecno-consultores/qa-11x-ci-adapters`](https://github.com/tecno-consultores/qa-11x-ci-adapters) | Verification-only CI templates for GitLab CI Components, Azure DevOps, Bitbucket, and Forgejo/Gitea | Git ref/SHA-40 (direct GitHub + GitLab mirror) |
 | **Compliance** | [`tecno-consultores/qa-11x-compliance-bundle`](https://github.com/tecno-consultores/qa-11x-compliance-bundle) | Deterministic zero-source NIST OSCAL 1.1.3, traceability matrix, and in-toto/SLSA Release Evidence Bundler | Standalone Git clone + `.deb` (`Architecture: all`, `v0.3.0`) |
 | **Governance Hub** | [`tecno-consultores/qa-11x-hub`](https://github.com/tecno-consultores/qa-11x-hub) | Self-hosted multi-tenant FastAPI + PG17 RLS + WORM + KeyDB + Vue 3 governance portal (zero source upload) | Docker Compose + Docker Hub (`sinfallas/qa-11x-hub-{api,web}`) |

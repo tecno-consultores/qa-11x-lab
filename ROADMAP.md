@@ -7,7 +7,7 @@
 
 **Project:** `qa-11x-lab` (`tecno-consultores/qa-11x-lab`)  
 **Ecosystem Control Plane:** [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem)  
-**Architecture:** Local Multi-Stack & Polyrepo Ground-Truth Testbed (`23` core & ecosystem scenarios + `benchmarks/agentic/` + Cross-Repo Ecosystem E2E) executing strictly in digest-pinned, non-root ephemeral Docker (`QA_MAX_CONCURRENT_CONTAINERS=1`, zero `/var/run/docker.sock`, `$0` offline default, `100%` local sovereignty under `QA-GIT-GATE-01`)
+**Architecture:** Local Multi-Stack & Polyrepo Ground-Truth Testbed (`25` core & ecosystem scenarios + `benchmarks/agentic/` + Cross-Repo Ecosystem E2E) executing strictly in digest-pinned, non-root ephemeral Docker (`QA_MAX_CONCURRENT_CONTAINERS=1`, zero `/var/run/docker.sock`, `$0` offline default, `100%` local sovereignty under `QA-GIT-GATE-01`)
 
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.

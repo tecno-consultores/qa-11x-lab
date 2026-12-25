@@ -1,0 +1,48 @@
+{
+  "scenario": "25-compliant-v326-polyglot-frameworks-and-kotlin",
+  "kind": "compliant-polyglot-reference",
+  "description": "Gold-Standard positive benchmark for v3.26 Level-1 frameworks and First-Class Kotlin JVM (0 new Docker images): verifies zero CRITICAL/HIGH findings, L1-L3 COVERED, ORM parity (Drizzle/TypeORM/Kotlin Exposed), route/UI parity (Astro, Remix/RRv7, TanStack Start, Litestar, Blazor/Razor bUnit, Ktor), and certify_11x_gate PASSED.",
+  "subprojects": {
+    "astro-drizzle-service": {
+      "expected_stacks": ["node-backend", "react-frontend"],
+      "strict_flags": {
+        "tsconfig_strict": true,
+        "npmrc_ignore_scripts": true
+      },
+      "max_orphan_source_files": 0,
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": [
+        "orm_alembic_parity",
+        "zero_orphan_api_endpoints",
+        "zero_orphan_ui_components"
+      ]
+    },
+    "litestar-service": {
+      "expected_stacks": ["fastapi"],
+      "strict_flags": {
+        "mypy_strict": true
+      },
+      "max_orphan_source_files": 0,
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": ["zero_orphan_api_endpoints"]
+    },
+    "blazor-service": {
+      "expected_stacks": ["dotnet"],
+      "max_orphan_source_files": 0,
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": [
+        "zero_orphan_api_endpoints",
+        "zero_orphan_ui_components"
+      ]
+    },
+    "kotlin-ktor-service": {
+      "expected_stacks": ["java"],
+      "max_orphan_source_files": 0,
+      "required_covered_layers": [1, 2, 3],
+      "required_passed_checks": [
+        "orm_alembic_parity",
+        "zero_orphan_api_endpoints"
+      ]
+    }
+  }
+}

@@ -10,6 +10,7 @@ Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (fo
 ## [Unreleased]
 
 ### Añadido
+- **Benchmarks Ground-Truth de Frameworks Nivel 1 y Kotlin JVM de Primera Clase (`scenarios/24-v326-polyglot-frameworks-and-kotlin-parity/`, `scenarios/25-compliant-v326-polyglot-frameworks-and-kotlin/`):** Añadidos benchmarks negativo (`24`) y positivo Gold-Standard (`25`) validando Astro, Remix/React Router v7, TanStack Start, Drizzle ORM/TypeORM, Litestar, Blazor/Razor (`bUnit`), Quarkus/JAX-RS, Micronaut, Ktor y Kotlin JVM (`Detekt`, JetBrains Exposed e inyección SQL template `SEC-03`) con `0` imágenes Docker nuevas (`25` escenarios totales, preservando intactos `01..23`).
 - **Cobertura Ground-Truth del Stack IaC #16 (`iac/` — OpenTofu 1.13 y Terraform 1.17):** Añadidas sondas de contrato offline `img:base-opentofu` e `img:base-terraform` en `harness/verify-docker-images.mjs`, ampliados `harness/verify-resources-and-toolsets.mjs` y `harness/verify-mutations.mjs` a `16/16` stacks (incluyendo `blueprint://iac/readme` bilingüe), añadido el benchmark positivo gold-standard `scenarios/13-compliant-polyglot-stacks/iac-module/` y la trampa negativa HCL `SEC-03` `scenarios/12-polyglot-security-parity-and-debt/polyglot-sec-traps/iac/insecure.tf`.
 
 ### Corregido

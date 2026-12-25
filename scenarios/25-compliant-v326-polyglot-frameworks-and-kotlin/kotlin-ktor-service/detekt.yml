@@ -1,0 +1,13 @@
+complexity:
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 5
+  CognitiveComplexMethod:
+    active: true
+    threshold: 15
+  LongParameterList:
+    active: true
+    functionThreshold: 4
+  NestedBlockDepth:
+    active: true
+    threshold: 3

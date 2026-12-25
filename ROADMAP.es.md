@@ -7,7 +7,7 @@
 
 **Proyecto:** `qa-11x-lab` (`tecno-consultores/qa-11x-lab`)  
 **Plano de Control del Ecosistema:** [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem)  
-**Arquitectura:** Banco de Pruebas Local Multi-Stack y Polyrepo (`23` escenarios base y de ecosistema + `benchmarks/agentic/` + E2E Cross-Repo del Ecosistema) ejecutado estrictamente en Docker efímero no-root fijado por digest (`QA_MAX_CONCURRENT_CONTAINERS=1`, cero `/var/run/docker.sock`, `$0` offline por defecto, soberanía `100%` local bajo `QA-GIT-GATE-01`)
+**Arquitectura:** Banco de Pruebas Local Multi-Stack y Polyrepo (`25` escenarios base y de ecosistema + `benchmarks/agentic/` + E2E Cross-Repo del Ecosistema) ejecutado estrictamente en Docker efímero no-root fijado por digest (`QA_MAX_CONCURRENT_CONTAINERS=1`, cero `/var/run/docker.sock`, `$0` offline por defecto, soberanía `100%` local bajo `QA-GIT-GATE-01`)
 
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.

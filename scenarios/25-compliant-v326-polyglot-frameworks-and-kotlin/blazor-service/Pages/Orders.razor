@@ -1,0 +1,5 @@
+@page "/orders"
+<h1>Orders</h1>
+@code {
+    async Task Load() => await Http.GetFromJsonAsync<string[]>("/api/orders");
+}
