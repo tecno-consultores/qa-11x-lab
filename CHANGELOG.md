@@ -9,6 +9,9 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+### Added
+- **Skill #14 `qa-11x-convergence-loop` & Convergence Schemas Ground-Truth Assertions (`harness/verify-cli.mjs`, `harness/verify-resources-and-toolsets.mjs`):** Synchronized `install-skill` and global `uninstall` assertions to `14/14` modular skills verifying `qa-11x-convergence-loop/SKILL.md`, its 3 modular references, `.agents/scripts/convergence_loop_ctl.py`, `.agents/schemas/convergence-state.v1.schema.json`, and `.agents/schemas/curia-decision.v1.schema.json` in `manifest.json` while keeping `20/20` canonical MCP tools and `13/13` resources unchanged.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added

@@ -55,10 +55,15 @@ const ALL_13_RESOURCE_CHECKS = [
         '.agents/skills/qa-11x-spec-driven/SKILL.md',
         '.agents/skills/qa-11x-spec-driven/references/spec-template-and-matrix.md',
         '.agents/skills/qa-11x-spec-driven/references/subagent-execution-and-review.md',
+        '.agents/skills/qa-11x-convergence-loop/SKILL.md',
+        '.agents/skills/qa-11x-convergence-loop/references/01-phase0-triad-and-curia-contract.md',
+        '.agents/skills/qa-11x-convergence-loop/references/02-real-world-behavioral-proof-matrix.md',
+        '.agents/skills/qa-11x-convergence-loop/references/03-sequential-rounds-and-report-template.md',
         '.agents/skills/qa-11x-architect/references/16-harness-tools-and-worktrees.md',
         '.agents/skills/qa-11x-systematic-debugging/references/test-pollution-and-waiting.md',
         '.agents/skills/qa-11x-llm-evaluator/references/session-forensics-playbook.md',
         '.agents/scripts/verify_spec_conformance.py',
+        '.agents/scripts/convergence_loop_ctl.py',
         '.agents/scripts/find_test_polluter.py',
       ]) {
         assert.ok(
@@ -544,6 +549,8 @@ const EXPECTED_M43_SCHEMAS = [
   'qa-evidence.v1.schema.json',
   'sarif-profile.v1.schema.json',
   'session-diagnosis.v1.schema.json',
+  'convergence-state.v1.schema.json',
+  'curia-decision.v1.schema.json',
 ];
 
 async function checkM43SchemasAnd20Tools(ctx) {

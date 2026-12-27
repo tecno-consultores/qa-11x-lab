@@ -1,7 +1,7 @@
 # AGENTS.md — QA 11X Ground-Truth Testbed (`qa-11x-lab`)
 
 ## 1. Repository Purpose
-`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across all `15/15` hydratable stacks, Zero-New-Image web/AI parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `14/14` CLI subcommands (incl. `diagnose-session`), `13/13` modular skills (`16` architect refs), Milestone 42 plugins & `SessionStart` hook, all `45` static security/governance/SDD rules, and `13/13` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
+`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across all `15/15` hydratable stacks, Zero-New-Image web/AI parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `14/14` CLI subcommands (incl. `diagnose-session`), `14/14` modular skills (`19` architect refs), Milestone 42 plugins & `SessionStart` hook, all `45` static security/governance/SDD rules, and `13/13` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
 
 ## 2. Strict Operating Rules for AI Agents
 1. **Never mutate `scenarios/` during experiments:**
