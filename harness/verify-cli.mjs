@@ -315,8 +315,8 @@ function checkInstallSkill() {
     const installedSkillsCount = countFilesNamed(fakeHome, '/SKILL.md');
     assert.equal(
       installedSkillsCount,
-      14,
-      `install-skill must install exactly 14 SKILL.md files, got ${installedSkillsCount}`
+      15,
+      `install-skill must install exactly 15 SKILL.md files, got ${installedSkillsCount}`
     );
     assert.ok(
       hasFileNamed(fakeHome, 'qa-11x-architect/SKILL.md'),
@@ -329,6 +329,18 @@ function checkInstallSkill() {
     assert.ok(
       hasFileNamed(fakeHome, 'qa-11x-convergence-loop/SKILL.md'),
       'install-skill must install skill #14 qa-11x-convergence-loop/SKILL.md inside HOME'
+    );
+    assert.ok(
+      hasFileNamed(fakeHome, 'qa-11x-curia/SKILL.md'),
+      'install-skill must install skill #15 qa-11x-curia/SKILL.md inside HOME'
+    );
+    assert.ok(
+      hasFileNamed(fakeHome, 'qa-11x-curia/references/panel-seats-and-rubric.md'),
+      'install-skill must install qa-11x-curia/references/panel-seats-and-rubric.md'
+    );
+    assert.ok(
+      hasFileNamed(fakeHome, 'qa-11x-curia/references/docket-verdict-and-acta.md'),
+      'install-skill must install qa-11x-curia/references/docket-verdict-and-acta.md'
     );
     assert.ok(
       hasFileNamed(fakeHome, 'qa-11x-convergence-loop/references/01-phase0-triad-and-curia-contract.md'),
@@ -354,7 +366,7 @@ function checkInstallSkill() {
     ]) {
       assert.ok(hasFileNamed(fakeHome, m42Ref), `install-skill missing M42 reference '${m42Ref}'`);
     }
-    return `installSkillDry=OK, antigravity=INSTALLED(${installedSkillsCount}/14 skills+spec-driven+convergence-loop+M42refs)`;
+    return `installSkillDry=OK, antigravity=INSTALLED(${installedSkillsCount}/15 skills+spec-driven+convergence-loop+curia+M42refs)`;
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
@@ -405,8 +417,8 @@ function checkUninstallScorecardAndLang() {
     assert.equal(instRes.status, 0, `install-skill --lang en failed: ${instRes.stderr}`);
     assert.equal(
       countFilesNamed(fakeHome, '/SKILL.md'),
-      14,
-      'Expected 14/14 SKILL.md files installed before uninstall'
+      15,
+      'Expected 15/15 SKILL.md files installed before uninstall'
     );
 
     const unGlobal = runCli(
@@ -419,7 +431,7 @@ function checkUninstallScorecardAndLang() {
     assert.equal(
       countFilesNamed(fakeHome, '/SKILL.md'),
       0,
-      'uninstall global must remove all 14/14 SKILL.md files'
+      'uninstall global must remove all 15/15 SKILL.md files'
     );
 
     // Scorecard --share and --badge flags on audit + mutual exclusion check
