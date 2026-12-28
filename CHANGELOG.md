@@ -9,8 +9,10 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-27
+
 ### Added
-- **Skill #14 `qa-11x-convergence-loop` & Convergence Schemas Ground-Truth Assertions (`harness/verify-cli.mjs`, `harness/verify-resources-and-toolsets.mjs`):** Synchronized `install-skill` and global `uninstall` assertions to `14/14` modular skills verifying `qa-11x-convergence-loop/SKILL.md`, its 3 modular references, `.agents/scripts/convergence_loop_ctl.py`, `.agents/schemas/convergence-state.v1.schema.json`, and `.agents/schemas/curia-decision.v1.schema.json` in `manifest.json` while keeping `20/20` canonical MCP tools and `13/13` resources unchanged.
+- **Skill #14 `qa-11x-convergence-loop` & Skill #15 `qa-11x-curia` Ground-Truth Assertions (`harness/verify-cli.mjs`, `harness/verify-resources-and-toolsets.mjs`):** Synchronized `install-skill` and global `uninstall` assertions to `15/15` modular skills verifying `qa-11x-convergence-loop/SKILL.md` (3 refs), `qa-11x-curia/SKILL.md` (2 refs), `.agents/scripts/convergence_loop_ctl.py`, `.agents/schemas/convergence-state.v1.schema.json`, and `.agents/schemas/curia-decision.v1.schema.json` in `manifest.json` while keeping `20/20` canonical MCP tools and `13/13` resources unchanged (`25/25` scenarios, `17/17` CLI checks, `10/10` reverse-specs mutants PASS).
 
 ## [1.5.0] - 2026-12-25
 
