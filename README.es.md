@@ -54,7 +54,7 @@ No se requiere `make` en el host: todos los targets de `Makefile` delegan 1:1 en
 
 # 3. Perfiles opt-in bajo Regla Cero (v1.6.0)
 ./harness/run-lab.sh property-audit     # PBT diferencial cruzado TS<->Py (promptGuard, secretRedactor, sarifBaseline, bashLexer)
-./harness/run-lab.sh frontend-e2e       # Chromium Playwright real (<25s) WCAG 2.2 / Reflow 320px / VRT / qps-ploc / RTL / DST / offline
+./harness/run-lab.sh frontend-e2e       # Chromium 159 real vía CDP nativo (cero deps npm en playwright:v1.65.2-noble fijado, <25s) WCAG 2.2 / Reflow 320px / VRT / qps-ploc / RTL / DST / offline
 ./harness/run-lab.sh runtime-stacks     # Humo runtime multi-stack offline fijado
 ./harness/run-lab.sh endurance          # Soak de 40 tramas con Socketless Chaos Proxy (estabilidad RSS/FD)
 

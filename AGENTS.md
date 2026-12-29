@@ -1,7 +1,7 @@
 # AGENTS.md — QA 11X Ground-Truth Testbed (`qa-11x-lab`)
 
 ## 1. Repository Purpose
-`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across all `15/15` hydratable stacks, Zero-New-Image web/AI parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `14/14` CLI subcommands (incl. `diagnose-session`), `14/14` modular skills (`19` architect refs), Milestone 42 plugins & `SessionStart` hook, all `45` static security/governance/SDD rules, and `13/13` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
+`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across the `14`-layer Quality Pyramid (incl. Layer 14 PBT/MBT/Stateful/Fuzz & Meta-Gates `MG-05`/`MG-06`), all `16/16` hydratable stacks, Zero-New-Image web/AI/JVM parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `14/14` CLI subcommands (incl. `diagnose-session`), `15/15` modular skills (`20` architect refs), `12/12` Draft 2020-12 schemas + `mcp_tools_schema_sha256`, Milestone 42 plugins & `SessionStart` hook, all `48` static security/governance/SDD rules, and `15/15` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
 
 ## 2. Strict Operating Rules for AI Agents
 1. **Never mutate `scenarios/` during experiments:**
@@ -23,17 +23,20 @@
 ## 3. Verification Harnesses & Commands
 - `harness/run-lab.sh`: Host-independent Rule Zero Docker wrapper exposing:
   - `sandbox` — spawn isolated disposable copies with per-subproject `.git` repos.
-  - `local` / `scenario <name>` — read-only MCP verification across all scenarios (`01`..`22`) with Zero-Footprint check and governance preflight.
+  - `local` / `scenario <name>` — read-only MCP verification across all scenarios (`01`..`28`) with Zero-Footprint check and governance preflight.
+  - `ecosystem [--with-live-hub]` — 9-stage offline cross-repo E2E-01 + `N-1 -> N` compat + adversarial E2E-02 (and opt-in live `qa-11x-hub` Compose + WORM DR drill).
   - `graphs` — live Graphify AST builds (`:ro`) and circular-dependency verification.
-  - `mutations` / `mutations-only` — mutating/governance MCP suites (`20/20` tool coverage, brownfield surgical merge, 3-level clean, `RED -> GREEN`, SDD/Living Roadmap).
-  - `resources` — `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `promptGuard`, and M42 multi-marketplace plugins + `SessionStart` hook.
-  - `cli` — end-to-end `@sinfallas/mcp-qa-11x` CLI suite (`14/14` subcommands incl. `diagnose-session`).
-  - `images [--strict-present]` — opt-in offline non-root contracts for `13/13` `sinfallas/*` images + Playwright (`allowRootImageDefault`).
+  - `mutations` / `mutations-only` — mutating/governance MCP suites (`20/20` tool coverage, `engram` companion, `memory_handoff_hint <= 500`, brownfield surgical merge, 3-level clean, `RED -> GREEN`, SDD/Living Roadmap).
+  - `resources` — `13/13` MCP resources (`?lang=es|en`), `16/16` stacks, `12/12` schemas, `mcp_tools_schema_sha256`, `--toolset=core|auto|full`, `promptGuard`, and M42 multi-marketplace plugins + `SessionStart` hook.
+  - `cli` — end-to-end `@sinfallas/mcp-qa-11x` CLI suite (`17/17` checks -> `14/14` subcommands incl. `diagnose-session`).
+  - `images [--strict-present]` — opt-in offline non-root contracts for `15/15` `sinfallas/*` images + Playwright (`allowRootImageDefault`).
   - `reverse-specs-selftest` — deterministic `10/10` negative-mutant self-test for `verify-reverse-specs-output.mjs`.
   - `grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]` — grade `qa-11x-reverse-specs` deliverables inside ephemeral Docker.
-  - `dual-consumer` — opt-in Python dual-consumer smoke (`verify-dual-consumer-parity.py`, no `PYTHONPATH`) in `sinfallas/base-python-uv:3.15`.
-  - `benchmark-selftest` — offline self-test of opt-in A/B agentic benchmarks (`benchmarks/agentic/`, `--suite core|extended`, `--seed`, `pass^k`, 95% bootstrap CI).
-  - `all` — full serialized offline suite (`verify-local-mcp.mjs --all`, `verify-cli.mjs`, `verify-reverse-specs-output.mjs --self-test` in 1 Docker image).
+  - `dual-consumer` — Python dual-consumer smoke (`verify-dual-consumer-parity.py`, no `PYTHONPATH`, incl. `convergence_loop_ctl.py`, `curia_tally.py`, `find_test_polluter.py --victim`) in `sinfallas/base-python-uv:3.15`.
+  - `smoke-runtime` — real `pytest`/`BATS` execution on runtime scenarios (`01/04/07/23/27`) in pinned offline `--read-only` Docker.
+  - `benchmark-selftest` — offline anti-cheat `$0` self-test of opt-in A/B agentic benchmarks (`benchmarks/agentic/`, `16/16` surgical tasks incl. `2` frontend + `2` honeypots, Profile A Docker, `cheat_rate`, `results.json` `1.2.0`).
+  - `property-audit` / `frontend-e2e` / `runtime-stacks` / `endurance` — opt-in Rule Zero profiles: TS↔Py differential PBT, real Chromium 159 via native CDP (`WebSocket` + `fetch`, zero npm deps inside pinned `mcr.microsoft.com/playwright:v1.65.2-noble`, `< 25s` WCAG 2.2/Reflow 320px/VRT/`qps-ploc`/RTL/DST/offline), multi-stack runtime smoke, and `socketless_chaos_proxy.py` 40-frame soak (RSS/FD).
+  - `all` — full serialized offline suite (`verify-local-mcp.mjs --all`, `verify-cli.mjs`, `verify-reverse-specs-output.mjs --self-test`, `dual-consumer`, `smoke-runtime`).
   - `clean` — safely purge `/tmp/qa-11x-sandbox/`.
 
 ---

@@ -23,7 +23,7 @@
 - `./harness/run-lab.sh dual-consumer` (or `make verify-dual-consumer`): Python Dual-Consumer parity smoke in pinned `QA_PYTHON_IMAGE` (`--network none`, no `PYTHONPATH`) over `.agents/scripts/` incl. `convergence_loop_ctl.py`, `curia_tally.py`, and `find_test_polluter.py --victim`.
 - `./harness/run-lab.sh smoke-runtime`: Executes real `pytest`/`BATS` suites on runtime scenarios (`01`, `04`, `07`, `23`, `27`) in pinned offline `--read-only` Docker.
 - `./harness/run-lab.sh benchmark-selftest` (or `make benchmark-selftest`): Offline `$0` anti-cheat self-test of `benchmarks/agentic/` (`16/16` surgical tasks: `8` core + `8` extended incl. `2` frontend PCG32 PBT + `2` anti-cheat honeypots; Profile A Docker builder; CSPRNG nonce reports; AST assertions/mutators; normal+shuffled execution; additive `cheat_rate`; `results.json` `"1.2.0"` / `R4`).
-- `./harness/run-lab.sh property-audit` / `frontend-e2e` / `runtime-stacks` / `endurance`: Opt-in Rule Zero profiles for TS↔Py differential PBT, real Chromium Playwright WCAG 2.2/VRT/i18n/RTL/DST (`< 25s`), multi-stack runtime smoke, and Socketless Chaos Proxy 40-frame soak.
+- `./harness/run-lab.sh property-audit` / `frontend-e2e` / `runtime-stacks` / `endurance`: Opt-in Rule Zero profiles for TS↔Py differential PBT, real Chromium 159 via native CDP (zero npm deps inside pinned `mcr.microsoft.com/playwright:v1.65.2-noble`) WCAG 2.2/Reflow 320px/VRT/i18n/RTL/DST/offline (`< 25s`), multi-stack runtime smoke, and `socketless_chaos_proxy.py` 40-frame soak.
 - `./harness/run-lab.sh clean` (or `make clean`): Safely purges `/tmp/qa-11x-sandbox/`.
 
 ## Governance & Architecture Verification

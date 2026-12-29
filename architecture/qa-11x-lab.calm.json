@@ -27,7 +27,7 @@
       "unique-id": "lab-mcp-cli-verifier",
       "node-type": "service",
       "name": "Socketless MCP, CLI & Image-Plan Verifier (QA_NODE_IMAGE / QA_PYTHON_IMAGE)",
-      "description": "Ephemeral offline Node 26 and Python 3.15 containers verifying 28/28 scenarios (incl. 23-ecosystem-e2e-golden and 26..28 v3.29.0), 20/20 MCP tools, 13/13 resources, 15/15 skills, 12/12 Draft 2020-12 schemas, 17/17 CLI checks (14/14 subcommands), dual-consumer parity, real smoke-runtime, reverse-specs grader self-tests, opt-in profiles (property-audit, frontend-e2e, runtime-stacks, endurance), and socketless image-probe plans.",
+      "description": "Ephemeral offline Node 26 and Python 3.15 containers verifying 28/28 scenarios (incl. 23-ecosystem-e2e-golden and 26..28 v3.29.0), 20/20 MCP tools, 13/13 resources, 15/15 skills, 12/12 Draft 2020-12 schemas, 17/17 CLI checks (14/14 subcommands), dual-consumer parity, real smoke-runtime, reverse-specs grader self-tests, opt-in profiles (property-audit, frontend-e2e via native Chromium 159 CDP inside pinned playwright:v1.65.2-noble, runtime-stacks, endurance via socketless_chaos_proxy.py), and socketless image-probe plans.",
       "interfaces": [
         {
           "unique-id": "verifier-stdio-mcp"

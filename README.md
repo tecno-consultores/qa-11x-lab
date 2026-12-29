@@ -54,7 +54,7 @@ Host `make` is optional: every `Makefile` target delegates 1:1 to `./harness/run
 
 # 3. Opt-in Rule Zero profiles (v1.6.0)
 ./harness/run-lab.sh property-audit     # Cross-engine TS<->Py differential PBT (promptGuard, secretRedactor, sarifBaseline, bashLexer)
-./harness/run-lab.sh frontend-e2e       # Real Chromium Playwright (<25s) WCAG 2.2 / Reflow 320px / VRT / qps-ploc / RTL / DST / offline
+./harness/run-lab.sh frontend-e2e       # Real Chromium 159 via native CDP (zero npm deps inside pinned playwright:v1.65.2-noble, <25s) WCAG 2.2 / Reflow 320px / VRT / qps-ploc / RTL / DST / offline
 ./harness/run-lab.sh runtime-stacks     # Multi-stack pinned offline runtime smoke
 ./harness/run-lab.sh endurance          # Socketless Chaos Proxy 40-frame soak (RSS/FD stability)
 
