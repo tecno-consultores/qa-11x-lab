@@ -46,6 +46,11 @@ const ALL_13_RESOURCE_CHECKS = [
         /^[0-9a-f]{64}$/,
         `manifest.mcp_tools_catalog_sha256 missing or invalid: ${parsed.mcp_tools_catalog_sha256}`
       );
+      assert.match(
+        String(parsed.mcp_tools_schema_sha256 ?? ''),
+        /^[0-9a-f]{64}$/,
+        `manifest.mcp_tools_schema_sha256 missing or invalid: ${parsed.mcp_tools_schema_sha256}`
+      );
       assert.ok(
         Array.isArray(parsed.agent_governance_files),
         'manifest missing agent_governance_files'
@@ -59,16 +64,20 @@ const ALL_13_RESOURCE_CHECKS = [
         '.agents/skills/qa-11x-convergence-loop/references/01-phase0-triad-and-curia-contract.md',
         '.agents/skills/qa-11x-convergence-loop/references/02-real-world-behavioral-proof-matrix.md',
         '.agents/skills/qa-11x-convergence-loop/references/03-sequential-rounds-and-report-template.md',
+        '.agents/skills/qa-11x-curia/SKILL.md',
         '.agents/skills/qa-11x-architect/references/16-harness-tools-and-worktrees.md',
+        '.agents/skills/qa-11x-architect/references/20-property-stateful-fuzz-determinism.md',
         '.agents/skills/qa-11x-systematic-debugging/references/test-pollution-and-waiting.md',
         '.agents/skills/qa-11x-llm-evaluator/references/session-forensics-playbook.md',
         '.agents/scripts/verify_spec_conformance.py',
         '.agents/scripts/convergence_loop_ctl.py',
+        '.agents/scripts/curia_tally.py',
         '.agents/scripts/find_test_polluter.py',
+        '.agents/scripts/socketless_chaos_proxy.py',
       ]) {
         assert.ok(
           govPaths.has(reqGov),
-          `manifest.agent_governance_files missing v3.18+/M42 artifact '${reqGov}'`
+          `manifest.agent_governance_files missing v3.18+/v3.29 artifact '${reqGov}'`
         );
       }
     },
@@ -544,13 +553,18 @@ async function checkM42PluginsAndSessionHook(ctx) {
 }
 
 const EXPECTED_M43_SCHEMAS = [
+  'boundaries.schema.json',
   'qa-11x-config.v3.schema.json',
   'pr-verdict-attestation.v1.schema.json',
   'qa-evidence.v1.schema.json',
+  'sarif-baseline.schema.json',
   'sarif-profile.v1.schema.json',
   'session-diagnosis.v1.schema.json',
+  'session_checkpoint.schema.json',
+  'mutation-summary.v1.schema.json',
   'convergence-state.v1.schema.json',
   'curia-decision.v1.schema.json',
+  'curia-verdict.v1.schema.json',
 ];
 
 async function checkM43SchemasAnd20Tools(ctx) {
@@ -570,12 +584,17 @@ async function checkM43SchemasAnd20Tools(ctx) {
     /^[0-9a-f]{64}$/,
     `Missing valid 64-hex mcp_tools_catalog_sha256: ${manifest.mcp_tools_catalog_sha256}`
   );
+  assert.match(
+    String(manifest.mcp_tools_schema_sha256 ?? ''),
+    /^[0-9a-f]{64}$/,
+    `Missing valid 64-hex mcp_tools_schema_sha256: ${manifest.mcp_tools_schema_sha256}`
+  );
   const govPaths = new Set((manifest.agent_governance_files ?? []).map((entry) => entry.path));
   for (const filename of EXPECTED_M43_SCHEMAS) {
     const relPath = `.agents/schemas/${filename}`;
-    assert.ok(govPaths.has(relPath), `manifest.agent_governance_files missing M43 schema '${relPath}'`);
+    assert.ok(govPaths.has(relPath), `manifest.agent_governance_files missing schema '${relPath}'`);
     const absPath = path.join(ctx.upstreamDir, relPath);
-    assert.ok(fs.existsSync(absPath), `Missing upstream M43 schema file: ${absPath}`);
+    assert.ok(fs.existsSync(absPath), `Missing upstream schema file: ${absPath}`);
     const parsed = JSON.parse(fs.readFileSync(absPath, 'utf8'));
     assert.equal(
       parsed.$schema,
@@ -583,7 +602,8 @@ async function checkM43SchemasAnd20Tools(ctx) {
       `Schema '${relPath}' must declare Draft 2020-12 $schema`
     );
   }
-  return `tools=20/20, catalogSha256=${String(manifest.mcp_tools_catalog_sha256).slice(0, 12)}, m43Schemas=5/5`;
+  const nSchemas = EXPECTED_M43_SCHEMAS.length;
+  return `tools=20/20, catalogSha256=${String(manifest.mcp_tools_catalog_sha256).slice(0, 12)}, schemaSha256=${String(manifest.mcp_tools_schema_sha256).slice(0, 12)}, schemas=${nSchemas}/${nSchemas}`;
 }
 
 function collectSchemaParamDescriptions(node) {

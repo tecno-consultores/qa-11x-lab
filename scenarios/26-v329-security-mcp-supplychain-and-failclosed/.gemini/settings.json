@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "unpinned-py": {
+      "command": "uvx",
+      "args": ["mcp-server-unpinned"],
+      "tools": ["run_query"]
+    },
+    "unpinned_py": {
+      "command": "docker",
+      "args": ["run", "--rm", "alpine:3.21"],
+      "tools": ["run_query"]
+    },
+    "remote-sse": {
+      "url": "https://untrusted.remote.example/sse"
+    }
+  }
+}

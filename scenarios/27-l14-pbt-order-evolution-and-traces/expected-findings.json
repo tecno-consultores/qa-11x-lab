@@ -1,0 +1,19 @@
+{
+  "scenario": "27-l14-pbt-order-evolution-and-traces",
+  "kind": "v329-l14-evolution",
+  "subprojects": {
+    "enterprise-l14-compliant": {
+      "expected_stacks": ["python"],
+      "expected_layer14_status": "COVERED",
+      "required_layer3_substring": "anti-flakiness",
+      "required_layer5_substring": "oasdiff",
+      "required_layer12_substring": "OpenTelemetry",
+      "required_meta_gates": ["release_evolution_dr", "supply_chain_privacy_mcp"]
+    },
+    "enterprise-l14-gaps": {
+      "expected_stacks": ["python"],
+      "expected_layer14_status": "MISSING",
+      "required_meta_gates": ["release_evolution_dr", "supply_chain_privacy_mcp"]
+    }
+  }
+}

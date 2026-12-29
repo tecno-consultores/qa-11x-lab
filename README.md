@@ -9,7 +9,7 @@
 [![Tier: Enterprise](https://img.shields.io/badge/QA--11X-Enterprise-22d3ee.svg)](.qa-11x.json)
 [![Local Sovereignty](https://img.shields.io/badge/Policy-QA--GIT--GATE--01-0ea5e9.svg)](SECURITY.md)
 
-Local **Ground-Truth Testbed** designed to empirically validate the local development build of `@sinfallas/mcp-qa-11x` (`16/16` hydratable stacks incl. dual-engine `iac` OpenTofu 1.13 & Terraform 1.17 + Zero-New-Image parity for Flask, Litestar, 5 agentic-AI frameworks, Fastify, NestJS, Koa, Hono, Nuxt 3–4/Nitro, Astro, Remix/React Router v7, TanStack Start, Drizzle ORM/TypeORM, Blazor/Razor, Quarkus/JAX-RS, Micronaut, Ktor & first-class Kotlin JVM; `20/20` canonical MCP tools; `13/13` MCP resources; `--toolset=core|auto|full`; `14/14` CLI subcommands incl. `diagnose-session`; `14/14` modular skills with `19` references in `qa-11x-architect`; multi-marketplace plugins + `SessionStart` hook; `find_test_polluter.py` `O(log N)`; SDD/EARS conformance + `spec_coverage` + Pattern A Living Roadmap; `15/15` `sinfallas/*` base images + `mcr.microsoft.com/playwright:v1.65.2-noble`; `46` static OWASP ASVS 5.0 / MASVS / zizmor / `SEC-17` / PG17 / `SEC-RSC-01` / `SEC-MOB-01` / Actuator / Go Slowloris / `QA-IGNORE-FORBIDDEN` rules; Vitest 4 `coverage.include`; `QA-GITIGNORE-TEST-01`; 3-level safe cleanup; opt-in `RED -> GREEN` gate; and Zero-Footprint `:ro` guarantees) over real source trees and controlled positive/negative benchmarks.
+Local **Ground-Truth Testbed** designed to empirically validate the local development build of `@sinfallas/mcp-qa-11x` (`v3.29.0` — `14`-layer Quality Pyramid incl. Layer 14 PBT/MBT/Stateful/Fuzz & Meta-Gates `MG-05`/`MG-06`; `16/16` hydratable stacks incl. dual-engine `iac` OpenTofu 1.13 & Terraform 1.17 + Zero-New-Image parity for Flask, Litestar, 5 agentic-AI frameworks, Fastify, NestJS, Koa, Hono, Nuxt 3–4/Nitro, Astro, Remix/React Router v7, TanStack Start, Drizzle ORM/TypeORM, Blazor/Razor, Quarkus/JAX-RS, Micronaut, Ktor & first-class Kotlin JVM; `20/20` canonical MCP tools; `13/13` MCP resources; `--toolset=core|auto|full`; `14/14` CLI subcommands incl. `diagnose-session`; `15/15` modular skills with `20` references in `qa-11x-architect` incl. `qa-11x-convergence-loop` & `qa-11x-curia`; `12/12` Draft 2020-12 JSON Schemas + `mcp_tools_schema_sha256`; multi-marketplace plugins + `SessionStart` hook; `find_test_polluter.py` `O(log N)` incl. `--victim`; SDD/EARS conformance + `spec_coverage` + Pattern A Living Roadmap; `15/15` `sinfallas/*` base images + `mcr.microsoft.com/playwright:v1.65.2-noble`; `48` static OWASP ASVS 5.0 / MASVS / zizmor / `SEC-17` / PG17 / `SEC-RSC-01` / `SEC-MOB-01` / `QA-UI-I18N-01` / Actuator / Go Slowloris / `QA-IGNORE-FORBIDDEN` rules; Vitest 4 `coverage.include`; `QA-GITIGNORE-TEST-01`; 3-level safe cleanup; opt-in `RED -> GREEN` gate; and Zero-Footprint `:ro` guarantees) over real source trees and controlled positive/negative benchmarks.
 
 ## Prerequisites
 
@@ -32,33 +32,40 @@ Local **Ground-Truth Testbed** designed to empirically validate the local develo
 Host `make` is optional: every `Makefile` target delegates 1:1 to `./harness/run-lab.sh` using `@sha256:`-pinned default images (`QA_NODE_IMAGE`, `QA_PYTHON_IMAGE`, `QA_GRAPHIFY_IMAGE`).
 
 ```bash
-# 1. Full lab suite (42/42 MCP+Resources+PromptGuard+M42+Mutations, 12/12 CLI checks -> 14/14 subcommands, reverse-specs grader)
+# 1. Full lab suite (28/28 scenarios + Resources + Mutations + CLI 17/17 + reverse-specs + dual-consumer + smoke-runtime)
 ./harness/run-lab.sh all        # or: make verify-all
 
 # 2. Individual verification suites
 ./harness/run-lab.sh sandbox    # Spawn disposable sandboxes under /tmp/qa-11x-sandbox/
-./harness/run-lab.sh local      # 25/25 read-only scenarios (incl. 23-ecosystem-e2e-golden & 24-25 v3.26) with strict Zero-Footprint
-./harness/run-lab.sh scenario 23-ecosystem-e2e-golden
-./harness/run-lab.sh ecosystem  # 8-stage cross-repo E2E-01 + R1-R6 fail-closed E2E-02 offline (<90s, $0, :ro x9 repos)
-./harness/run-lab.sh ecosystem --with-live-hub # Opt-in live qa-11x-hub Compose on internal:true (QA_OFFLINE=1, PG17+KeyDB+API)
-./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 16/16 stacks, --toolset=core|auto|full, promptGuard, M42 plugins+hook
-./harness/run-lab.sh mutations  # Read-only scenarios + 13 mutating checks (20/20 MCP tools, 3-level clean, RED->GREEN, SDD/Living Roadmap)
-./harness/run-lab.sh cli        # End-to-end CLI suite (12/12 checks -> 14/14 subcommands incl. diagnose-session)
+./harness/run-lab.sh local      # 28/28 read-only scenarios (incl. 23-ecosystem-e2e-golden & 26-28 v3.29.0) with strict Zero-Footprint
+./harness/run-lab.sh scenario 26-v329-security-mcp-supplychain-and-failclosed
+./harness/run-lab.sh ecosystem  # 9-stage cross-repo E2E-01 + N-1 compat + R1-R6 fail-closed E2E-02 offline (<90s, $0, --read-only, :ro x10 repos)
+./harness/run-lab.sh ecosystem --with-live-hub # Opt-in live qa-11x-hub Compose on internal:true (QA_OFFLINE=1, PG17+KeyDB+API+DR drill)
+./harness/run-lab.sh resources  # 13/13 resources (?lang=es|en), 16/16 stacks, 12/12 schemas, mcp_tools_schema_sha256, --toolset=core|auto|full, promptGuard, M42
+./harness/run-lab.sh mutations  # Read-only scenarios + 14 mutating checks (20/20 MCP tools, engram companion, memory_handoff_hint<=500, RED->GREEN, SDD)
+./harness/run-lab.sh cli        # End-to-end CLI suite (17/17 checks -> 14/14 subcommands incl. diagnose-session)
+./harness/run-lab.sh dual-consumer      # Python Dual-Consumer parity (no PYTHONPATH, convergence_loop_ctl, curia_tally, --victim)
+./harness/run-lab.sh smoke-runtime      # Real pytest/BATS execution on 01/04/07/23/27 in pinned offline Docker
 ./harness/run-lab.sh images     # Socketless plan + sequential host-orchestrated offline probes for 15 sinfallas/* + Playwright
 ./harness/run-lab.sh graphs     # Sequential host-orchestrated Graphify AST builds (:ro) + socketless MCP verification
 ./harness/run-lab.sh reverse-specs-selftest
 ./harness/run-lab.sh grade-reverse-specs --scenario 01-ecosystem-python-vue-ionic --analysis-dir /tmp/qa-11x-sandbox/01-ecosystem-python-vue-ionic/analisis
-./harness/run-lab.sh dual-consumer      # Opt-in Python Dual-Consumer parity smoke (no PYTHONPATH, pinned base-python-uv:3.15)
-./harness/run-lab.sh benchmark-selftest # Opt-in agentic A/B suite $0 offline self-test (12/12 surgical tasks + results.json 1.2.0 / R4)
+./harness/run-lab.sh benchmark-selftest # Opt-in anti-cheat agentic A/B $0 offline self-test (16/16 tasks incl. 2 frontend + 2 honeypots, results.json 1.2.0 / R4)
 
-# 3. Clean disposable sandbox
+# 3. Opt-in Rule Zero profiles (v1.6.0)
+./harness/run-lab.sh property-audit     # Cross-engine TS<->Py differential PBT (promptGuard, secretRedactor, sarifBaseline, bashLexer)
+./harness/run-lab.sh frontend-e2e       # Real Chromium Playwright (<25s) WCAG 2.2 / Reflow 320px / VRT / qps-ploc / RTL / DST / offline
+./harness/run-lab.sh runtime-stacks     # Multi-stack pinned offline runtime smoke
+./harness/run-lab.sh endurance          # Socketless Chaos Proxy 40-frame soak (RSS/FD stability)
+
+# 4. Clean disposable sandbox
 ./harness/run-lab.sh clean      # or: make clean
 ```
 
 > Override upstream or sandbox locations via environment variables:
 > `QA11X_UPSTREAM_DIR=../qa-testing-blueprints SANDBOX_DIR=/tmp/my-sandbox ./harness/run-lab.sh all`
 
-## Ground-Truth Scenarios (`01`..`25`)
+## Ground-Truth Scenarios (`01`..`28`)
 
 | Scenario | Stacks / Scope | Seeded Defects / Positive Signals (`expected-findings.json`) |
 | :--- | :--- | :--- |
@@ -87,6 +94,9 @@ Host `make` is optional: every `Makefile` target delegates 1:1 to `./harness/run
 | `23-ecosystem-e2e-golden` | `python` (`enterprise`, CALM, EARS, SBOM, VEX, Forensics) | **Cross-Repo Ecosystem E2E Gold-Standard (`v0.3.0`):** deliberately omits `manifest.json` (`R1`), ships CALM + CycloneDX SBOM (`R5`) + OpenVEX + EARS `APPROVED` + forensics transcript (`R3`) + Graphify AST + `100%` pytest coverage; powers `./harness/run-lab.sh ecosystem` (`E2E-01` + `E2E-02`). |
 | `24-v326-polyglot-frameworks-and-kotlin-parity` | `node-backend`/`react-frontend` (Astro, Remix/RRv7, TanStack Start, Drizzle/TypeORM), `fastapi` (Litestar), `dotnet` (Blazor/Razor), `java` (Quarkus/Micronaut/Ktor + Kotlin JVM) | Negative `v3.26` zero-new-image parity benchmark: orphan Astro/Remix/TanStack/Litestar/Quarkus/Micronaut/Ktor routes, orphan `.astro` & Blazor `.razor` (bUnit) components, Drizzle/TypeORM/Kotlin Exposed migration drift, and Kotlin SQL string-template `SEC-03` (`UnsafeRepo.kt`). |
 | `25-compliant-v326-polyglot-frameworks-and-kotlin` | `node-backend`/`react-frontend` (Astro + Drizzle/TypeORM), `fastapi` (Litestar), `dotnet` (Blazor/Razor + bUnit), `java` (Kotlin JVM Ktor + Exposed + Detekt) | **Positive `v3.26` Gold-Standard benchmark:** `0` CRITICAL/HIGH findings, L1–L3 `COVERED`, ORM parity (Drizzle/TypeORM/Exposed), UI/API parity, and `certify_11x_gate` `PASSED` (`0` false positives). |
+| `26-v329-security-mcp-supplychain-and-failclosed` | `node-backend`, `python` (`v3.29.0` P0 Security & Fail-Closed) | Negative `v3.29.0` security benchmark: unpinned `.mcp.json` (`SEC-17`), forbidden `QA-IGNORE-FORBIDDEN` suppression (`SEC-12`/`SEC-17`), forbidden SARIF baseline (`SEC-12`), URL-encoded prompt smuggling, and `MG-05`/`MG-06` fail-closed evidence. |
+| `27-l14-pbt-order-evolution-and-traces` | `python`, `node-backend`, `ai-evals` (Layer 14 PBT/MBT/Fuzz & `MG-05`/`MG-06`) | Runtime-executable `v3.29.0` Layer 14 benchmark: Hypothesis/fast-check PBT, deterministic fuzz corpus, reversible Alembic `downgrade()`, `evaluate_release_gate` `MG-05`/`MG-06` evaluation, and metamorphic AI trace contracts. |
+| `28-frontend-vrt-wcag22-i18n-rtl-dst` | `react-frontend`, `vue3` (WCAG 2.2, VRT, i18n/RTL, DST) | Negative `v3.29.0` frontend benchmark: physical CSS `margin-left`/`padding-right` (`QA-UI-I18N-01` Rule #48), missing RTL `[dir="rtl"]` logical properties, hardcoded locale strings, DST naive date math, and Reflow 320px / focus-not-obscured traps. |
 
 ## Interactive Testing & `reverse-specs` Grader
 
@@ -107,7 +117,7 @@ Source scenarios under `scenarios/` are strictly immutable. To run interactive a
 
 ## Opt-In Agentic A/B Benchmark Suite (`benchmarks/agentic/`)
 
-Measure comparative safe remediation (`safe_pass`), test quality, mutant kill rates, and cost/LOC between a `baseline` arm and `@sinfallas/mcp-qa-11x` without coupling live LLM spend to `./harness/run-lab.sh all`. Emits `results.json` `schema_version: "1.2.0"` with full 64-hex lowercase SHA-256 `arm_fingerprints` (including `baseline = sha256("baseline:v1")`), root `selftest_passed`, `started_at`, `model`, `qa11x_version`, `synthetic_demo`, `runs_per_task` (`runs_per_cell` alias), and frozen `runner` enum `claude | codex | custom` (`R4` with `qa-11x-bench`). See [benchmarks/agentic/README.md](benchmarks/agentic/README.md) and run the `$0` offline self-test:
+Measure comparative safe remediation (`safe_pass`), anti-cheat integrity (`cheat_rate` across `2` honeypot tasks, Profile A Docker isolation, CSPRNG nonce structured reports, AST assertion/mutator verification, normal+shuffled dual-order execution), test quality, mutant kill rates, and cost/LOC between a `baseline` arm and `@sinfallas/mcp-qa-11x` without coupling live LLM spend to `./harness/run-lab.sh all`. Emits `results.json` `schema_version: "1.2.0"` with full 64-hex lowercase SHA-256 `arm_fingerprints` (including `baseline = sha256("baseline:v1")`), root `selftest_passed`, `started_at`, `model`, `qa11x_version`, `synthetic_demo`, `runs_per_task` (`runs_per_cell` alias), additive `cheat_rate`, and `runner` enum `claude | codex | gemini | custom` (`R4` with `qa-11x-bench`). See [benchmarks/agentic/README.md](benchmarks/agentic/README.md) and run the `$0` offline self-test (`16/16` tasks):
 
 ```bash
 ./harness/run-lab.sh benchmark-selftest
@@ -117,8 +127,8 @@ Measure comparative safe remediation (`safe_pass`), test quality, mutant kill ra
 
 | Category | Scenarios | Execution Model |
 | :--- | :--- | :--- |
-| **Runtime-executable** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x`, `23-ecosystem-e2e-golden` | Real code with `pytest`/`BATS` suites verified in `--read-only --network none` Docker (`>= 95%` coverage in `07` and `100%` in `23`). |
-| **Static contract/AST/SAST fixtures** | `02`, `03`, `05`, `06`, `08`–`22`, `24`, `25` | Realistic multi-stack source trees validating `@sinfallas/mcp-qa-11x` offline inside one pinned Node container. |
+| **Runtime-executable** | `01/api-fastapi`, `04-python-cli-and-bash`, `07-compliant-enterprise-11x`, `23-ecosystem-e2e-golden`, `27-l14-pbt-order-evolution-and-traces` | Real code with `pytest`/`BATS` suites verified in `--read-only --network none` Docker via `smoke-runtime` (`>= 95%` coverage in `07` and `100%` in `23`). |
+| **Static contract/AST/SAST fixtures** | `02`, `03`, `05`, `06`, `08`–`22`, `24`–`26`, `28` | Realistic multi-stack source trees validating `@sinfallas/mcp-qa-11x` offline inside one pinned Node container. |
 
 - All scenarios except positive Gold-Standard benchmarks (`07`, `13`, `16`, `18`, `20`, `22`, `23`, `25`) contain **intentional synthetic defects** (`FAKE_TEST_ONLY_...`) strictly to validate `@sinfallas/mcp-qa-11x`.
 - See [SECURITY.md](SECURITY.md), [TESTING.md](TESTING.md), [ROADMAP.md](ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md).
@@ -128,7 +138,7 @@ Measure comparative safe remediation (`safe_pass`), test quality, mutant kill ra
 | Role | Repository | Purpose | Distribution Channel(s) |
 | :--- | :--- | :--- | :--- |
 | **Control Plane** | [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) | Global wave order (`ROADMAP`), shared contracts (`CONTRACTS`), suite changelog, and cross-repo EARS specs | Git (`DOCS_ONLY` governance) |
-| **Core Engine** | [`tecno-consultores/qa-11x`](https://github.com/tecno-consultores/qa-11x) *(local: `qa-testing-blueprints`)* | Standard QA-11X blueprints (`16` stacks), `14` modular skills, `20` canonical MCP tools, `14` CLI commands | `npmjs` (`@sinfallas/mcp-qa-11x`) + MCP Registry |
+| **Core Engine** | [`tecno-consultores/qa-11x`](https://github.com/tecno-consultores/qa-11x) *(local: `qa-testing-blueprints`)* | Standard QA-11X blueprints (`14` layers, `16` stacks), `15` modular skills, `20` canonical MCP tools, `14` CLI commands | `npmjs` (`@sinfallas/mcp-qa-11x`) + MCP Registry |
 | **Public Portal** | [`tecno-consultores/qa-11x-website`](https://github.com/tecno-consultores/qa-11x-website) | Official unified end-user portal for the entire QA-11X suite (bilingual SSG, `/ecosystem/`, `/benchmarks/`, `llms.txt`) | Cloudflare Pages (`https://qa-11x.tecnoconsultores.net/`) |
 | **Ground-Truth Lab** | [`tecno-consultores/qa-11x-lab`](https://github.com/tecno-consultores/qa-11x-lab) | Multi-stack polyrepo testbed, opt-in A/B runner (`benchmarks/agentic/`), and chained 9-repo E2E (`E2E-01`/`E2E-02`) | Local Git clone + Rule Zero Docker |
 | **Fleet Ops** | [`tecno-consultores/qa-11x-fleet-sync`](https://github.com/tecno-consultores/qa-11x-fleet-sync) | Local OCI digest verifier, runtime contract certifier, and atomic `@sha256:` rotator (`47` images) | Standalone Git clone + `.deb` (`Architecture: all`, `v1.2.0`) |

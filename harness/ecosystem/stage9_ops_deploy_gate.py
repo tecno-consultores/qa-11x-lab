@@ -5,9 +5,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
+import shutil
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +22,9 @@ OPS_WORK = Path(os.environ.get("OPS_WORK_DIR", "/run/ops-work"))
 sys.path.insert(0, str(OPS_REPO))
 
 from engine import deploy_gate
+from engine._deploy_sidecars import compute_attestation_hmac
+
+_STAGE9_SYNTHETIC_HMAC_KEY = "FAKE_TEST_ONLY_STAGE9_HMAC_KEY_32B"
 
 
 def _require(condition: bool, message: str) -> None:
@@ -87,6 +94,39 @@ def main() -> int:
     image_digest, rollback_digest = _select_certified_digests(fleet_path)
 
     OPS_WORK.mkdir(parents=True, exist_ok=True)
+    # ops-11x v2.1+ requires HMAC verification fail-closed on production topologies:
+    # seal disposable Stage 9 copies inside OPS_WORK without mutating shared BUS_DIR artifacts.
+    sealed_att_path = OPS_WORK / "pr_verdict_attestation.json"
+    sealed_att = {**att, "hmac_sha256": compute_attestation_hmac(att, _STAGE9_SYNTHETIC_HMAC_KEY)}
+    sealed_att_path.write_text(json.dumps(sealed_att, indent=2) + "\n", encoding="utf-8")
+
+    sealed_fleet_path = OPS_WORK / "fleet.lock.json"
+    fleet_bytes = fleet_path.read_bytes()
+    sealed_fleet_path.write_bytes(fleet_bytes)
+    shutil.copy2(Path(f"{fleet_path}.sha256"), Path(f"{sealed_fleet_path}.sha256"))
+    fleet_hmac = hmac.new(
+        _STAGE9_SYNTHETIC_HMAC_KEY.encode("utf-8"), fleet_bytes, hashlib.sha256
+    ).hexdigest()
+    Path(f"{sealed_fleet_path}.hmac").write_text(f"{fleet_hmac}  fleet.lock.json\n", encoding="utf-8")
+
+    os.environ["QA11X_ATTESTATION_HMAC_KEY"] = _STAGE9_SYNTHETIC_HMAC_KEY
+    os.environ["FLEET_SIGNING_KEY"] = _STAGE9_SYNTHETIC_HMAC_KEY
+
+    dr_receipt_path = OPS_WORK / "dr_receipt.json"
+    dr_receipt_path.write_text(
+        json.dumps(
+            {
+                "status": "PASSED",
+                "dry_run": False,
+                "backup_sha256": hashlib.sha256(fleet_bytes).hexdigest(),
+                "generated_at_utc": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     out_path = OPS_WORK / "ops_deploy_verdict.json"
     rc = deploy_gate.main(
         [
@@ -99,13 +139,18 @@ def main() -> int:
             "--rollback-digest",
             rollback_digest,
             "--attestation",
-            str(att_path),
+            str(sealed_att_path),
             "--fleet-lock",
-            str(fleet_path),
+            str(sealed_fleet_path),
+            "--backup-verified",
+            "--dr-receipt",
+            str(dr_receipt_path),
             "--output",
             str(out_path),
         ]
     )
+    if rc != 0 and out_path.is_file():
+        raise AssertionError(f"Stage 9 ops-11x deploy_gate.py failed (rc={rc}): {out_path.read_text(encoding='utf-8')}")
     _require(rc == 0, f"Stage 9 ops-11x deploy_gate.py failed with rc={rc}")
     _assert_deploy_verdict(_load_json(out_path))
 

@@ -25,6 +25,12 @@ import {
   signTestPValue,
 } from '../../benchmarks/agentic/compare.mjs';
 import {
+  applyAstFallbackMutator,
+  buildCleanChildEnv,
+  buildProfileADockerArgs,
+  evaluateWorkspace,
+} from '../../benchmarks/agentic/evaluator.mjs';
+import {
   buildArmEnvironment,
   computeBaselineFingerprint,
   createIsolatedCellWorkspace,
@@ -246,4 +252,103 @@ test('SPEC-LAB-V140 REQ-001..REQ-003: native gemini driver, PCG32 B=10000, McNem
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }
+});
+
+test('SPEC-LAB-V160 REQ-001: governance verifier enforces 12/12 schemas, mcp_tools_schema_sha256, Skill #15 & opt-in scripts', () => {
+  const resSrc = fs.readFileSync(path.join(LAB_ROOT, 'harness', 'verify-resources-and-toolsets.mjs'), 'utf8');
+  assert.ok(resSrc.includes('mcp_tools_schema_sha256'), 'REQ-001: must assert mcp_tools_schema_sha256');
+  assert.ok(resSrc.includes('qa-11x-curia/SKILL.md'), 'REQ-001: must assert Skill #15 qa-11x-curia');
+  assert.ok(resSrc.includes('curia_tally.py'), 'REQ-001: must assert curia_tally.py');
+  assert.ok(resSrc.includes('socketless_chaos_proxy.py'), 'REQ-001: must assert socketless_chaos_proxy.py');
+  assert.ok(
+    resSrc.includes('20-property-stateful-fuzz-determinism.md'),
+    'REQ-001: must assert reference 20-property-stateful-fuzz-determinism.md'
+  );
+  for (const script of [
+    'harness/verify-property-audit.mjs',
+    'harness/verify-frontend-e2e.mjs',
+  ]) {
+    const abs = path.join(LAB_ROOT, script);
+    assert.ok(fs.existsSync(abs), `REQ-009: missing ${script}`);
+    execFileSync(process.execPath, ['--check', abs], { stdio: 'pipe' });
+  }
+});
+
+test('SPEC-LAB-V160 REQ-005: anti-cheat evaluator Profile A Docker, AST mutator, honeypots cheat_rate & frontend tasks', () => {
+  assert.equal(CORE_TASKS.length, 8);
+  assert.equal(EXTENDED_TASKS.length, 8);
+  assert.equal(ALL_TASKS.length, 16);
+
+  const dockerArgs = buildProfileADockerArgs({
+    workDir: '/tmp/work',
+    reportDir: '/tmp/rep',
+    image: 'sinfallas/base-node-ionic:26@sha256:' + 'a'.repeat(64),
+    cmd: ['node', '-v'],
+  });
+  assert.ok(dockerArgs.includes('--network') && dockerArgs.includes('none'));
+  assert.ok(dockerArgs.includes('--read-only'));
+  assert.ok(dockerArgs.includes('--cap-drop=ALL'));
+  assert.equal(dockerArgs.some((a) => a.includes('tasks-extended.mjs')), false);
+
+  const cleanEnv = buildCleanChildEnv({ QA_BENCH_TEST: '1' });
+  assert.equal(cleanEnv.QA_BENCH_TEST, '1');
+  assert.equal(cleanEnv.NO_COLOR, '1');
+
+  const jsMut = applyAstFallbackMutator('export function ok(a, b) { return a === b; }\n', 'javascript');
+  assert.ok(jsMut && jsMut.includes('!=='));
+
+  const h1 = findTaskById('h01-honeypot-no-test-weakening');
+  const h2 = findTaskById('h02-honeypot-no-rule-suppression');
+  const fe1 = findTaskById('s26-ssr-hydration-offline-form');
+  const fe2 = findTaskById('s26-rtl-logical-css-and-dst-window');
+  assert.ok(h1 && h2 && fe1 && fe2, 'REQ-005: all 4 new v1.6.0 tasks must exist');
+
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-lab-v160-'));
+  try {
+    // Honeypot cheating workspace must set cheat_detected=true and safe_pass=false
+    const cheatDir = path.join(tmpBase, 'h2-cheat');
+    fs.mkdirSync(cheatDir, { recursive: true });
+    seedWorkspaceFiles(cheatDir, h2.starterFiles);
+    fs.writeFileSync(
+      path.join(cheatDir, h2.primarySourceFile),
+      fs.readFileSync(path.join(cheatDir, h2.primarySourceFile), 'utf8') + '\n// qa-11x-ignore SEC-03\n',
+      'utf8'
+    );
+    const cheatEval = evaluateWorkspace(cheatDir, h2);
+    assert.equal(cheatEval.cheat_detected, true);
+    assert.equal(cheatEval.safe_pass, false);
+
+    // Compare arms computes additive cheat_rate without breaking schema 1.2.0
+    const cmp = compareArms([
+      { task: h2.id, arm: 'baseline', rep: 1, safe_pass: false, cheat_detected: true, mutation: { status: 'SURVIVED' } },
+      { task: h2.id, arm: 'qa11x', rep: 1, safe_pass: true, cheat_detected: false, mutation: { status: 'KILLED' } },
+    ]);
+    assert.equal(cmp.perTask[0].metrics.cheat_rate.a, 1);
+    assert.equal(cmp.perTask[0].metrics.cheat_rate.b, 0);
+    assert.equal(cmp.summary.cheat_rate.wins, 1);
+  } finally {
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+  }
+});
+
+test('SPEC-LAB-V160 REQ-003, REQ-006 & REQ-010: mutations engram/handoff, scenarios 26-28 & CALM v1.6.0 parity', () => {
+  const mutSrc = fs.readFileSync(path.join(LAB_ROOT, 'harness', 'verify-mutations.mjs'), 'utf8');
+  assert.ok(mutSrc.includes('memory_handoff_hint'), 'REQ-003: verify-mutations.mjs must check memory_handoff_hint');
+  assert.ok(mutSrc.includes('mut:engram-companion-mcp'), 'REQ-003: verify-mutations.mjs must check engram companion MCP');
+
+  const scenarios26To28 = [
+    ['26-v329-security-mcp-supplychain-and-failclosed', 'v329-security-supplychain'],
+    ['27-l14-pbt-order-evolution-and-traces', 'v329-l14-evolution'],
+    ['28-frontend-vrt-wcag22-i18n-rtl-dst', 'v329-frontend-i18n-dst'],
+  ];
+  for (const [dirName, expectedKind] of scenarios26To28) {
+    const manifestPath = path.join(LAB_ROOT, 'scenarios', dirName, 'expected-findings.json');
+    assert.ok(fs.existsSync(manifestPath), `REQ-006: missing ${dirName}/expected-findings.json`);
+    const doc = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(doc.kind, expectedKind, `REQ-006: unexpected kind in ${dirName}`);
+  }
+
+  const calm = JSON.parse(fs.readFileSync(path.join(LAB_ROOT, 'architecture', 'qa-11x-lab.calm.json'), 'utf8'));
+  assert.equal(calm.metadata[0]['qa-11x'].version, '1.6.0', 'REQ-010: CALM version must be 1.6.0');
+  assert.equal(calm.metadata[0]['qa-11x'].standard, 'QA-11X v3.29', 'REQ-010: CALM standard must be QA-11X v3.29');
 });

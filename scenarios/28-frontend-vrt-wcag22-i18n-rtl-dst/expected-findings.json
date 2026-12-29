@@ -1,0 +1,19 @@
+{
+  "scenario": "28-frontend-vrt-wcag22-i18n-rtl-dst",
+  "kind": "v329-frontend-i18n-dst",
+  "subprojects": {
+    "ui-i18n-rtl-bad": {
+      "expected_stacks": ["vue3"],
+      "expected_security_passed": false,
+      "required_rule_ids": ["QA-UI-I18N-01", "SEC-17"]
+    },
+    "ui-i18n-rtl-good": {
+      "expected_stacks": ["vue3"],
+      "expected_security_passed": true,
+      "forbidden_rule_ids": ["QA-UI-I18N-01", "SEC-17"],
+      "required_layer7_substring": "resilience.e2e.ts",
+      "required_layer9_substrings": ["VRT", "WCAG 2.2", "qps-ploc"],
+      "required_layer13_substring": "Timezone/DST"
+    }
+  }
+}

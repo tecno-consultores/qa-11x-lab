@@ -221,9 +221,305 @@ def _check_find_test_polluter(clean_env: dict[str, str]) -> list[str]:
         print(f"{'PASS' if ok_t else 'FAIL':5s} {'polluter:sec-path':24s} rc={trav.returncode} expected=2")
         if not ok_t:
             failures.append(f"polluter:sec-path: rc={trav.returncode} {trav.stdout} {trav.stderr}")
+        # v1.6.0 REQ-002: verify --victim O(log N) in-memory/DB pollution mode
+        (tmp_dir / "test_victim.py").write_text(
+            "from pathlib import Path\nassert not Path('mem_dirty.flag').exists()\n",
+            encoding="utf-8",
+        )
+        (tmp_dir / "test_2.py").write_text(
+            "from pathlib import Path\nPath('mem_dirty.flag').write_text('1')\n",
+            encoding="utf-8",
+        )
+        victim_runner = (
+            f"{sys.executable} -c \"import pathlib,runpy,sys; "
+            "p=pathlib.Path('mem_dirty.flag'); p.unlink(missing_ok=True); "
+            '[runpy.run_path(f) for f in sys.argv[1:]]" {tests}'
+        )
+        vic = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "--root",
+                str(tmp_dir),
+                "--victim",
+                "test_victim.py",
+                "--glob",
+                "test_*.py",
+                "--cmd-template",
+                victim_runner,
+                "--json",
+            ],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        vic_data = json.loads(vic.stdout) if vic.stdout.strip().startswith("{") else {}
+        ok_v = vic.returncode == 1 and vic_data.get("status") == "FOUND" and vic_data.get("polluter") == "test_2.py"
+        print(f"{'PASS' if ok_v else 'FAIL':5s} {'polluter:victim-bin':24s} rc={vic.returncode} polluter={vic_data.get('polluter')}")
+        if not ok_v:
+            failures.append(f"polluter:victim-bin: rc={vic.returncode} {vic.stdout} {vic.stderr}")
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
     return failures
+
+
+def _check_convergence_behavioral(clean_env: dict[str, str]) -> tuple[list[str], int]:
+    """REQ-002: behavioral smoke of convergence_loop_ctl.py (override_poc, attestation, breaker-42)."""
+    failures: list[str] = []
+    script = str(SCRIPTS / "convergence_loop_ctl.py")
+    tmp_dir = Path(tempfile.mkdtemp(prefix="qa11x-conv-", dir=str(SANDBOX)))
+    checks = 0
+    try:
+        subprocess.run(["git", "init", "-q"], cwd=tmp_dir, check=True)
+        subprocess.run(["git", "config", "user.email", "lab@qa11x.local"], cwd=tmp_dir, check=True)
+        subprocess.run(["git", "config", "user.name", "QA11X Lab"], cwd=tmp_dir, check=True)
+        (tmp_dir / "README.md").write_text("# Conv\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=tmp_dir, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=tmp_dir, check=True)
+
+        p_init = subprocess.run(
+            [sys.executable, script, "init", "--workspace", str(tmp_dir), "--run-id", "lab-r1", "--json"],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        checks += 1
+        ok_i = p_init.returncode == 0
+        print(f"{'PASS' if ok_i else 'FAIL':5s} {'conv:init':24s} rc={p_init.returncode}")
+        if not ok_i:
+            failures.append(f"conv:init: rc={p_init.returncode} {p_init.stdout} {p_init.stderr}")
+
+        p_bad_poc = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "record-decision",
+                "--workspace",
+                str(tmp_dir),
+                "--topic-key",
+                "t-1",
+                "--category",
+                "DESIGN_TRADEOFF",
+                "--decision",
+                "Use A",
+                "--rationale",
+                "Benchmarked choice",
+                "--resolver",
+                "human",
+                "--override-poc",
+                "ok",
+                "--json",
+            ],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        checks += 1
+        ok_p = p_bad_poc.returncode == 2
+        print(f"{'PASS' if ok_p else 'FAIL':5s} {'conv:override-poc':24s} rc={p_bad_poc.returncode} expected=2")
+        if not ok_p:
+            failures.append(f"conv:override-poc: rc={p_bad_poc.returncode} {p_bad_poc.stdout}")
+
+        p_no_att = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "record-decision",
+                "--workspace",
+                str(tmp_dir),
+                "--topic-key",
+                "sec-1",
+                "--category",
+                "SECURITY_CRITICAL_WAIVER",
+                "--decision",
+                "Keep TLS",
+                "--rationale",
+                "Required control",
+                "--resolver",
+                "human",
+                "--json",
+            ],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        checks += 1
+        ok_a = p_no_att.returncode == 2
+        print(f"{'PASS' if ok_a else 'FAIL':5s} {'conv:human-attest':24s} rc={p_no_att.returncode} expected=2")
+        if not ok_a:
+            failures.append(f"conv:human-attest: rc={p_no_att.returncode} {p_no_att.stdout}")
+
+        p_ok_dec = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "record-decision",
+                "--workspace",
+                str(tmp_dir),
+                "--topic-key",
+                "sec-1",
+                "--category",
+                "SECURITY_CRITICAL_WAIVER",
+                "--decision",
+                "Keep TLS",
+                "--rationale",
+                "Required control",
+                "--resolver",
+                "human",
+                "--human-attestation",
+                "sec-lead-2026-approved",
+                "--override-poc",
+                "pytest tests/test_tls.py PASSED (sha deadbeef)",
+                "--json",
+            ],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        checks += 1
+        ok_d = p_ok_dec.returncode == 0
+        print(f"{'PASS' if ok_d else 'FAIL':5s} {'conv:record-valid':24s} rc={p_ok_dec.returncode}")
+        if not ok_d:
+            failures.append(f"conv:record-valid: rc={p_ok_dec.returncode} {p_ok_dec.stdout} {p_ok_dec.stderr}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return failures, checks
+
+
+def _check_curia_behavioral(clean_env: dict[str, str]) -> tuple[list[str], int]:
+    """REQ-002: behavioral smoke of curia_tally.py (IRV consensus, tie rc=10, veto, tamper rc=2)."""
+    failures: list[str] = []
+    script = str(SCRIPTS / "curia_tally.py")
+    tmp_dir = Path(tempfile.mkdtemp(prefix="qa11x-curia-", dir=str(SANDBOX)))
+    checks = 0
+    try:
+        dilemma = {
+            "schema_version": "1.0",
+            "kind": "request",
+            "payload": {
+                "topic_key": "arch.cache",
+                "category": "DESIGN_TRADEOFF",
+                "round_number": 1,
+                "summary": "Pick deterministic offline cache.",
+                "options": [
+                    {"id": "opt_a", "title": "Option A", "pros": ["Fast"], "cons": ["RAM"], "breaking": False},
+                    {"id": "opt_b", "title": "Option B", "pros": ["Small"], "cons": ["Disk"], "breaking": False},
+                ],
+                "evidence": "src/cache.py:L10",
+                "spec_refs": ["REQ-002"],
+                "roadmap_refs": ["M52"],
+                "affected_files": ["src/cache.py"],
+                "requires_human_only": False,
+            },
+        }
+        (tmp_dir / "dilemma.json").write_text(json.dumps(dilemma), encoding="utf-8")
+        p_prep = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "prepare-docket",
+                "--workspace",
+                str(tmp_dir),
+                "--session-id",
+                "lab-curia-1",
+                "--input",
+                "dilemma.json",
+                "--panel-size",
+                "3",
+                "--subagent-capable",
+                "true",
+            ],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        checks += 1
+        sess_dir = tmp_dir / ".agents" / ".cache" / "curia" / "lab-curia-1"
+        docket = json.loads((sess_dir / "docket.json").read_text(encoding="utf-8")) if p_prep.returncode == 0 else {}
+        docket_sha = str(docket.get("docket_sha256", ""))
+        ok_prep = p_prep.returncode == 0 and len(docket_sha) == 64
+        print(f"{'PASS' if ok_prep else 'FAIL':5s} {'curia:prepare-docket':24s} rc={p_prep.returncode}")
+        if not ok_prep:
+            failures.append(f"curia:prepare-docket: rc={p_prep.returncode} {p_prep.stdout} {p_prep.stderr}")
+            return failures, checks
+
+        seats = [s["seat_id"] if isinstance(s, dict) else str(s) for s in docket.get("seats", [])]
+        opt_ids = [o["id"] for o in docket["dilemmas"][0]["options"]]
+        ballots_doc = {
+            "panel_size": 3,
+            "ballots": [
+                {
+                    "seat_id": seat,
+                    "rank_order": [opt_ids[0], opt_ids[1]],
+                    "confidence": 0.9,
+                    "evidence_refs": ["src/cache.py:L10"],
+                    "strongest_counterargument": "Alternative is simpler.",
+                    "rationale": "Deterministic choice.",
+                    "blocking_objection": None,
+                }
+                for seat in seats
+            ],
+        }
+        (tmp_dir / "ballots.json").write_text(json.dumps(ballots_doc), encoding="utf-8")
+        p_tally = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "tally",
+                "--workspace",
+                str(tmp_dir),
+                "--session-id",
+                "lab-curia-1",
+                "--ballots",
+                "ballots.json",
+            ],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        checks += 1
+        verdict_path = sess_dir / "verdict.json"
+        verdict = json.loads(verdict_path.read_text(encoding="utf-8")) if verdict_path.is_file() else {}
+        ok_tally = p_tally.returncode == 0 and len(str(verdict.get("session_integrity_sha256", ""))) == 64
+        print(f"{'PASS' if ok_tally else 'FAIL':5s} {'curia:tally-irv':24s} rc={p_tally.returncode} status={verdict.get('status')}")
+        if not ok_tally:
+            failures.append(f"curia:tally-irv: rc={p_tally.returncode} {p_tally.stdout} {p_tally.stderr}")
+
+        # Tamper verdict -> export-ledger must fail closed (rc=2)
+        verdict["decision"] = "Tampered unauthorized decision"
+        verdict_path.write_text(json.dumps(verdict), encoding="utf-8")
+        p_tamper = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "export-ledger",
+                "--workspace",
+                str(tmp_dir),
+                "--session-id",
+                "lab-curia-1",
+                "--output",
+                "ledger.json",
+            ],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        checks += 1
+        ok_tamp = p_tamper.returncode == 2
+        print(f"{'PASS' if ok_tamp else 'FAIL':5s} {'curia:tamper-reject':24s} rc={p_tamper.returncode} expected=2")
+        if not ok_tamp:
+            failures.append(f"curia:tamper-reject: rc={p_tamper.returncode} {p_tamper.stdout}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return failures, checks
 
 
 def _run_py_boundary_case(
@@ -404,6 +700,10 @@ def main(argv: list[str] | None = None) -> int:
     clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     failures = _run_scenario_cases(clean_env)
     failures.extend(_check_find_test_polluter(clean_env))
+    conv_failures, conv_count = _check_convergence_behavioral(clean_env)
+    failures.extend(conv_failures)
+    curia_failures, curia_count = _check_curia_behavioral(clean_env)
+    failures.extend(curia_failures)
     bound_failures, bound_count = _check_boundaries_parity(
         clean_env, args.emit_boundaries_fixtures, args.node_bin
     )
@@ -411,7 +711,7 @@ def main(argv: list[str] | None = None) -> int:
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
-    total = len(CASES) + 2 + bound_count
+    total = len(CASES) + 3 + conv_count + curia_count + bound_count
     mode = "python+fixtures-emitted" if args.emit_boundaries_fixtures else "python+ts-inline"
     print(f"\nPASS  dual-consumer  checks={total}/{total} ({mode}, no PYTHONPATH)")
     return 0

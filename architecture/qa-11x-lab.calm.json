@@ -3,8 +3,8 @@
   "metadata": [
     {
       "qa-11x": {
-        "standard": "QA-11X v3.23",
-        "version": "1.5.0",
+        "standard": "QA-11X v3.29",
+        "version": "1.6.0",
         "project": "qa-11x-lab",
         "tier": "enterprise",
         "owner": "Tecno Consultores"
@@ -27,7 +27,7 @@
       "unique-id": "lab-mcp-cli-verifier",
       "node-type": "service",
       "name": "Socketless MCP, CLI & Image-Plan Verifier (QA_NODE_IMAGE / QA_PYTHON_IMAGE)",
-      "description": "Ephemeral offline Node 26 and Python 3.15 containers verifying 23/23 scenarios (incl. 23-ecosystem-e2e-golden), 20/20 MCP tools, 13/13 resources, 14/14 CLI commands, reverse-specs grader self-tests, and socketless image-probe plans.",
+      "description": "Ephemeral offline Node 26 and Python 3.15 containers verifying 28/28 scenarios (incl. 23-ecosystem-e2e-golden and 26..28 v3.29.0), 20/20 MCP tools, 13/13 resources, 15/15 skills, 12/12 Draft 2020-12 schemas, 17/17 CLI checks (14/14 subcommands), dual-consumer parity, real smoke-runtime, reverse-specs grader self-tests, opt-in profiles (property-audit, frontend-e2e, runtime-stacks, endurance), and socketless image-probe plans.",
       "interfaces": [
         {
           "unique-id": "verifier-stdio-mcp"
@@ -52,7 +52,7 @@
       "unique-id": "lab-agentic-bench-runner",
       "node-type": "service",
       "name": "Opt-In Agentic A/B Benchmark Runner (benchmarks/agentic/)",
-      "description": "Isolated A/B benchmark harness emitting results.json schema_version 1.2.0 with 64-hex SHA-256 arm_fingerprints, frozen runner enum (claude|codex|custom), and $0 offline --selftest across 12 surgical tasks.",
+      "description": "Isolated anti-cheat A/B benchmark harness emitting results.json schema_version 1.2.0 with 64-hex SHA-256 arm_fingerprints, Profile A Docker isolation, per-run nonce structured reports, AST assertion/mutator verification, normal+shuffled dual-order execution, additive cheat_rate, runner enum (claude|codex|gemini|custom), and $0 offline --selftest across 16 surgical tasks (incl. 2 frontend + 2 honeypots).",
       "interfaces": [
         {
           "unique-id": "bench-results-v12"
@@ -63,7 +63,7 @@
       "unique-id": "lab-ecosystem-e2e-orchestrator",
       "node-type": "service",
       "name": "Cross-Repo Ecosystem E2E Chain (E2E-01 / E2E-02 & Opt-In Live Hub)",
-      "description": "Host-orchestrated 9-stage sequential offline E2E harness (harness/ecosystem/run-ecosystem.sh) chaining real artifacts across all 10 QA-11X repos mounted :ro through /tmp/qa-11x-sandbox/ecosystem/<run>/bus/, running R1-R6 adversarial fail-closed mutants (E2E-02) in <90s ($0), plus opt-in --with-live-hub Compose over an internal:true network.",
+      "description": "Host-orchestrated 9-stage sequential offline E2E harness (harness/ecosystem/run-ecosystem.sh) with --read-only + /var/tmp/qa-exec hardening chaining real artifacts across all 10 QA-11X repos mounted :ro through /tmp/qa-11x-sandbox/ecosystem/<run>/bus/, N-1 -> N compatibility fixtures, R1-R6 adversarial fail-closed mutants (E2E-02) in <90s ($0), plus opt-in --with-live-hub Compose over an internal:true network with DR drill readiness (RTO<30s, RPO=0).",
       "interfaces": [
         {
           "unique-id": "ecosystem-e2e-bus"
@@ -76,8 +76,8 @@
     {
       "unique-id": "lab-sandbox-scenarios",
       "node-type": "database",
-      "name": "Immutable Scenarios (01..23) & Disposable Sandbox (/tmp/qa-11x-sandbox)",
-      "description": "Read-only Ground-Truth scenario corpus (01..22 plus dedicated 23-ecosystem-e2e-golden) copied into disposable per-subproject Git sandboxes enforcing Zero-Footprint (:ro) and synthetic-only secret markers.",
+      "name": "Immutable Scenarios (01..28) & Disposable Sandbox (/tmp/qa-11x-sandbox)",
+      "description": "Read-only Ground-Truth scenario corpus (01..25 untouched plus 26..28 v3.29.0 consolidated security/L14/frontend scenarios) copied into disposable per-subproject Git sandboxes enforcing Zero-Footprint (:ro) and synthetic-only secret markers.",
       "interfaces": [
         {
           "unique-id": "sandbox-fs-ro"
@@ -89,7 +89,9 @@
     {
       "unique-id": "rel-orchestrator-to-verifier",
       "description": "Host Bash launches socketless digest-pinned QA_NODE_IMAGE and QA_PYTHON_IMAGE verifier containers strictly 1 at a time.",
-      "protocol": "LOCAL",
+      "metadata": {
+        "protocol": "LOCAL"
+      },
       "relationship-type": {
         "connects": {
           "source": {
@@ -110,7 +112,9 @@
     {
       "unique-id": "rel-orchestrator-to-graphify",
       "description": "Host Bash invokes pinned QA_GRAPHIFY_IMAGE sequentially per ecosystem subproject to precompute analisis/.graphs/<slug>/ caches.",
-      "protocol": "LOCAL",
+      "metadata": {
+        "protocol": "LOCAL"
+      },
       "relationship-type": {
         "connects": {
           "source": {
@@ -131,7 +135,9 @@
     {
       "unique-id": "rel-orchestrator-to-bench",
       "description": "Host Bash executes offline benchmark-selftest (run.mjs and compare.mjs) inside pinned QA_NODE_IMAGE at $0 API spend.",
-      "protocol": "LOCAL",
+      "metadata": {
+        "protocol": "LOCAL"
+      },
       "relationship-type": {
         "connects": {
           "source": {
@@ -152,7 +158,9 @@
     {
       "unique-id": "rel-verifier-to-sandbox",
       "description": "Verifiers read immutable lab fixtures (:ro) and inspect disposable sandbox clones enforcing git status --porcelain Zero-Footprint.",
-      "protocol": "LOCAL",
+      "metadata": {
+        "protocol": "LOCAL"
+      },
       "relationship-type": {
         "connects": {
           "source": {
@@ -173,7 +181,9 @@
     {
       "unique-id": "rel-graphify-to-sandbox",
       "description": "Graphify mounts sandbox subprojects strictly read-only (:ro) and writes AST graphs exclusively to analisis/.graphs/<slug>/.",
-      "protocol": "LOCAL",
+      "metadata": {
+        "protocol": "LOCAL"
+      },
       "relationship-type": {
         "connects": {
           "source": {
@@ -193,8 +203,10 @@
     },
     {
       "unique-id": "rel-orchestrator-to-ecosystem-e2e",
-      "description": "Host Bash orchestrates 8 sequential single-container stages (E2E-01) and R1-R6 adversarial mutants (E2E-02) offline (<90s) plus opt-in --with-live-hub over internal:true Compose.",
-      "protocol": "LOCAL",
+      "description": "Host Bash orchestrates 9 sequential single-container stages (E2E-01), N-1 -> N compatibility fixtures, and R1-R6 adversarial mutants (E2E-02) offline (<90s) plus opt-in --with-live-hub over internal:true Compose with DR drill readiness.",
+      "metadata": {
+        "protocol": "LOCAL"
+      },
       "relationship-type": {
         "connects": {
           "source": {
@@ -215,7 +227,9 @@
     {
       "unique-id": "rel-ecosystem-e2e-to-sandbox",
       "description": "Cross-repo E2E mounts all 9 functional sibling repositories strictly read-only (:ro), copying 23-ecosystem-e2e-golden into disposable /tmp/qa-11x-sandbox/ecosystem/<run>/ with pre/post Git Zero-Footprint checks.",
-      "protocol": "LOCAL",
+      "metadata": {
+        "protocol": "LOCAL"
+      },
       "relationship-type": {
         "connects": {
           "source": {
@@ -262,7 +276,7 @@
       ]
     },
     "sandbox-zero-footprint": {
-      "description": "Source scenarios (01..23) remain immutable; mutating runs operate solely inside path-guarded /tmp/qa-11x-sandbox copies with synthetic FAKE_TEST_ONLY_ markers and Zero-Footprint assertions.",
+      "description": "Source scenarios (01..28) remain immutable; mutating runs operate solely inside path-guarded /tmp/qa-11x-sandbox copies with synthetic FAKE_TEST_ONLY_ markers and Zero-Footprint assertions.",
       "nodes": [
         "lab-mcp-cli-verifier",
         "lab-graphify-runner",
@@ -284,7 +298,7 @@
       ]
     },
     "benchmark-anti-placebo-r4": {
-      "description": "Agentic benchmark results.json schema 1.2.0 enforces 64-hex SHA-256 arm_fingerprints, distinct A/B anti-placebo checks, frozen runner enum (claude|codex|custom), and mandatory pre-flight --selftest.",
+      "description": "Agentic benchmark results.json schema 1.2.0 enforces 64-hex SHA-256 arm_fingerprints, distinct A/B anti-placebo checks, anti-cheat honeypot cheat_rate, runner enum (claude|codex|gemini|custom), and mandatory pre-flight --selftest.",
       "nodes": [
         "lab-agentic-bench-runner",
         "lab-host-orchestrator"
@@ -298,7 +312,7 @@
           "config": {
             "control-id": "QA-BENCH-R4",
             "name": "Results v1.2.0 Provenance & Anti-Placebo Gate",
-            "description": "Require selftest_passed === true, full 64-hex SHA-256 arm_fingerprints, runs_per_task with runs_per_cell alias, and frozen runner enum claude|codex|custom."
+            "description": "Require selftest_passed === true, full 64-hex SHA-256 arm_fingerprints, runs_per_task with runs_per_cell alias, additive cheat_rate, and runner enum claude|codex|gemini|custom."
           }
         }
       ]

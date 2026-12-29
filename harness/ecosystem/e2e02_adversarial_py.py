@@ -434,6 +434,32 @@ def _test_c03_secret_baseline_and_opengrep_critical() -> None:
         raise AssertionError(f"E2E-02 (C-03): _sarif_sanitizer flattened OpenGrep CRITICAL to {sev!r}")
 
 
+def _test_n_minus_1_compat_fixtures() -> None:
+    """REQ-008: Verify frozen N-1 -> N compatibility fixtures (additive pass + tamper fail-closed)."""
+    compat_dir = Path(__file__).resolve().parent / "compat-fixtures" / "n-minus-1"
+    att = _read_json(compat_dir / "pr_verdict_attestation.v1.json")
+    hub_ok = verify_attestation(att)
+    if hub_ok.status != SignatureStatus.VERIFIED_SHA256_ONLY:
+        raise AssertionError(
+            f"REQ-008 N-1 attestation compat failed: expected VERIFIED_SHA256_ONLY, got {hub_ok.status}"
+        )
+    tampered_n1 = {**att, "risk_level": "ALTO"}
+    hub_bad = verify_attestation(tampered_n1)
+    if hub_bad.status != SignatureStatus.SIGNATURE_MISMATCH:
+        raise AssertionError(
+            f"REQ-008 N-1 tampered attestation was not rejected: got {hub_bad.status}"
+        )
+    sarif_n1 = _read_json(compat_dir / "qa-11x-audit.v210.sarif")
+    parsed_sarif = parse_sarif_report(sarif_n1, 2_097_152)
+    if parsed_sarif.medium_count != 1:
+        raise AssertionError(
+            f"REQ-008 N-1 SARIF 2.1.0 compat mismatch: expected medium_count=1, got {parsed_sarif}"
+        )
+    results_n1 = _read_json(compat_dir / "results.v120.json")
+    if results_n1.get("schema_version") != "1.2.0" or len(results_n1.get("cells", [])) != 2:
+        raise AssertionError(f"REQ-008 N-1 results.v120.json invalid: {results_n1}")
+
+
 def main() -> int:
     MUTANTS_DIR.mkdir(parents=True, exist_ok=True)
     _test_r1_tampered_attestation()
@@ -444,10 +470,12 @@ def main() -> int:
     if HAS_OPS:
         _test_c01_ops_deploy_gate_fail_closed()
     _test_c03_secret_baseline_and_opengrep_critical()
+    _test_n_minus_1_compat_fixtures()
     print(
         "✔ [E2E-02 Python] All adversarial fail-closed assertions PASS "
         "(R1-R6, SEC-06, C-01 ops-11x CERTIFIED_CLEAN/SHA/dirty/fleet, "
-        "C-02 Cosign tamper/strip/private-key, C-03 gitleaks/OPS-SEC-001/OpenGrep CRITICAL)."
+        "C-02 Cosign tamper/strip/private-key, C-03 gitleaks/OPS-SEC-001/OpenGrep CRITICAL, "
+        "N-1 -> N compat matrix)."
     )
     return 0
 

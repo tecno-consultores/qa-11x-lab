@@ -1,0 +1,32 @@
+{
+  "scenario": "26-v329-security-mcp-supplychain-and-failclosed",
+  "kind": "v329-security-supplychain",
+  "subprojects": {
+    ".": {
+      "expected_stacks": ["node-backend", "python"]
+    }
+  },
+  "security_audit_expectations": {
+    "expected_passed": false,
+    "required_rule_ids": [
+      "SEC-FAIL-CLOSED-HTTP",
+      "SEC-17",
+      "QA-IGNORE-EXPIRED"
+    ],
+    "required_sec17_substrings": [
+      "uvx",
+      "docker run",
+      "HTTP/SSE",
+      "Tool Shadowing",
+      "config.toml"
+    ]
+  },
+  "release_gate_expectations": {
+    "required_nogo_codes": [
+      "N_MINUS_1_INCOMPATIBLE",
+      "SLSA_PROVENANCE_FAILED",
+      "REACHABLE_VEX_VIOLATION",
+      "PII_LEAKAGE_DETECTED"
+    ]
+  }
+}

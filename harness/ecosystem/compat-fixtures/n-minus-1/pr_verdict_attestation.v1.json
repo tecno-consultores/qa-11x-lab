@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-20T00:00:00Z",
+  "git_head_sha": "0123456789abcdef0123456789abcdef01234567",
+  "git_tree_sha": "fedcba9876543210fedcba9876543210fedcba98",
+  "worktree_clean": true,
+  "manifest_sha256": null,
+  "verdict": "APTO PARA MERGE",
+  "risk_level": "BAJO",
+  "changed_files": [
+    "src/service.py"
+  ],
+  "ast_dependents": [],
+  "qa_evidence_stages": [
+    "lint",
+    "unit"
+  ],
+  "release_gate": {
+    "decision": "GO",
+    "scope": "full"
+  },
+  "diff_coverage": {
+    "status": "PASSED",
+    "line_coverage_pct": 100.0,
+    "branch_coverage_pct": 96.5
+  },
+  "breaker_health": {
+    "blocked": false,
+    "max_streak": 0,
+    "total_oscillations": 0
+  },
+  "blocking_reasons": [],
+  "attestation_sha256": "25231248ccb0a656974da648b6ffbe8e687f59117c2e1e9918cc659c86a352a1",
+  "hmac_sha256": null
+}

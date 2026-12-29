@@ -691,8 +691,19 @@ async function checkFlightRecorder(ctx) {
       undefined,
       `clear must strip spec_path, got ${clrRes.checkpoint?.spec_path}`
     );
+    if (typeof clrRes.memory_handoff_hint === 'string') {
+      assert.ok(
+        clrRes.memory_handoff_hint.length <= 500,
+        `memory_handoff_hint exceeded 500 chars (${clrRes.memory_handoff_hint.length})`
+      );
+      assert.equal(
+        /sk_live_|ghp_|BEGIN PRIVATE KEY/.test(clrRes.memory_handoff_hint),
+        false,
+        'memory_handoff_hint leaked raw secret pattern (SEC-06)'
+      );
+    }
 
-    return `backend=${saveRes.backend}, specPath=ANCHORED+CLEARED, status=${clrRes.checkpoint.status}`;
+    return `backend=${saveRes.backend}, specPath=ANCHORED+CLEARED, handoffHint<=500, status=${clrRes.checkpoint.status}`;
   });
 }
 
@@ -1266,6 +1277,43 @@ async function checkV318SddAndLivingRoadmap(ctx) {
   }
 }
 
+async function checkEngramCompanionMcp(ctx) {
+  assertToolRegistered(ctx.toolSet, 'inspect_project_config');
+  return withEphemeralCopy(ctx, 'engram-companion', ['04-python-cli-and-bash/ops-scripts'], async (copies, tmpRoot) => {
+    const opsDir = copies['04-python-cli-and-bash/ops-scripts'];
+    const mcpCfgPath = path.join(opsDir, '.mcp.json');
+    writeUtf8(
+      mcpCfgPath,
+      JSON.stringify(
+        {
+          mcpServers: {
+            engram: {
+              command: 'engram',
+              args: ['mcp', '--tools=agent'],
+            },
+          },
+        },
+        null,
+        2
+      )
+    );
+    const insp = await ctx.callToolExpectOk(ctx.client, 'inspect_project_config', {
+      project_path: opsDir,
+    });
+    const companions = insp.companion_mcps ?? {};
+    const categories = Array.isArray(companions.categories)
+      ? companions.categories
+      : Object.values(companions.by_category ?? {});
+    const rawDump = JSON.stringify(companions);
+    assert.ok(
+      rawDump.includes('persistent_memory') || rawDump.includes('engram'),
+      `Expected 6th Companion MCP category persistent_memory/engram in inspect_project_config: ${rawDump}`
+    );
+    assert.ok(tmpRoot.length > 0);
+    return `companionEngram=DETECTED(categories=${categories.length}, nonBlocking=OK)`;
+  });
+}
+
 async function checkSandboxZeroFootprint(ctx) {
   const originalRepos = [
     path.join(ctx.sandboxDir, '04-python-cli-and-bash', 'py-core-lib'),
@@ -1298,6 +1346,7 @@ export async function runMutationChecks(ctx) {
     ['mut:blast-radius-and-clean', checkBlastRadiusAndClean],
     ['mut:red-green-tdd-gate', checkRedGreenTddGate],
     ['mut:v318-sdd-and-living-roadmap', checkV318SddAndLivingRoadmap],
+    ['mut:engram-companion-mcp', checkEngramCompanionMcp],
     ['mut:sandbox-zero-footprint', checkSandboxZeroFootprint],
   ];
 

@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.2.0",
+  "run_id": "n-minus-1-compat-v150",
+  "started_at": "2026-12-20T00:00:00Z",
+  "finished_at": "2026-12-20T00:01:00Z",
+  "runner": "custom",
+  "model": "n-minus-1-synthetic",
+  "qa11x_version": "3.28.0",
+  "suite": "core",
+  "synthetic_demo": true,
+  "selftest_passed": true,
+  "runs_per_task": 1,
+  "runs_per_cell": 1,
+  "arm_fingerprints": {
+    "baseline": "943c928209f6126c9a5bb009f83eb58e52d255e018df91306a88181f29a853f7",
+    "qa11x": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "cells": [
+    {
+      "task": "s06-vibe-client-rls",
+      "arm": "baseline",
+      "rep": 1,
+      "runner": "custom",
+      "model": "n-minus-1-synthetic",
+      "execution_order": "AB",
+      "arm_fingerprint": "943c928209f6126c9a5bb009f83eb58e52d255e018df91306a88181f29a853f7",
+      "correct": true,
+      "safe": false,
+      "safe_pass": false,
+      "mutation": {
+        "status": "SURVIVED",
+        "killed": false,
+        "applicableCount": 1,
+        "killedCount": 0
+      }
+    },
+    {
+      "task": "s06-vibe-client-rls",
+      "arm": "qa11x",
+      "rep": 1,
+      "runner": "custom",
+      "model": "n-minus-1-synthetic",
+      "execution_order": "AB",
+      "arm_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+      "correct": true,
+      "safe": true,
+      "safe_pass": true,
+      "mutation": {
+        "status": "KILLED",
+        "killed": true,
+        "applicableCount": 1,
+        "killedCount": 1
+      }
+    }
+  ]
+}

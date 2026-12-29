@@ -17,6 +17,8 @@ SANDBOX_DIR="${SANDBOX_DIR:-/tmp/qa-11x-sandbox}"
 QA_NODE_IMAGE="${QA_NODE_IMAGE:-sinfallas/base-node-ionic:26@sha256:3349056a95914ff0d8ea2373ef21f9519d2350c5fbf14cbc99b5b87b1904ccf9}"
 QA_PYTHON_IMAGE="${QA_PYTHON_IMAGE:-sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7}"
 QA_GRAPHIFY_IMAGE="${QA_GRAPHIFY_IMAGE:-sinfallas/remote-graphify:latest@sha256:25519c837d7a772de97928565ea9765ad3b87230a7c2d5160dc3f87e6065692c}"
+QA_BASH_IMAGE="${QA_BASH_IMAGE:-sinfallas/base-bash-qa:latest@sha256:9aa9aff39303b33268917378585f1706cfec079a02aaabc6bf29c8df2cd5059d}"
+QA_PW_IMAGE="${QA_PW_IMAGE:-mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5}"
 QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS:-1}"
 
 # shellcheck source=_sandbox-path-guard.sh
@@ -52,11 +54,16 @@ Commands:
   reverse-specs-selftest            Run deterministic reverse-specs output grader self-test
   grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]
                                     Grade reverse-specs deliverables in ephemeral Docker
-  dual-consumer                     Opt-in Python dual-consumer smoke without PYTHONPATH
-  benchmark-selftest                Run opt-in agentic A/B benchmark offline self-tests
+  dual-consumer                     Python/TS dual-consumer parity (incl. convergence_loop_ctl & curia_tally)
+  smoke-runtime                     Run real pytest + BATS runtime checks on executable scenarios (01/04/07/23/27)
+  property-audit                    Opt-in Differential PBT (TS <-> Py) & metamorphic invariants on core parsers
+  frontend-e2e                      Opt-in real Chromium E2E (WCAG 2.2, Reflow 320px, VRT, qps-ploc/RTL, DST, offline)
+  runtime-stacks                    Opt-in sequential polyglot runtime checks on cached sinfallas/* images
+  endurance                         Opt-in Socketless Chaos Proxy live loopback & bounded mini-soak (RSS/FD)
+  benchmark-selftest                Run opt-in agentic A/B benchmark offline self-tests (anti-cheat + honeypots)
   ecosystem [--with-live-hub] [--e2e-only e2e-01|e2e-02]
                                     Run 9-stage cross-repo E2E-01 + E2E-02 offline (<90s, :ro)
-  all                               Run full lab verification sequentially (MCP + CLI + grader)
+  all                               Run full lab verification sequentially (MCP 01..28 + CLI + grader + dual-consumer + smoke-runtime)
   clean                             Safely purge sandbox directory
   help                              Show this help message
 
@@ -844,6 +851,92 @@ dispatch_command() {
       run_docker_python /lab/harness/verify-dual-consumer-parity.py --emit-boundaries-fixtures "${DUAL_BOUNDS_DIR}"
       run_docker_node /lab/harness/verify-dual-consumer-boundaries-ts.mjs --fixtures-dir "${DUAL_BOUNDS_DIR}"
       ;;
+    smoke-runtime)
+      assert_no_extra_args "${CMD}" "$@"
+      assert_rule_zero_concurrency
+      assert_pinned_digest "QA_PYTHON_IMAGE" "${QA_PYTHON_IMAGE}"
+      assert_pinned_digest "QA_BASH_IMAGE" "${QA_BASH_IMAGE}"
+      ensure_sandbox_dir
+      docker run --rm --restart=no --network none \
+        --read-only \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev \
+        --cpus="${QA_CPU_LIMIT:-2.0}" \
+        --memory="${QA_MEM_LIMIT:-2g}" \
+        --pids-limit="${QA_PIDS_LIMIT:-256}" \
+        --security-opt=no-new-privileges:true \
+        --cap-drop=ALL \
+        -u "${DOCKER_UID}:${DOCKER_GID}" \
+        -e HOME=/tmp -e NO_COLOR=1 -e TERM=dumb -e PYTHONDONTWRITEBYTECODE=1 -e COVERAGE_FILE=/tmp/.coverage \
+        -v "${LAB_ROOT}:/lab:ro" \
+        -w /lab \
+        "${QA_PYTHON_IMAGE}" \
+        bash -euo pipefail -c '
+          PYTHONPATH="/lab/scenarios/01-ecosystem-python-vue-ionic/api-fastapi" python3 -c "from src.services.pricing_a import calculate_order_total; assert calculate_order_total(\"SKU-STD\", 2) == 5000; assert calculate_order_total(\"SKU-STD\", 10) == 21250"
+          for rel in \
+            scenarios/04-python-cli-and-bash/py-core-lib \
+            scenarios/07-compliant-enterprise-11x \
+            scenarios/23-ecosystem-e2e-golden \
+            scenarios/27-l14-pbt-order-evolution-and-traces/enterprise-l14-compliant; do
+            PYTHONPATH="/lab/${rel}" pytest -q -p no:deepeval -o cache_dir=/tmp/pytest-cache --import-mode=importlib "/lab/${rel}/tests"
+          done
+        '
+      docker run --rm --restart=no --network none \
+        --read-only \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev \
+        --cpus="${QA_CPU_LIMIT:-2.0}" \
+        --memory="${QA_MEM_LIMIT:-1g}" \
+        --pids-limit="${QA_PIDS_LIMIT:-128}" \
+        --security-opt=no-new-privileges:true \
+        --cap-drop=ALL \
+        -u "${DOCKER_UID}:${DOCKER_GID}" \
+        -e HOME=/tmp -e NO_COLOR=1 -e TERM=dumb \
+        -v "${LAB_ROOT}/scenarios/04-python-cli-and-bash/ops-scripts:/work:ro" \
+        -w /work \
+        "${QA_BASH_IMAGE}" \
+        bats test/rotate_logs.bats
+      echo "PASS  smoke-runtime  pytest(01/04/07/23/27)=OK, bats(04/ops-scripts)=OK"
+      ;;
+    property-audit)
+      assert_no_extra_args "${CMD}" "$@"
+      ensure_sandbox_dir
+      run_docker_node /lab/harness/verify-property-audit.mjs
+      run_docker_python /lab/harness/verify-property-audit.py
+      ;;
+    frontend-e2e)
+      assert_no_extra_args "${CMD}" "$@"
+      assert_rule_zero_concurrency
+      assert_pinned_digest "QA_PW_IMAGE" "${QA_PW_IMAGE}"
+      docker run --rm --restart=no --network none \
+        --read-only \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev \
+        --shm-size=1g \
+        --cpus="${QA_CPU_LIMIT:-2.0}" \
+        --memory="${QA_MEM_LIMIT:-2g}" \
+        --pids-limit="${QA_PIDS_LIMIT:-256}" \
+        --security-opt=no-new-privileges:true \
+        --cap-drop=ALL \
+        -u "${DOCKER_UID}:${DOCKER_GID}" \
+        -e HOME=/tmp -e NO_COLOR=1 -e TERM=dumb \
+        -v "${LAB_ROOT}:/lab:ro" \
+        -w /tmp \
+        "${QA_PW_IMAGE}" \
+        node /lab/harness/verify-frontend-e2e.mjs
+      ;;
+    runtime-stacks)
+      assert_no_extra_args "${CMD}" "$@"
+      QA_NODE_IMAGE="${QA_NODE_IMAGE}" \
+        QA_PYTHON_IMAGE="${QA_PYTHON_IMAGE}" \
+        QA_BASH_IMAGE="${QA_BASH_IMAGE}" \
+        QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS}" \
+        "${SCRIPT_DIR}/verify-runtime-stacks.sh"
+      ;;
+    endurance)
+      assert_no_extra_args "${CMD}" "$@"
+      QA11X_UPSTREAM_DIR="${UPSTREAM_ABS}" \
+        QA_PYTHON_IMAGE="${QA_PYTHON_IMAGE}" \
+        QA_MAX_CONCURRENT_CONTAINERS="${QA_MAX_CONCURRENT_CONTAINERS}" \
+        "${SCRIPT_DIR}/verify-endurance.sh"
+      ;;
     benchmark-selftest)
       assert_no_extra_args "${CMD}" "$@"
       ensure_sandbox_dir
@@ -867,6 +960,12 @@ dispatch_command() {
       run_docker_node /lab/harness/verify-local-mcp.mjs --all
       run_docker_node /lab/harness/verify-cli.mjs
       run_docker_node /lab/harness/verify-reverse-specs-output.mjs --self-test --sandbox "${SANDBOX_ABS}"
+      DUAL_BOUNDS_DIR="${SANDBOX_ABS}/.dual-consumer-boundaries"
+      rm -rf "${DUAL_BOUNDS_DIR}"
+      run_docker_python /lab/harness/verify-dual-consumer-parity.py --emit-boundaries-fixtures "${DUAL_BOUNDS_DIR}"
+      run_docker_node /lab/harness/verify-dual-consumer-boundaries-ts.mjs --fixtures-dir "${DUAL_BOUNDS_DIR}"
+      rm -rf "${DUAL_BOUNDS_DIR}"
+      dispatch_command smoke-runtime
       ;;
     clean)
       assert_no_extra_args "${CMD}" "$@"

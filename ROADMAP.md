@@ -7,18 +7,18 @@
 
 **Project:** `qa-11x-lab` (`tecno-consultores/qa-11x-lab`)  
 **Ecosystem Control Plane:** [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem)  
-**Architecture:** Local Multi-Stack & Polyrepo Ground-Truth Testbed (`25` core & ecosystem scenarios + `benchmarks/agentic/` + Cross-Repo Ecosystem E2E) executing strictly in digest-pinned, non-root ephemeral Docker (`QA_MAX_CONCURRENT_CONTAINERS=1`, zero `/var/run/docker.sock`, `$0` offline default, `100%` local sovereignty under `QA-GIT-GATE-01`)
+**Architecture:** Local Multi-Stack & Polyrepo Ground-Truth Testbed (`28` core & ecosystem scenarios + anti-cheat `benchmarks/agentic/` + Cross-Repo Ecosystem E2E + `4` opt-in Rule Zero profiles) executing strictly in digest-pinned, non-root ephemeral Docker (`QA_MAX_CONCURRENT_CONTAINERS=1`, zero `/var/run/docker.sock`, `$0` offline default, `100%` local sovereignty under `QA-GIT-GATE-01`)
 
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.
 > 2. Once a milestone reaches `100%`, summarize user-facing deliverables under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and graduate it out of `ROADMAP.{md,es.md}`.
-> 3. **Delivered History (`v0.1.0`, `v1.2.0` / Milestone 1 Rule Zero & `results.json` `1.2.0`, `v1.3.0` / Milestones 2–3 `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Suite `v1.0.0` Freeze & M42–M44 Parity, `v1.3.1` Wave 4–5/5.5 Stage 9 `ops-11x` & Mandate #5, `v1.3.2–v1.4.0` Hardening, Self-Tests, Root AST, `QA-LAB-11X-STD` & CI Lint Sync):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
+> 3. **Delivered History (`v0.1.0`, `v1.2.0`–`v1.5.1` Rule Zero, `results.json` `1.2.0`, `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Suite `v1.0.0` Freeze, Stage 9 `ops-11x`, Mandate #5, `QA-LAB-11X-STD`, `gemini` driver/PCG32, Skills #14–#15, and `v1.6.0` Anti-Cheat Benchmarks, Scenarios `26`–`28`, Hardened Ecosystem `N-1`/DR Drill & Opt-In Profiles):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
 
 ---
 
 ## 📊 Active & Planned Milestones
 
-> _No active or planned milestones are currently queued (`Post-v1.0.0` native `gemini` driver, PCG32 `B=10000`, McNemar/Holm-Bonferroni & Inspect JSONL exporter delivered under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md))._
+> _No active or planned milestones are currently queued (`v1.6.0` anti-cheat benchmarks, scenarios `26`–`28` for `qa-11x v3.29.0`, hardened ecosystem `N-1`/DR drill, and `4` opt-in Rule Zero profiles delivered in [`CHANGELOG.md`](CHANGELOG.md))._
 
 ---
 
@@ -35,7 +35,7 @@
 - **Host-orchestrated Rule Zero:** `./harness/run-lab.sh ecosystem` runs sequential single-container steps from host Bash (never mounting `/var/run/docker.sock` inside any container), mounting all 9 sibling repositories `:ro` and exchanging artifacts exclusively through `/tmp/qa-11x-sandbox/ecosystem/<run>/bus/`.
 - **E2E-01 (`golden-chain-offline`, 9 stages, `< 90s`):** (1) `qa-11x` CLI + `generate_pr_verdict.py` + `diagnose-session` on sandboxed `23-ecosystem-e2e-golden` -> (2) `qa-11x-fleet-sync` `export-lock` -> (3) `qa-11x-ci-adapters` `sarif_to_ci.py` + `validate_adapters.py` -> (4) `qa-11x-compliance-bundle` deterministic double `build --repo :ro` + `verify` (`0` source-code lines) -> (5) `qa-11x-hub` `hub_ingest_client.py --dry-run` + domain validators (plus opt-in `--with-live-hub`) -> (6) `qa-11x-ui` live MCP stdio `open_qa11x_studio` + `app_*` loaders `:ro` -> (7) `qa-11x-bench` `validate` + `ingest` + `build-site` (`$0`) -> (8) `qa-11x-website` `sync-leaderboard.mjs --from-bench` + offline SSG build verifying `index_sha256`, `0 v-html`, and `0 <form>` -> (9) `ops-11x` `deploy_gate.py` verifying `pr_verdict_attestation.json` + `fleet.lock.json --group ops-11x` (`--skip-optional-siblings` when absent).
 - **E2E-02 (`adversarial-chain-fail-closed`):** Injects tampered attestations, `SEC-06` SARIF `snippet`/secret payloads, `status: "rejected"` suppressions, uncertified/drifted `fleet.lock.json`, corrupted `bundle-manifest.json`, and falsified `results.json` metrics, asserting `rc != 0` at every stage and `0` mutations across all 9 `:ro` repositories.
-- **Opt-in Agentic A/B Suite:** Live LLM runs in [`benchmarks/agentic/README.md`](benchmarks/agentic/README.md) remain strictly opt-in; default lab gates execute `benchmark-selftest` (`12/12` tasks) offline at `$0` API spend.
+- **Opt-in Agentic A/B Suite:** Live LLM runs in [`benchmarks/agentic/README.md`](benchmarks/agentic/README.md) remain strictly opt-in; default lab gates execute `benchmark-selftest` (`16/16` tasks incl. `2` frontend + `2` honeypots) offline at `$0` API spend.
 
 ---
 
@@ -68,6 +68,6 @@
 - **Zero separate `*-lab` repositories:** Satellite laboratories stay embedded under `tests/lab/` inside each satellite repo; `qa-11x-lab` owns core ground-truth scenarios (`01`–`22`), opt-in agentic benchmarks, and cross-repo E2E (`23-*`).
 - **Zero `/var/run/docker.sock` inside containers:** Strictly forbidden by Rule Zero (VETO #2); all multi-container orchestration executes sequentially from host Bash.
 - **Zero mandatory paid LLM calls:** All default suites (`all`, `benchmark-selftest`, `ecosystem`) run `100%` offline at `$0` API spend.
-- **Zero mutation of `scenarios/01`–`22`:** Existing ground-truth scenarios remain immutable; ecosystem E2E uses dedicated `scenarios/23-ecosystem-e2e-golden/`.
+- **Zero mutation of `scenarios/01`–`25`:** Existing ground-truth scenarios remain immutable; ecosystem E2E uses dedicated `scenarios/23-ecosystem-e2e-golden/` and `v3.29.0` adds consolidated scenarios `26`–`28`.
 - **Zero new canonical MCP tools or dedicated CI/lab Docker images:** Core remains locked at `20` canonical tools (`mcp_tools_catalog_sha256`), and all steps reuse existing `@sha256:` pinned `sinfallas/*` and Playwright images.
 - **Zero auto-`git push` or remote deployment automation:** Local sovereignty (`QA-GIT-GATE-01`) applies unconditionally across `qa-11x-lab` and every ecosystem E2E stage.

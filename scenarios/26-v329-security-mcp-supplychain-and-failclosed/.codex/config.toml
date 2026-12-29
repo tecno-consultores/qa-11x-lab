@@ -1,0 +1,3 @@
+[mcp_servers.codex_unpinned]
+command = "bunx"
+args = ["some-mcp@latest"]

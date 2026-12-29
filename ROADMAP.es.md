@@ -7,18 +7,18 @@
 
 **Proyecto:** `qa-11x-lab` (`tecno-consultores/qa-11x-lab`)  
 **Plano de Control del Ecosistema:** [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem)  
-**Arquitectura:** Banco de Pruebas Local Multi-Stack y Polyrepo (`25` escenarios base y de ecosistema + `benchmarks/agentic/` + E2E Cross-Repo del Ecosistema) ejecutado estrictamente en Docker efímero no-root fijado por digest (`QA_MAX_CONCURRENT_CONTAINERS=1`, cero `/var/run/docker.sock`, `$0` offline por defecto, soberanía `100%` local bajo `QA-GIT-GATE-01`)
+**Arquitectura:** Banco de Pruebas Local Multi-Stack y Polyrepo (`28` escenarios base y de ecosistema + `benchmarks/agentic/` anti-trampas + E2E Cross-Repo del Ecosistema + `4` perfiles opt-in bajo Regla Cero) ejecutado estrictamente en Docker efímero no-root fijado por digest (`QA_MAX_CONCURRENT_CONTAINERS=1`, cero `/var/run/docker.sock`, `$0` offline por defecto, soberanía `100%` local bajo `QA-GIT-GATE-01`)
 
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
-> 3. **Historial Entregado (`v0.1.0`, `v1.2.0` / Hito 1 Rule Zero y `results.json` `1.2.0`, `v1.3.0` / Hitos 2–3 `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Congelación `v1.0.0` y Paridad M42–M44, `v1.3.1` Olas 4–5/5.5 Etapa 9 `ops-11x` y Mandato #5, `v1.3.2–v1.4.0` Hardening, Auto-Pruebas, AST Raíz, `QA-LAB-11X-STD` y Lint CI):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, `v1.2.0`–`v1.5.1` Rule Zero, `results.json` `1.2.0`, `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Congelación `v1.0.0`, Etapa 9 `ops-11x`, Mandato #5, `QA-LAB-11X-STD`, driver `gemini`/PCG32, Skills #14–#15, y `v1.6.0` Benchmarks Anti-Trampas, Escenarios `26`–`28`, Ecosistema Endurecido `N-1`/DR Drill y Perfiles Opt-In):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
 
 ---
 
 ## 📊 Hitos Activos y Planificados
 
-> _Sin hitos activos ni planificados pendientes (driver nativo `gemini`, PCG32 `B=10000`, McNemar/Holm-Bonferroni y exportador Inspect JSONL entregados bajo `[Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md))._
+> _Sin hitos activos ni planificados pendientes (`v1.6.0` benchmarks anti-trampas, escenarios `26`–`28` para `qa-11x v3.29.0`, ecosistema endurecido `N-1`/DR drill y `4` perfiles opt-in bajo Regla Cero entregados en [`CHANGELOG.es.md`](CHANGELOG.es.md))._
 
 ---
 
@@ -35,7 +35,7 @@
 - **Rule Zero orquestado desde host:** `./harness/run-lab.sh ecosystem` ejecuta pasos secuenciales de un solo contenedor desde Bash en host (jamás montando `/var/run/docker.sock` dentro de ningún contenedor), montando los 9 repositorios hermanos en `:ro` e intercambiando artefactos únicamente a través de `/tmp/qa-11x-sandbox/ecosystem/<run>/bus/`.
 - **E2E-01 (`golden-chain-offline`, 9 pasos, `< 90s`):** (1) CLI `qa-11x` + `generate_pr_verdict.py` + `diagnose-session` sobre copia sandbox de `23-ecosystem-e2e-golden` -> (2) `qa-11x-fleet-sync` `export-lock` -> (3) `qa-11x-ci-adapters` `sarif_to_ci.py` + `validate_adapters.py` -> (4) `qa-11x-compliance-bundle` doble `build --repo :ro` determinista + `verify` (`0` líneas de código fuente) -> (5) `qa-11x-hub` `hub_ingest_client.py --dry-run` + validadores de dominio (más `--with-live-hub` opt-in) -> (6) `qa-11x-ui` MCP stdio vivo `open_qa11x_studio` + loaders `app_*` en `:ro` -> (7) `qa-11x-bench` `validate` + `ingest` + `build-site` (`$0`) -> (8) `qa-11x-website` `sync-leaderboard.mjs --from-bench` + build SSG offline verificando `index_sha256`, `0 v-html` y `0 <form>` -> (9) `ops-11x` `deploy_gate.py` verificando `pr_verdict_attestation.json` + `fleet.lock.json --group ops-11x` (`--skip-optional-siblings` cuando no está presente).
 - **E2E-02 (`adversarial-chain-fail-closed`):** Inyecta atestaciones alteradas, payloads SARIF con `snippet`/secretos `SEC-06`, supresiones `status: "rejected"`, `fleet.lock.json` sin certificar o con deriva, `bundle-manifest.json` corrupto y métricas `results.json` falsificadas, exigiendo `rc != 0` en cada eslabón y `0` mutaciones en los 9 repositorios `:ro`.
-- **Suite Agéntica A/B Opt-In:** Las corridas LLM en vivo de [`benchmarks/agentic/README.md`](benchmarks/agentic/README.md) permanecen estrictamente opt-in; las compuertas por defecto del laboratorio ejecutan `benchmark-selftest` (`12/12` tareas) offline con `$0` de gasto API.
+- **Suite Agéntica A/B Opt-In:** Las corridas LLM en vivo de [`benchmarks/agentic/README.md`](benchmarks/agentic/README.md) permanecen estrictamente opt-in; las compuertas por defecto del laboratorio ejecutan `benchmark-selftest` (`16/16` tareas incl. `2` frontend + `2` honeypots) offline con `$0` de gasto API.
 
 ---
 
@@ -68,6 +68,6 @@
 - **Cero repositorios `*-lab` separados:** Los laboratorios satélite permanecen embebidos en `tests/lab/` dentro de cada repositorio; `qa-11x-lab` mantiene los escenarios base (`01`–`22`), los benchmarks agénticos opt-in y el E2E cross-repo (`23-*`).
 - **Cero `/var/run/docker.sock` dentro de contenedores:** Estrictamente prohibido por Rule Zero (VETO #2); toda orquestación multi-contenedor se ejecuta secuencialmente desde Bash en host.
 - **Cero llamadas LLM pagas obligatorias:** Todas las suites por defecto (`all`, `benchmark-selftest`, `ecosystem`) corren `100%` offline con `$0` de gasto API.
-- **Cero mutación de `scenarios/01`–`22`:** Los escenarios base de Ground Truth son inmutables; el E2E del ecosistema usa el escenario dedicado `scenarios/23-ecosystem-e2e-golden/`.
+- **Cero mutación de `scenarios/01`–`25`:** Los escenarios base de Ground Truth permanecen inmutables; el E2E del ecosistema usa el escenario dedicado `scenarios/23-ecosystem-e2e-golden/` y `v3.29.0` añade los escenarios consolidados `26`–`28`.
 - **Cero tools MCP canónicas nuevas ni imágenes Docker dedicadas para CI/lab:** El núcleo se mantiene bloqueado en `20` tools canónicas (`mcp_tools_catalog_sha256`), y todos los pasos reutilizan las imágenes `sinfallas/*` y Playwright ya fijadas por `@sha256:`.
 - **Cero auto-`git push` ni automatización de despliegues remotos:** La soberanía local (`QA-GIT-GATE-01`) rige sin excepciones en `qa-11x-lab` y en todos los eslabones del E2E.

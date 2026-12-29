@@ -19,6 +19,9 @@ export const VALID_EXPECTED_KINDS = new Set([
   'polyglot-security-and-parity',
   'compliant-polyglot-reference',
   'non-http-tools',
+  'v329-security-supplychain',
+  'v329-l14-evolution',
+  'v329-frontend-i18n-dst',
 ]);
 
 export function validateExpectedManifest(expected, expectedPath) {

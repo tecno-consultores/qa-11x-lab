@@ -434,6 +434,11 @@ git -C "${GOLDEN_WORK}" commit -q -m "chore: seed immutable 23-ecosystem-e2e-gol
 
 run_offline_node() {
   docker run --rm --restart=no --network none \
+    --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev \
+    --cpus="${QA_CPU_LIMIT:-2.0}" \
+    --memory="${QA_MEM_LIMIT:-2g}" \
+    --pids-limit="${QA_PIDS_LIMIT:-256}" \
     --cap-drop=ALL --security-opt=no-new-privileges:true \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
     -e HOME=/tmp -e NO_COLOR=1 -e TERM=dumb -e QA_OFFLINE=1 -e QA_MAX_CONCURRENT_CONTAINERS=1 \
@@ -442,6 +447,11 @@ run_offline_node() {
 
 run_offline_python() {
   docker run --rm --restart=no --network none \
+    --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev \
+    --cpus="${QA_CPU_LIMIT:-2.0}" \
+    --memory="${QA_MEM_LIMIT:-2g}" \
+    --pids-limit="${QA_PIDS_LIMIT:-256}" \
     --cap-drop=ALL --security-opt=no-new-privileges:true \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
     -e HOME=/tmp -e NO_COLOR=1 -e TERM=dumb -e QA_OFFLINE=1 -e QA_MAX_CONCURRENT_CONTAINERS=1 -e PYTHONDONTWRITEBYTECODE=1 \
@@ -501,8 +511,9 @@ run_offline_python \
 # --- E2E-01 Stage 5 (Hub Offline dry-run + Pydantic domain validators) ---
 CURRENT_STAGE="stage5-hub-offline"
 run_offline_python \
+  --tmpfs /var/tmp/qa-exec:rw,exec,nosuid,nodev,size=512m \
   -e HUB_REPO_DIR=/hub -e GOLDEN_RO_DIR=/golden-ro -e BUS_DIR=/run/bus \
-  -e UV_PYTHON_DOWNLOADS=false -e UV_CACHE_DIR=/tmp/uv-cache -e UV_PROJECT_ENVIRONMENT=/tmp/qa-venv \
+  -e UV_PYTHON_DOWNLOADS=false -e UV_CACHE_DIR=/tmp/uv-cache -e UV_PROJECT_ENVIRONMENT=/var/tmp/qa-exec/qa-venv \
   -v "${HUB_REPO}:/hub:ro" \
   -v "${LAB_ROOT}:/lab:ro" \
   -v "${GOLDEN_WORK}:/golden-ro:ro" \
@@ -510,7 +521,7 @@ run_offline_python \
   -v "${HUB_UV_CACHE_VOLUME}:/tmp/uv-cache" \
   -w /hub/backend \
   "${QA_PYTHON_IMAGE}" bash -euo pipefail -c \
-  'uv sync --frozen --no-dev --no-install-project --offline -q && /tmp/qa-venv/bin/python /lab/harness/ecosystem/stage5_hub_offline.py'
+  'uv sync --frozen --no-dev --no-install-project --offline -q && /var/tmp/qa-exec/qa-venv/bin/python /lab/harness/ecosystem/stage5_hub_offline.py'
 
 # --- E2E-01 Stage 6 (UI live MCP stdio :ro) ---
 CURRENT_STAGE="stage6-ui-stdio"
@@ -571,10 +582,11 @@ if [ "${E2E_ONLY}" != "e2e-01" ]; then
     ops_mount_args=(-v "${OPS_REPO}:/ops:ro")
   fi
   run_offline_python \
+    --tmpfs /var/tmp/qa-exec:rw,exec,nosuid,nodev,size=512m \
     -e QA11X_UPSTREAM_DIR=/upstream -e OPS_REPO_DIR=/ops -e HAS_OPS="${HAS_OPS}" \
     -e FLEET_REPO_DIR=/fleet -e CI_REPO_DIR=/ci -e CB_REPO_DIR=/cb -e HUB_REPO_DIR=/hub \
     -e BUS_DIR=/run/bus -e MUTANTS_DIR=/run/mutants \
-    -e UV_PYTHON_DOWNLOADS=false -e UV_CACHE_DIR=/tmp/uv-cache -e UV_PROJECT_ENVIRONMENT=/tmp/qa-venv \
+    -e UV_PYTHON_DOWNLOADS=false -e UV_CACHE_DIR=/tmp/uv-cache -e UV_PROJECT_ENVIRONMENT=/var/tmp/qa-exec/qa-venv \
     -v "${QA11X_UPSTREAM_DIR}:/upstream:ro" \
     "${ops_mount_args[@]}" \
     -v "${FLEET_REPO}:/fleet:ro" \
@@ -587,7 +599,7 @@ if [ "${E2E_ONLY}" != "e2e-01" ]; then
     -v "${HUB_UV_CACHE_VOLUME}:/tmp/uv-cache" \
     -w /hub/backend \
     "${QA_PYTHON_IMAGE}" bash -euo pipefail -c \
-    'uv sync --frozen --no-dev --no-install-project --offline -q && /tmp/qa-venv/bin/python /lab/harness/ecosystem/e2e02_adversarial_py.py'
+    'uv sync --frozen --no-dev --no-install-project --offline -q && /var/tmp/qa-exec/qa-venv/bin/python /lab/harness/ecosystem/e2e02_adversarial_py.py'
 
   CURRENT_STAGE="e2e-02-node"
   run_offline_node \

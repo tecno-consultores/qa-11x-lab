@@ -98,3 +98,27 @@ teardown() {
   run bash "${LAB_ROOT}/harness/ecosystem/run-ecosystem.sh" --unknown-flag --json
   [ "$status" -eq 2 ]
 }
+
+@test "SPEC-LAB-V160 REQ-004: run-ecosystem.sh enforces --read-only and /var/tmp/qa-exec Python venv hardening" {
+  grep -Fq -- "--read-only" "${LAB_ROOT}/harness/ecosystem/run-ecosystem.sh"
+  grep -Fq -- "/var/tmp/qa-exec:rw,exec,nosuid,nodev" "${LAB_ROOT}/harness/ecosystem/run-ecosystem.sh"
+  grep -Fq -- "UV_PROJECT_ENVIRONMENT=/var/tmp/qa-exec/qa-venv" "${LAB_ROOT}/harness/ecosystem/run-ecosystem.sh"
+  ! grep -Fq -- "/var/run/docker.sock" "${LAB_ROOT}/harness/ecosystem/run-ecosystem.sh"
+}
+
+@test "SPEC-LAB-V160 REQ-007 & REQ-009: run-lab.sh exposes smoke-runtime and 4 opt-in profiles with zero docker.sock" {
+  run bash "${LAB_ROOT}/harness/run-lab.sh" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"smoke-runtime"* ]]
+  [[ "$output" == *"property-audit"* ]]
+  [[ "$output" == *"frontend-e2e"* ]]
+  [[ "$output" == *"runtime-stacks"* ]]
+  [[ "$output" == *"endurance"* ]]
+
+  for sh_file in \
+    "${LAB_ROOT}/harness/verify-runtime-stacks.sh" \
+    "${LAB_ROOT}/harness/verify-endurance.sh"; do
+    [ -x "${sh_file}" ]
+    ! grep -Fq -- "/var/run/docker.sock" "${sh_file}"
+  done
+}

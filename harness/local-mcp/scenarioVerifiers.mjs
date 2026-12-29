@@ -469,3 +469,154 @@ export async function verifyCiDockerBoundariesSarifScenario(client, toolSet, sce
     detail: `rules=${activeRuleIds.size}, suppressed=${suppressedRuleIds.size}, sarif=OK, boundaries=BLOCKED, zeroFootprint=OK`,
   };
 }
+
+export async function verifyV329SecurityScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp must be registered');
+  const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+    project_path: scenarioDir,
+    max_findings: 200,
+  });
+  const secExp = expected.security_audit_expectations;
+  assert.equal(sec.passed, secExp.expected_passed, 'Expected security audit passed=false in Scenario 26');
+  const rules = new Set((sec.findings ?? []).map((f) => f.rule_id));
+  for (const reqRule of secExp.required_rule_ids ?? []) {
+    assert.ok(rules.has(reqRule), `Scenario 26 missing rule '${reqRule}'. Detected: [${[...rules].join(', ')}]`);
+  }
+  const sec17Blob = (sec.findings ?? [])
+    .filter((f) => f.rule_id === 'SEC-17')
+    .map((f) => `${f.file} ${f.message}`)
+    .join('\n');
+  for (const sub of secExp.required_sec17_substrings ?? []) {
+    assert.ok(
+      sec17Blob.includes(sub),
+      `Scenario 26 SEC-17 findings missing '${sub}'. Actual:\n${sec17Blob}`
+    );
+  }
+
+  // Verify additive MG-05/MG-06 release gate fail-closed signals on evaluate_release_gate
+  assert.ok(toolSet.has('evaluate_release_gate'), 'evaluate_release_gate must be registered');
+  const inlineJunit = '<testsuite tests="2" failures="0" errors="0"><testcase name="a"/><testcase name="b"/></testsuite>';
+  const rgFail = await callToolRaw(client, 'evaluate_release_gate', {
+    workspaceRoot: scenarioDir,
+    scope: 'full',
+    dryRun: false,
+    enforce: true,
+    junitXmlContent: inlineJunit,
+    evolution_dr: { n_minus_1_compatible: false, rollback_verified: false, rpo_zero: false },
+    supply_chain_compliance: {
+      slsa_provenance_verified: false,
+      reproducible_build_verified: false,
+      reachable_vex_violations: 1,
+      pii_leakage_findings: 1,
+    },
+  });
+  assert.equal(rgFail.isError, true, 'Scenario 26 MG-05/MG-06 enforced NO_GO must return isError=true');
+  assert.equal(rgFail.payload.decision, 'NO_GO', 'Scenario 26 MG-05/MG-06 must return NO_GO');
+  const codes = new Set((rgFail.payload.blockingReasons ?? []).map((r) => r.code));
+  for (const code of expected.release_gate_expectations?.required_nogo_codes ?? []) {
+    assert.ok(codes.has(code), `Scenario 26 missing NO_GO code '${code}'. Got: [${[...codes].join(', ')}]`);
+  }
+
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `rules=${rules.size}(failClosed+sec17+debt), mg05_06_nogo=${codes.size}, zeroFootprint=OK`,
+  };
+}
+
+export async function verifyV329L14EvolutionScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_test_pyramid_gaps'), 'audit_test_pyramid_gaps must be registered');
+  const summaries = [];
+  for (const [slug, spec] of Object.entries(expected.subprojects ?? {})) {
+    const subDir = path.join(scenarioDir, slug);
+    const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
+      project_path: subDir,
+      stack: spec.expected_stacks?.[0] ?? spec.required_stacks?.[0] ?? 'python',
+    });
+    assert.equal(
+      (pyr.layers_audit ?? []).length,
+      14,
+      `[${slug}] Expected 14 pyramid layers in v3.29.0, got ${(pyr.layers_audit ?? []).length}`
+    );
+    const l14 = (pyr.layers_audit ?? []).find((l) => l.layer_number === 14);
+    assert.equal(l14?.layer_id, 'L14_PROPERTY_STATEFUL_METAMORPHIC', `[${slug}] L14 layer_id mismatch`);
+    assert.equal(
+      l14?.status,
+      spec.expected_layer14_status,
+      `[${slug}] L14 expected '${spec.expected_layer14_status}', got '${l14?.status}'`
+    );
+    if (spec.required_layer3_substring) {
+      const l3Text = JSON.stringify((pyr.layers_audit ?? []).find((l) => l.layer_number === 3)?.detected_evidence ?? []);
+      assert.ok(new RegExp(spec.required_layer3_substring, 'i').test(l3Text), `[${slug}] L03 missing '${spec.required_layer3_substring}'`);
+    }
+    if (spec.required_layer5_substring) {
+      const l5Text = JSON.stringify((pyr.layers_audit ?? []).find((l) => l.layer_number === 5)?.detected_evidence ?? []);
+      assert.ok(new RegExp(spec.required_layer5_substring, 'i').test(l5Text), `[${slug}] L05 missing '${spec.required_layer5_substring}'`);
+    }
+    if (spec.required_layer12_substring) {
+      const l12Text = JSON.stringify((pyr.layers_audit ?? []).find((l) => l.layer_number === 12)?.detected_evidence ?? []);
+      assert.ok(new RegExp(spec.required_layer12_substring, 'i').test(l12Text), `[${slug}] L12 missing '${spec.required_layer12_substring}'`);
+    }
+    const mgIds = new Set((pyr.meta_gates_audit ?? []).map((m) => m.gate_id));
+    for (const mg of spec.required_meta_gates ?? []) {
+      assert.ok(mgIds.has(mg), `[${slug}] Missing meta-gate '${mg}' in meta_gates_audit: [${[...mgIds].join(', ')}]`);
+    }
+    summaries.push(`${slug}:L14=${l14.status}`);
+  }
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `14layers=OK, ${summaries.join(', ')}, MG05+MG06=OK, zeroFootprint=OK`,
+  };
+}
+
+export async function verifyV329FrontendI18nDstScenario(client, toolSet, scenarioDir, expected, repoDirs) {
+  assert.ok(toolSet.has('audit_security_stig_owasp'), 'audit_security_stig_owasp must be registered');
+  assert.ok(toolSet.has('audit_test_pyramid_gaps'), 'audit_test_pyramid_gaps must be registered');
+  const summaries = [];
+  for (const [slug, spec] of Object.entries(expected.subprojects ?? {})) {
+    const subDir = path.join(scenarioDir, slug);
+    const sec = await callToolExpectOk(client, 'audit_security_stig_owasp', {
+      project_path: subDir,
+      max_findings: 100,
+    });
+    assert.equal(
+      sec.passed,
+      spec.expected_security_passed,
+      `[${slug}] security passed expected ${spec.expected_security_passed}, got ${sec.passed} (${JSON.stringify(sec.findings)})`
+    );
+    const ruleIds = new Set((sec.findings ?? []).map((f) => f.rule_id));
+    for (const reqRule of spec.required_rule_ids ?? []) {
+      assert.ok(ruleIds.has(reqRule), `[${slug}] missing rule '${reqRule}' (actual: [${[...ruleIds].join(', ')}])`);
+    }
+    for (const forbRule of spec.forbidden_rule_ids ?? []) {
+      assert.equal(ruleIds.has(forbRule), false, `[${slug}] false-positive rule '${forbRule}' triggered`);
+    }
+    if (spec.required_layer7_substring || spec.required_layer9_substrings || spec.required_layer13_substring) {
+      const pyr = await callToolExpectOk(client, 'audit_test_pyramid_gaps', {
+        project_path: subDir,
+        stack: 'vue3',
+      });
+      if (spec.required_layer7_substring) {
+        const l7 = JSON.stringify((pyr.layers_audit ?? []).find((l) => l.layer_number === 7)?.detected_evidence ?? []);
+        assert.ok(l7.includes(spec.required_layer7_substring), `[${slug}] L07 missing '${spec.required_layer7_substring}'`);
+      }
+      if (spec.required_layer9_substrings) {
+        const l9 = JSON.stringify((pyr.layers_audit ?? []).find((l) => l.layer_number === 9)?.detected_evidence ?? []);
+        for (const token of spec.required_layer9_substrings) {
+          assert.ok(l9.includes(token), `[${slug}] L09 missing '${token}' in ${l9}`);
+        }
+      }
+      if (spec.required_layer13_substring) {
+        const l13 = JSON.stringify((pyr.layers_audit ?? []).find((l) => l.layer_number === 13)?.detected_evidence ?? []);
+        assert.ok(l13.includes(spec.required_layer13_substring), `[${slug}] L13 missing '${spec.required_layer13_substring}'`);
+      }
+    }
+    summaries.push(`${slug}:sec=${sec.passed ? 'CLEAN' : 'CAUGHT'}`);
+  }
+  assertGitZeroFootprint(repoDirs);
+  return {
+    status: 'PASS',
+    detail: `${summaries.join(', ')}, L07/L09/L13=ENRICHED, zeroFootprint=OK`,
+  };
+}

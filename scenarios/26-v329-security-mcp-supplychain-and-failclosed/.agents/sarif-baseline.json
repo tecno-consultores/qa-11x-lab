@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "entries": [
+    {
+      "rule_id": "SEC-17",
+      "file": ".gemini/settings.json",
+      "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expires_at": "2027-06-01",
+      "reason": "Forbidden attempt to baseline SEC-17"
+    }
+  ]
+}

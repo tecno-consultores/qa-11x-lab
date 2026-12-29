@@ -28,6 +28,9 @@ import {
   verifyCiDockerBoundariesSarifScenario,
   verifyCompliantReferenceScenario,
   verifySecurityAndTmsScenario,
+  verifyV329FrontendI18nDstScenario,
+  verifyV329L14EvolutionScenario,
+  verifyV329SecurityScenario,
   verifyVibeRescueScenario,
 } from './local-mcp/scenarioVerifiers.mjs';
 import { runMutationChecks } from './verify-mutations.mjs';
@@ -115,6 +118,15 @@ async function runScenarioCheck(
       status: 'PASS',
       detail: `subprojects=${repoDirs.length}, inspect_project_config=OK, zeroFootprint=OK`,
     };
+  }
+  if (expected.kind === 'v329-security-supplychain') {
+    return verifyV329SecurityScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'v329-l14-evolution') {
+    return verifyV329L14EvolutionScenario(client, toolSet, scenarioDir, expected, repoDirs);
+  }
+  if (expected.kind === 'v329-frontend-i18n-dst') {
+    return verifyV329FrontendI18nDstScenario(client, toolSet, scenarioDir, expected, repoDirs);
   }
 
   throw new Error(`Unknown expected.kind '${String(expected.kind)}' in ${expectedPath}`);

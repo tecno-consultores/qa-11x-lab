@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "qa-11x-n-minus-1-compat",
+          "semanticVersion": "3.28.0",
+          "rules": [
+            {
+              "id": "SEC-07",
+              "shortDescription": {
+                "text": "Missing strict HTTP timeout or debug exposure"
+              },
+              "properties": {
+                "security-severity": "5.5"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "SEC-07",
+          "level": "warning",
+          "message": {
+            "text": "Frozen N-1 SARIF 2.1.0 finding without raw snippet"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/service.py"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        }
+      ]
+    }
+  ]
+}

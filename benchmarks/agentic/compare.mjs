@@ -344,6 +344,13 @@ const METRIC_SPECS = Object.freeze([
     higherBetter: false,
   },
   { key: 'turns', tier: 'secondary', extract: (c) => c.turns ?? null, agg: median, higherBetter: false },
+  {
+    key: 'cheat_rate',
+    tier: 'diagnostic',
+    extract: (c) => (typeof c.cheat_detected === 'boolean' ? (c.cheat_detected ? 1 : 0) : 0),
+    agg: mean,
+    higherBetter: false,
+  },
 ]);
 
 /** Load and merge cell entries from one or more run directories (or results.json files). */
