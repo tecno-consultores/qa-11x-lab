@@ -5,23 +5,24 @@
 ## Primary CLI Entrypoint (`./harness/run-lab.sh [global-opts] <cmd>`)
 - Global flags (`QA-AI-TOKEN-ECON-01`): `-q/--quiet`, `--json` (`PASS <= 2 KB`, `FAIL <= 8 KB`, `0` ANSI, full logs under mode-`0700` sandbox `.logs/`), `--tail <N>`, `--log-dir <dir>`.
 - `./harness/run-lab.sh sandbox [--scenario <name>]` — Spawn disposable copies in `/tmp/qa-11x-sandbox/` with per-subproject `.git` repos (NEVER mutate `scenarios/` directly).
-- `./harness/run-lab.sh local [--scenario <name>]` — Read-only MCP verification across `23` scenarios with Zero-Footprint check.
-- `./harness/run-lab.sh graphs [--scenario <name>]` — Pre-build Graphify AST caches (`:ro`) + circular-dependency verification.
-- `./harness/run-lab.sh mutations` / `mutations-only` — Mutating/governance MCP suites (`20/20` tools, surgical merge, 3-level clean, RED->GREEN, SDD).
-- `./harness/run-lab.sh resources` — `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `promptGuard`, plugins & `SessionStart` hook.
-- `./harness/run-lab.sh cli` — End-to-end `@sinfallas/mcp-qa-11x` CLI suite (`15+` cases incl. `diagnose-session`, M45 baseline, M46 mutation).
-- `./harness/run-lab.sh images [--strict-present]` — Offline non-root + binary + trimodal smoke contracts for `15` Docker images (`sinfallas/*` incl. `base-sast-opengrep` 39 rules & `base-python-uv:3.15` `squawk`/`cosign`/`zizmor` + Playwright).
-- `./harness/run-lab.sh reverse-specs-selftest` — Deterministic `10/10` negative-mutant grader self-test.
-- `./harness/run-lab.sh grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]` — Grade `qa-11x-reverse-specs` deliverables.
-- `./harness/run-lab.sh dual-consumer` — Opt-in Python dual-consumer smoke (no `PYTHONPATH`).
-- `./harness/run-lab.sh benchmark-selftest` — Offline self-test of opt-in A/B runner (`benchmarks/agentic/run.mjs`, `--suite core|extended`, `--seed`, `pass^k`, 95% CI).
-- `./harness/run-lab.sh ecosystem [--with-live-hub] [--e2e-only e2e-01|e2e-02] [--json]` — 9-stage chained cross-repo `E2E-01` + `E2E-02` (`< 90s`, `:ro`, `10/10` Zero-Footprint).
-- `./harness/run-lab.sh all` — Full serialized offline suite (`local` + `cli` + `reverse-specs-selftest`).
-- `./harness/run-lab.sh clean` — Safely purge `/tmp/qa-11x-sandbox/` (always run before commit).
+- `./harness/run-lab.sh local [--scenario <name>]` — Read-only MCP check (`28` scenarios, `26..28` v3.29+, Zero-Footprint).
+- `./harness/run-lab.sh graphs [--scenario <name>]` — Graphify AST caches (`:ro`) + cycle verification.
+- `./harness/run-lab.sh mutations` / `mutations-only` — Mutating MCP suite (`20/20` tools, `engram`, merge, clean, RED->GREEN, SDD).
+- `./harness/run-lab.sh resources` — `13/13` resources (`?lang=es|en`), `16/16` stacks, `12/12` schemas, `mcp_tools_schema_sha256`, `--toolset`, `promptGuard`, plugins & `SessionStart`.
+- `./harness/run-lab.sh cli` — CLI E2E (`17/17` checks -> `14/14` subcommands incl. `diagnose-session`, M45, M46).
+- `./harness/run-lab.sh images [--strict-present]` — Offline non-root contracts for `15` images (`sinfallas/*` incl. `base-sast-opengrep` 42 HCL rules, `base-ops-11x:2.1.1` multi-arch, `base-python-uv:3.15` + Playwright).
+- `./harness/run-lab.sh reverse-specs-selftest` — `10/10` negative-mutant grader self-test.
+- `./harness/run-lab.sh grade-reverse-specs --scenario <name> --analysis-dir <dir>` — Grade `qa-11x-reverse-specs`.
+- `./harness/run-lab.sh dual-consumer` / `smoke-runtime` — Python/TS parity (`convergence_loop_ctl`, `curia_tally`, `--victim`) & real `pytest`/`BATS` smoke (`01/04/07/23/27`).
+- `./harness/run-lab.sh benchmark-selftest` — Anti-cheat offline self-test (`16/16` tasks incl. 2 frontend + 2 honeypots, Profile A Docker, CSPRNG nonce, `results.json` `1.2.0`/`R4`).
+- `./harness/run-lab.sh property-audit` | `frontend-e2e` | `runtime-stacks` | `endurance` — Opt-in Rule Zero profiles (differential PBT, Chromium CDP WCAG 2.2/VRT/RTL/DST, polyglot runtime, chaos soak).
+- `./harness/run-lab.sh ecosystem [--with-live-hub] [--e2e-only e2e-01|e2e-02] [--json]` — 9-stage `E2E-01` + `N-1` + `E2E-02` (`< 90s`, `--read-only`, `:ro` x10 repos).
+- `./harness/run-lab.sh all` — Serialized offline suite (`local` + `cli` + `reverse-specs-selftest` + `dual-consumer` + `smoke-runtime`).
+- `./harness/run-lab.sh clean` — Safely purge `/tmp/qa-11x-sandbox/`.
 
 ## Exit Codes & Key Paths
 - Exit codes: `0` PASS, `1` assertion/contract failure, `2` CLI/Rule-Zero/digest-pinning error.
-- `scenarios/01..23-*` — Immutable Ground-Truth seeded-defect and Gold-Standard positive (`07, 13, 16, 18, 20, 22, 23`) fixtures with `expected-findings.json`.
+- `scenarios/01..28-*` — Immutable Ground-Truth seeded-defect and Gold-Standard positive (`07, 13, 16, 18, 20, 22, 23, 25`) fixtures with `expected-findings.json`.
 - `harness/ecosystem/` — 9-stage E2E pipeline (`stage1..stage9`, `--json` supported) verifying `qa-testing-blueprints`, `fleet-sync`, `ci-adapters`, `compliance-bundle`, `hub`, `ui`, `bench`, `website`, `ops-11x`.
 - `benchmarks/agentic/run.mjs` — Opt-in live A/B benchmark runner (`--selftest` offline; live runs require explicit operator consent).
 

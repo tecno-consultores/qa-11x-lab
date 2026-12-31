@@ -12,13 +12,13 @@
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables orientados al usuario bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) y gradúalo fuera de `ROADMAP.{md,es.md}`.
-> 3. **Historial Entregado (`v0.1.0`, `v1.2.0`–`v1.5.1` Rule Zero, `results.json` `1.2.0`, `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Congelación `v1.0.0`, Etapa 9 `ops-11x`, Mandato #5, `QA-LAB-11X-STD`, driver `gemini`/PCG32, Skills #14–#15, y `v1.6.0` Benchmarks Anti-Trampas, Escenarios `26`–`28`, Ecosistema Endurecido `N-1`/DR Drill y Perfiles Opt-In):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, `v1.2.0`–`v1.6.1` Rule Zero, `results.json` `1.2.0`, `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Congelación `v1.0.0`, Etapa 9 `ops-11x`, Mandato #5, `QA-LAB-11X-STD`, driver `gemini`/PCG32, Skills #14–#15, `v1.6.0` Benchmarks Anti-Trampas, Escenarios `26`–`28`, Ecosistema Endurecido `N-1`/DR Drill y Perfiles Opt-In, y `v1.6.1` `base-ops-11x:2.1.1` Multi-Arch y Alineación CDP Nativo):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md) y `git log`.
 
 ---
 
 ## 📊 Hitos Activos y Planificados
 
-> _Sin hitos activos ni planificados pendientes (`v1.6.0` benchmarks anti-trampas, escenarios `26`–`28` para `qa-11x v3.29.0`, ecosistema endurecido `N-1`/DR drill y `4` perfiles opt-in bajo Regla Cero entregados en [`CHANGELOG.es.md`](CHANGELOG.es.md))._
+> _Sin hitos activos ni planificados pendientes (`v1.6.0`–`v1.6.1` entregados en [`CHANGELOG.es.md`](CHANGELOG.es.md))._
 
 ---
 

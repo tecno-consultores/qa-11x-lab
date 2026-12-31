@@ -12,13 +12,13 @@
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.
 > 2. Once a milestone reaches `100%`, summarize user-facing deliverables under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and graduate it out of `ROADMAP.{md,es.md}`.
-> 3. **Delivered History (`v0.1.0`, `v1.2.0`–`v1.5.1` Rule Zero, `results.json` `1.2.0`, `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Suite `v1.0.0` Freeze, Stage 9 `ops-11x`, Mandate #5, `QA-LAB-11X-STD`, `gemini` driver/PCG32, Skills #14–#15, and `v1.6.0` Anti-Cheat Benchmarks, Scenarios `26`–`28`, Hardened Ecosystem `N-1`/DR Drill & Opt-In Profiles):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
+> 3. **Delivered History (`v0.1.0`, `v1.2.0`–`v1.6.1` Rule Zero, `results.json` `1.2.0`, `23-ecosystem-e2e-golden`, `E2E-01`/`E2E-02`/`--with-live-hub`, Suite `v1.0.0` Freeze, Stage 9 `ops-11x`, Mandate #5, `QA-LAB-11X-STD`, `gemini` driver/PCG32, Skills #14–#15, `v1.6.0` Anti-Cheat Benchmarks, Scenarios `26`–`28`, Hardened Ecosystem `N-1`/DR Drill & Opt-In Profiles, and `v1.6.1` Multi-Arch `base-ops-11x:2.1.1` & Native CDP Alignment):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), and `git log`.
 
 ---
 
 ## 📊 Active & Planned Milestones
 
-> _No active or planned milestones are currently queued (`v1.6.0` anti-cheat benchmarks, scenarios `26`–`28` for `qa-11x v3.29.0`, hardened ecosystem `N-1`/DR drill, and `4` opt-in Rule Zero profiles delivered in [`CHANGELOG.md`](CHANGELOG.md))._
+> _No active or planned milestones are currently queued (`v1.6.0`–`v1.6.1` delivered in [`CHANGELOG.md`](CHANGELOG.md))._
 
 ---
 

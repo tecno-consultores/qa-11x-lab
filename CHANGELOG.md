@@ -9,9 +9,11 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-31
+
 ### Changed
 - **Multi-Arch `base-ops-11x:2.1.1` Runtime Probe & Stage 2 Sync (`harness/ecosystem/stage2_fleet_sync.py`, `harness/verify-docker-images.mjs`):** Updated `REQUIRED_REPO_TAGS` and `img:base-ops-11x` fallbacks from `1.0.1@sha256:fbaad34a...` to multi-arch `2.1.1@sha256:8b5751ca67ca731d7453166fa0b7cbff49d5494f235ea322b2f652d86962d849`, replaced legacy `ansible-playbook`/`ansible-lint` probes with `ops-11x version --json >/dev/null` and `command -v ssh >/dev/null`, and updated the verification summary to `ops11x=2.1.1 tools=13`.
-- **Documentation & Governance Alignment for Native Chromium CDP `frontend-e2e` & `v1.6.0` Surface (`AGENTS.md`, `README.{md,es.md}`, `TESTING.{md,es.md}`, `architecture/qa-11x-lab.calm.json`):** Updated `AGENTS.md` to current `v1.6.0` counts (`16/16` stacks, `15/15` skills, `20` architect refs, `48` static rules, `15/15` `sinfallas/*` + Playwright images, `28/28` scenarios, `16/16` anti-cheat tasks, and all opt-in profiles) and accurately documented `frontend-e2e` as real Chromium 159 driven via native CDP (`WebSocket` + `fetch`, zero npm deps inside `@sha256:`-pinned `mcr.microsoft.com/playwright:v1.65.2-noble`, `< 25s`) alongside `endurance` (`socketless_chaos_proxy.py`).
+- **Documentation, `llms.txt` & Governance Alignment for Native Chromium CDP `frontend-e2e` & `v1.6.0` Surface (`AGENTS.md`, `llms.txt`, `README.{md,es.md}`, `TESTING.{md,es.md}`, `ROADMAP.{md,es.md}`, `architecture/qa-11x-lab.calm.json`):** Updated `AGENTS.md` and `llms.txt` (`<= 4 KB`) to current counts (`16/16` stacks, `15/15` skills, `20` architect refs, `48` static rules, `15/15` `sinfallas/*` + Playwright images incl. `42` OpenGrep HCL rules, `28/28` scenarios, `16/16` anti-cheat tasks, `smoke-runtime`, and all `4` opt-in profiles) and accurately documented `frontend-e2e` as real Chromium 159 driven via native CDP (`WebSocket` + `fetch`, zero npm deps inside `@sha256:`-pinned `mcr.microsoft.com/playwright:v1.65.2-noble`, `< 25s`) alongside `endurance` (`socketless_chaos_proxy.py`).
 
 ## [1.6.0] - 2026-12-29
 

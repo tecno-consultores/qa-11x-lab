@@ -9,9 +9,11 @@ Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (fo
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-31
+
 ### Cambiado
 - **Sincronización de Sonda Runtime y Etapa 2 para `base-ops-11x:2.1.1` Multi-Arch (`harness/ecosystem/stage2_fleet_sync.py`, `harness/verify-docker-images.mjs`):** Actualizados `REQUIRED_REPO_TAGS` y los fallbacks de `img:base-ops-11x` de `1.0.1@sha256:fbaad34a...` a la imagen multi-arch `2.1.1@sha256:8b5751ca67ca731d7453166fa0b7cbff49d5494f235ea322b2f652d86962d849`, reemplazadas las sondas heredadas `ansible-playbook`/`ansible-lint` por `ops-11x version --json >/dev/null` y `command -v ssh >/dev/null`, y actualizado el resumen de verificación a `ops11x=2.1.1 tools=13`.
-- **Alineación Documental y de Gobernanza para `frontend-e2e` con CDP Nativo de Chromium y Superficie `v1.6.0` (`AGENTS.md`, `README.{md,es.md}`, `TESTING.{md,es.md}`, `architecture/qa-11x-lab.calm.json`):** Actualizado `AGENTS.md` con los conteos vigentes de `v1.6.0` (`16/16` stacks, `15/15` skills, `20` refs en architect, `48` reglas estáticas, `15/15` imágenes `sinfallas/*` + Playwright, `28/28` escenarios, `16/16` tareas anti-trampa y perfiles opt-in) y documentado con precisión `frontend-e2e` como Chromium 159 real controlado vía CDP nativo (`WebSocket` + `fetch`, cero dependencias npm dentro de `mcr.microsoft.com/playwright:v1.65.2-noble` fijado por `@sha256:`, `< 25s`) junto con `endurance` (`socketless_chaos_proxy.py`).
+- **Alineación Documental, `llms.txt` y Gobernanza para `frontend-e2e` con CDP Nativo de Chromium y Superficie `v1.6.0` (`AGENTS.md`, `llms.txt`, `README.{md,es.md}`, `TESTING.{md,es.md}`, `ROADMAP.{md,es.md}`, `architecture/qa-11x-lab.calm.json`):** Actualizados `AGENTS.md` y `llms.txt` (`<= 4 KB`) con los conteos vigentes (`16/16` stacks, `15/15` skills, `20` refs en architect, `48` reglas estáticas, `15/15` imágenes `sinfallas/*` + Playwright incl. `42` reglas OpenGrep HCL, `28/28` escenarios, `16/16` tareas anti-trampa, `smoke-runtime` y los `4` perfiles opt-in) y documentado con precisión `frontend-e2e` como Chromium 159 real controlado vía CDP nativo (`WebSocket` + `fetch`, cero dependencias npm dentro de `mcr.microsoft.com/playwright:v1.65.2-noble` fijado por `@sha256:`, `< 25s`) junto con `endurance` (`socketless_chaos_proxy.py`).
 
 ## [1.6.0] - 2026-12-29
 
