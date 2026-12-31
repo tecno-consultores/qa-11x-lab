@@ -26,7 +26,7 @@ REQUIRED_REPO_TAGS: tuple[tuple[str, str], ...] = (
     ("sinfallas/base-sast-opengrep", "2.2.0"),
     ("sinfallas/base-opentofu", "1.13"),
     ("sinfallas/base-terraform", "1.17"),
-    ("sinfallas/base-ops-11x", "1.0.1"),
+    ("sinfallas/base-ops-11x", "2.1.1"),
 )
 
 sys.path.insert(0, str(FLEET_REPO / "src"))
