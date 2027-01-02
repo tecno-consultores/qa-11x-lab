@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) -->
 
-# 🛡️ Estrategia y Cuadro de Pruebas (`TESTING.es.md`) — `qa-11x-lab` (`v1.6.1+` — `QA-11X v3.33.0` Certificado)
+# 🛡️ Estrategia y Cuadro de Pruebas (`TESTING.es.md`) — `qa-11x-lab` (`v1.7.0` — `QA-11X v3.33.0` Certificado)
 
 > 🌐 **Idioma:** [🇬🇧 English (Canonical)](TESTING.md) · **Español (Espejo 1:1)**
 

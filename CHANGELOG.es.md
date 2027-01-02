@@ -9,10 +9,12 @@ Todos los cambios notables de **`qa-11x-lab`** se documentan en este archivo (fo
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-02
+
 ### Añadido
-- **Stacks de Primera Clase `c-cpp` y `linux-kernel` (`18/18`), `22` Referencias Architect y Sondas para `17/17` Imágenes `sinfallas/*` (`harness/verify-docker-images.mjs`, `harness/verify-resources-and-toolsets.mjs`, `harness/ecosystem/stage2_fleet_sync.py`, `AGENTS.md`, `llms.txt`, `README.{md,es.md}`, `TESTING.{md,es.md}`):**
+- **Stacks de Primera Clase `c-cpp` y `linux-kernel` (`18/18`), `22` Referencias Architect y Sondas para `17/17` Imágenes `sinfallas/*` (`harness/verify-docker-images.mjs`, `harness/verify-resources-and-toolsets.mjs`, `harness/verify-mutations.mjs`, `harness/ecosystem/stage2_fleet_sync.py`, `harness/ecosystem/stage5_hub_offline.py`, `AGENTS.md`, `llms.txt`, `README.{md,es.md}`, `TESTING.{md,es.md}`):**
   - Añadidas las especificaciones offline no-root `img:base-c-cpp` (`sinfallas/base-c-cpp:15@sha256:d00a0a1d...`) e `img:base-linux-kernel` (`sinfallas/base-linux-kernel:15@sha256:a3336a0c...`) en `verify-docker-images.mjs` (`15 → 17` imágenes `sinfallas/*` + Playwright).
-  - Actualizado `verify-resources-and-toolsets.mjs` para verificar los `18/18` stacks del manifiesto (`c-cpp`, `linux-kernel`), paridad bilingüe `blueprint://{c-cpp,linux-kernel}/readme?lang=es|en` y `.agents/skills/qa-11x-architect/references/{21-stack-c-cpp.md,22-stack-linux-kernel.md}`, y sincronizado `stage2_fleet_sync.py` con las `53` imágenes del catálogo (`29` `qa-11x` + `16` `third-party` + `8` `ops-11x`) preservando intactos los escenarios `01..28`.
+  - Actualizados `verify-resources-and-toolsets.mjs` y `verify-mutations.mjs` (`mut:fetch-bundle`) para verificar los `18/18` stacks del manifiesto (`c-cpp`, `linux-kernel`), paridad bilingüe `blueprint://{c-cpp,linux-kernel}/readme?lang=es|en` y `.agents/skills/qa-11x-architect/references/{21-stack-c-cpp.md,22-stack-linux-kernel.md}`, y sincronizados `stage2_fleet_sync.py` + `stage5_hub_offline.py` con las `53` imágenes del catálogo (`29` `qa-11x` + `16` `third-party` + `8` `ops-11x`) preservando intactos los escenarios `01..28`.
 
 ## [1.6.1] - 2026-12-31
 

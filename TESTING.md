@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) -->
 
-# 🛡️ Testing Strategy & Verification Matrix (`TESTING.md`) — `qa-11x-lab` (`v1.6.1+` — `QA-11X v3.33.0` Certified)
+# 🛡️ Testing Strategy & Verification Matrix (`TESTING.md`) — `qa-11x-lab` (`v1.7.0` — `QA-11X v3.33.0` Certified)
 
 > 🌐 **Language:** **English (Canonical)** · [🇪🇸 Leer en Español](TESTING.es.md)
 
