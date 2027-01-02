@@ -8,9 +8,9 @@
 - `./harness/run-lab.sh local [--scenario <name>]` — Read-only MCP check (`28` scenarios, `26..28` v3.29+, Zero-Footprint).
 - `./harness/run-lab.sh graphs [--scenario <name>]` — Graphify AST caches (`:ro`) + cycle verification.
 - `./harness/run-lab.sh mutations` / `mutations-only` — Mutating MCP suite (`20/20` tools, `engram`, merge, clean, RED->GREEN, SDD).
-- `./harness/run-lab.sh resources` — `13/13` resources (`?lang=es|en`), `16/16` stacks, `12/12` schemas, `mcp_tools_schema_sha256`, `--toolset`, `promptGuard`, plugins & `SessionStart`.
+- `./harness/run-lab.sh resources` — `13/13` resources (`?lang=es|en`), `18/18` stacks (`c-cpp`, `linux-kernel`), `12/12` schemas, `mcp_tools_schema_sha256`, `--toolset`, `promptGuard`, plugins & `SessionStart`.
 - `./harness/run-lab.sh cli` — CLI E2E (`17/17` checks -> `14/14` subcommands incl. `diagnose-session`, M45, M46).
-- `./harness/run-lab.sh images [--strict-present]` — Offline non-root contracts for `15` images (`sinfallas/*` incl. `base-sast-opengrep` 42 HCL rules, `base-ops-11x:2.1.1` multi-arch, `base-python-uv:3.15` + Playwright).
+- `./harness/run-lab.sh images [--strict-present]` — Offline non-root contracts for `17` `sinfallas/*` images (incl. `base-c-cpp:15`, `base-linux-kernel:15`, `base-sast-opengrep` 42 HCL rules, `base-ops-11x:2.1.1` multi-arch, `base-python-uv:3.15`) + Playwright.
 - `./harness/run-lab.sh reverse-specs-selftest` — `10/10` negative-mutant grader self-test.
 - `./harness/run-lab.sh grade-reverse-specs --scenario <name> --analysis-dir <dir>` — Grade `qa-11x-reverse-specs`.
 - `./harness/run-lab.sh dual-consumer` / `smoke-runtime` — Python/TS parity (`convergence_loop_ctl`, `curia_tally`, `--victim`) & real `pytest`/`BATS` smoke (`01/04/07/23/27`).

@@ -1,7 +1,7 @@
 # AGENTS.md — QA 11X Ground-Truth Testbed (`qa-11x-lab`)
 
 ## 1. Repository Purpose
-`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across the `14`-layer Quality Pyramid (incl. Layer 14 PBT/MBT/Stateful/Fuzz & Meta-Gates `MG-05`/`MG-06`), all `16/16` hydratable stacks, Zero-New-Image web/AI/JVM parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `14/14` CLI subcommands (incl. `diagnose-session`), `15/15` modular skills (`20` architect refs), `12/12` Draft 2020-12 schemas + `mcp_tools_schema_sha256`, Milestone 42 plugins & `SessionStart` hook, all `48` static security/governance/SDD rules, and `15/15` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
+`qa-11x-lab` is a local multi-stack, polyrepo Ground-Truth Testbed validating the local development build of `@sinfallas/mcp-qa-11x` (`QA11X_UPSTREAM_DIR`, default `../qa-testing-blueprints`) across the `14`-layer Quality Pyramid (incl. Layer 14 PBT/MBT/Stateful/Fuzz & Meta-Gates `MG-05`/`MG-06`), all `18/18` hydratable stacks (incl. `c-cpp` & `linux-kernel`), Zero-New-Image web/AI/JVM parity frameworks, `20/20` MCP tools, `13/13` MCP resources (`?lang=es|en`), `--toolset=core|auto|full`, `14/14` CLI subcommands (incl. `diagnose-session`), `15/15` modular skills (`22` architect refs), `12/12` Draft 2020-12 schemas + `mcp_tools_schema_sha256`, Milestone 42 plugins & `SessionStart` hook, all `52` static security/governance/SDD rules (`SEC-C-01..02`, `SEC-KRN-01..02`), and `17/17` certified `sinfallas/*` + Playwright Docker images against real source code, Gold-Standard positive benchmarks, and intentionally seeded defects.
 
 ## 2. Strict Operating Rules for AI Agents
 1. **Never mutate `scenarios/` during experiments:**
@@ -27,9 +27,9 @@
   - `ecosystem [--with-live-hub]` — 9-stage offline cross-repo E2E-01 + `N-1 -> N` compat + adversarial E2E-02 (and opt-in live `qa-11x-hub` Compose + WORM DR drill).
   - `graphs` — live Graphify AST builds (`:ro`) and circular-dependency verification.
   - `mutations` / `mutations-only` — mutating/governance MCP suites (`20/20` tool coverage, `engram` companion, `memory_handoff_hint <= 500`, brownfield surgical merge, 3-level clean, `RED -> GREEN`, SDD/Living Roadmap).
-  - `resources` — `13/13` MCP resources (`?lang=es|en`), `16/16` stacks, `12/12` schemas, `mcp_tools_schema_sha256`, `--toolset=core|auto|full`, `promptGuard`, and M42 multi-marketplace plugins + `SessionStart` hook.
+  - `resources` — `13/13` MCP resources (`?lang=es|en`), `18/18` stacks (`c-cpp`, `linux-kernel`), `12/12` schemas, `mcp_tools_schema_sha256`, `--toolset=core|auto|full`, `promptGuard`, and M42 multi-marketplace plugins + `SessionStart` hook.
   - `cli` — end-to-end `@sinfallas/mcp-qa-11x` CLI suite (`17/17` checks -> `14/14` subcommands incl. `diagnose-session`).
-  - `images [--strict-present]` — opt-in offline non-root contracts for `15/15` `sinfallas/*` images + Playwright (`allowRootImageDefault`).
+  - `images [--strict-present]` — opt-in offline non-root contracts for `17/17` `sinfallas/*` images (incl. `base-c-cpp:15` & `base-linux-kernel:15`) + Playwright (`allowRootImageDefault`).
   - `reverse-specs-selftest` — deterministic `10/10` negative-mutant self-test for `verify-reverse-specs-output.mjs`.
   - `grade-reverse-specs --scenario <name> --analysis-dir <dir> [--sandbox-dir <dir>]` — grade `qa-11x-reverse-specs` deliverables inside ephemeral Docker.
   - `dual-consumer` — Python dual-consumer smoke (`verify-dual-consumer-parity.py`, no `PYTHONPATH`, incl. `convergence_loop_ctl.py`, `curia_tally.py`, `find_test_polluter.py --victim`) in `sinfallas/base-python-uv:3.15`.

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const EXPECTED_16_STACKS = [
+const EXPECTED_18_STACKS = [
   'python',
   'fastapi',
   'node-backend',
@@ -24,9 +24,11 @@ const EXPECTED_16_STACKS = [
   'flutter',
   'rust',
   'iac',
+  'c-cpp',
+  'linux-kernel',
 ];
 
-const POLYGLOT_STACK_NAMES = ['dotnet', 'java', 'go', 'flutter', 'rust', 'iac'];
+const POLYGLOT_STACK_NAMES = ['dotnet', 'java', 'go', 'flutter', 'rust', 'iac', 'c-cpp', 'linux-kernel'];
 
 const ALL_13_RESOURCE_CHECKS = [
   {
@@ -35,7 +37,7 @@ const ALL_13_RESOURCE_CHECKS = [
     validate: (text) => {
       const parsed = JSON.parse(text);
       assert.ok(parsed.stacks && typeof parsed.stacks === 'object', 'manifest missing stacks');
-      for (const stackName of EXPECTED_16_STACKS) {
+      for (const stackName of EXPECTED_18_STACKS) {
         assert.ok(
           Object.prototype.hasOwnProperty.call(parsed.stacks, stackName),
           `manifest.stacks missing expected stack '${stackName}'`
@@ -67,6 +69,8 @@ const ALL_13_RESOURCE_CHECKS = [
         '.agents/skills/qa-11x-curia/SKILL.md',
         '.agents/skills/qa-11x-architect/references/16-harness-tools-and-worktrees.md',
         '.agents/skills/qa-11x-architect/references/20-property-stateful-fuzz-determinism.md',
+        '.agents/skills/qa-11x-architect/references/21-stack-c-cpp.md',
+        '.agents/skills/qa-11x-architect/references/22-stack-linux-kernel.md',
         '.agents/skills/qa-11x-systematic-debugging/references/test-pollution-and-waiting.md',
         '.agents/skills/qa-11x-llm-evaluator/references/session-forensics-playbook.md',
         '.agents/scripts/verify_spec_conformance.py',
@@ -221,7 +225,7 @@ async function checkAll13Resources(ctx) {
       );
     }
   }
-  return `surface=${staticCount}+${tmplUris.size}, resources=13/13, stacks=16/16, reads=${readCalls}`;
+  return `surface=${staticCount}+${tmplUris.size}, resources=13/13, stacks=18/18, reads=${readCalls}`;
 }
 
 async function checkPolyglotStackReadmes(ctx) {

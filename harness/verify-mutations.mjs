@@ -86,12 +86,14 @@ async function checkFetchBundle(ctx) {
   const stacks = [
     'ai-evals',
     'bash-scripts',
+    'c-cpp',
     'dotnet',
     'fastapi',
     'flutter',
     'go',
     'iac',
     'java',
+    'linux-kernel',
     'mobile-appium',
     'node-backend',
     'php',
@@ -146,7 +148,7 @@ async function checkFetchBundle(ctx) {
     'fetch_blueprint_bundle(python, content=true) must return non-empty verified content for all files'
   );
 
-  return `stacks=${stacks.length}/16, files=${totalFilesSum}, contentStack=python(${pyWithContent.total_files}), sha256=OK`;
+  return `stacks=${stacks.length}/18, files=${totalFilesSum}, contentStack=python(${pyWithContent.total_files}), sha256=OK`;
 }
 
 async function checkBootstrapMerge(ctx) {

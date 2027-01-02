@@ -9,6 +9,11 @@ All notable changes to **`qa-11x-lab`** are documented in this file (Keep a Chan
 
 ## [Unreleased]
 
+### Added
+- **First-Class `c-cpp` & `linux-kernel` Stacks (`18/18`), `22` Architect Refs & `17/17` `sinfallas/*` Docker Image Probes (`harness/verify-docker-images.mjs`, `harness/verify-resources-and-toolsets.mjs`, `harness/ecosystem/stage2_fleet_sync.py`, `AGENTS.md`, `llms.txt`, `README.{md,es.md}`, `TESTING.{md,es.md}`):**
+  - Added offline non-root image contract specs `img:base-c-cpp` (`sinfallas/base-c-cpp:15@sha256:d00a0a1d...`) and `img:base-linux-kernel` (`sinfallas/base-linux-kernel:15@sha256:a3336a0c...`) to `verify-docker-images.mjs` (`15 → 17` `sinfallas/*` images + Playwright).
+  - Updated `verify-resources-and-toolsets.mjs` to assert all `18/18` manifest stacks (`c-cpp`, `linux-kernel`), bilingual `blueprint://{c-cpp,linux-kernel}/readme?lang=es|en` parity, and `.agents/skills/qa-11x-architect/references/{21-stack-c-cpp.md,22-stack-linux-kernel.md}`, and synchronized `stage2_fleet_sync.py` to `53` catalog images (`29` `qa-11x` + `16` `third-party` + `8` `ops-11x`) while preserving `scenarios/01..28` verbatim.
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed
