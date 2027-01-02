@@ -40,3 +40,6 @@ vendor/
 *.11x-backup
 *.11x-incoming
 .agents/**/*.bak
+
+# Local comparative benchmark notes
+/comparative.md
